@@ -46,6 +46,15 @@ before that commit needs re-checking against the current warehouse.
 
 ## P1: wrong answer
 
+### A full `data load` brings the preseason into the warehouse, and a team's with/without record counts it: "PHI record when Embiid and Paul George play" reads 49-73 over 122 games for 48-69 over 117
+- **Found:** 2026-12-13, the lead, loading the 2026-27 season (a full `data load`, then every recorded answer on a warehouse built with and without the preseason files)
+- **Evidence:** `data/parquet` holds 481 preseason games (2020-2026, `season_type=1`, on disk since 2026-08) and 1,237 preseason season-line files; the warehouse held none until the full load of 2026-12-13 read them (`games` 481 rows, `player_box_stats` 17,995, `plays` 235,611). Compared on two warehouses built from the same files, one without the preseason: 13 of 628 corpus and 44 of 2,070 feed answers differ. The with/without split (`team_games/split/presence`) moves on 42 - a companion's stint is read from every box score, the preseason's included ("Tyrese Maxey's time with the team (2020-12-15 ...)" for 2020-12-23), and the games counted out grow by the preseason games; the name index holds players who appeared only in a preseason ("did you mean Bryce Hamilton ...", "Jerome Randle also matches") on about 12.
+- **User sees:** a team's record with a player out counting exhibition games; clarifications listing players with no NBA game.
+- **Next step:** decide whether the preseason is loaded at all (Jeff); if not, the loader skips `season_type=1` and `*_type_1` files, checked by a count after load; if it is, `conditions.stints` and the name index read `season_type IN (2, 3)`, and a test builds a fixture with a preseason game. Either way a post-load integrity check (Phase 8) fails on a season type no reader reads.
+- **Priority:** P1 - a fluent wrong record whenever the preseason is loaded.
+- **Source:** ours.
+- **GitHub:** #553
+
 ### Several named stats outside the fixed line, or a sum beyond a log, are still not read: "stephen curry ts% and efg% this season" is refused "ask about one stat"
 - **Found:** 2026-10-23, the lead, measuring the feed's multi-stat questions (#540); **lane p6-stats fixed the rest** (merged after `e78e1770`): every named stat on a line, a log and a period log is read in the words' order and shown leading, a sum ("points + rebounds + assists") is a column on a log, the period floor and bounds read the named columns (the Giannis log answered: 439 first-half points over 37 games), and "pippen ppg, rpg apg for the bulls" reads Scottie Pippen (376 games, 19.6/6.9/5.4).
 - **Evidence:** what remains - several advanced stats together (TS%, eFG%, usage) are refused "ask about one stat" (`point._WHOLE_LINES[PLAYER_LINE]` lacks them and the season line's advanced reader reads one stat per Result); a sum on a line or a quarter ("lebron pts+reb+ast vs boston") is refused `measures_combined` (the season line has no PRA figure); a list on the by-quarter split reads its first stat only; "lebron pra game log" is the compiler's own sentence, not the log reader.
@@ -1959,6 +1968,15 @@ those were found.
 - **GitHub:** #467
 
 ## P3: refusal or gap
+
+### Team season NetPoints hold one season: no 2027 rows after the 2026-27 pull
+- **Found:** 2026-12-13, the lead, loading the 2026-27 season (a full `data load`, then every recorded answer on a warehouse built with and without the preseason files)
+- **Evidence:** `data/parquet/net_points_team/` holds `season=2026` alone, where `net_points_player` holds 2019-2027; the pipeline writes the rows of ESPN's flat team file whose `season` is in the seasons pulled (`pipeline.py`, the team half of the season NetPoints fetch), so the file ESPN serves carried no 2027 row on 2026-12-13 (or names its season otherwise). Not probed against the source.
+- **User sees:** a team NetPoints question for this season refused or answered for 2025-26.
+- **Next step:** read the team file's own season values on the next pull from a network ESPN accepts; DATA.md entry with what it serves.
+- **Priority:** P3.
+- **Source:** ESPN Analytics' team file (unverified); the check is ours.
+- **GitHub:** #554
 
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
 - **Found:** 2026-10-23, lane p6-stats

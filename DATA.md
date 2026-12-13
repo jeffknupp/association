@@ -232,6 +232,30 @@ likewise.
 - **Tracked in:** nothing open. Fixed in code and in the warehouse; the fault
   above is ESPN's and permanent, so this entry stays as the record of it.
 
+### ESPN's main API host refuses hosting-provider addresses (since late 2026)
+
+- **What ESPN does:** `site.api.espn.com` (schedules, scoreboards, game
+  summaries, standings) and `www.espn.com` answer **403 "Access Denied"**
+  from this server (OVH), whatever browser fingerprint the client presents;
+  `sports.core.api.espn.com` and `site.web.api.espn.com` answer 200 from
+  the same client. The refusal is the CDN's (Akamai), by the requesting
+  address.
+- **Evidence:** the pull of 2026-12-13 failed on its first request
+  (standings); six endpoints on the host refused through the project's
+  client; eleven fingerprints (Chrome, Safari, Firefox, Edge) all 403 on the
+  scoreboard, the other two hosts 200. The same pull from a residential
+  connection the same day fetched all 364 games of 2026-27 with no refusal.
+  The last pull from this server that worked was 2026-10-20. Other
+  projects report the same from August to December 2026 (GitHub issues on
+  ha-teamtracker #398, touch-bar #9 and others), most fixing it by reading
+  `site.web.api.espn.com`, the host ESPN's own pages call - and noting that
+  each host has been refused at different times.
+- **Does a refetch fix it?** No, from this server. Yes, from another network.
+- **How we handle it:** the pull runs on a residential connection
+  (`--fetch-only`, over a copy of `data/parquet`), the tree is synced back
+  and `association data load` builds the warehouse here. Reading the
+  `site.web` host from this server is untried (Jeff's call).
+
 ### The 2000 and 2001 playoffs stop before the Finals
 
 - **What ESPN does:** its team schedules simply do not list the last rounds of
