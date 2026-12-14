@@ -87,7 +87,13 @@ def power_index_url(season: int) -> str:
 # CORS/auth barrier, plain curl succeeds - no TLS impersonation needed here).
 NET_POINTS_PLAYER_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts_data.json"
 NET_POINTS_PLAYER_100_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts100_data.json"
-NET_POINTS_TEAM_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/team_nba.json"
+# The team figures are NOT read from the bucket: its `team_nba.json` holds one
+# season and is rebuilt only when ESPN gets to it (last modified 2026-05-04,
+# still 2025-26 in December 2026). espnanalytics.com's own team page reads
+# this endpoint of its server instead - the same four blocks, live (cached
+# five minutes) and one season per request, `?league=nba&season=<start year>`,
+# 2019 (the 2019-20 season) onward; a season outside that answers 400.
+NET_POINTS_TEAM_URL = "https://espnanalytics.com/api/team-data"
 # One file per season (NetPoints' own start-year label), same public bucket as
 # above - backs espnanalytics.com's "Net Pts Fingerprint" page. Confirmed live:
 # a season with no file yet (e.g. one that hasn't started) returns 403, not
@@ -106,8 +112,24 @@ def net_points_player_100_url() -> str:
 
 
 def net_points_team_url() -> str:
-    """NetPoints for every team, split offense/defense/total."""
+    """One season's NetPoints for every team, split offense/defense/total.
+
+    Asked with ``league=nba`` and ``season``, NetPoints' own START-year label
+    (2026 is the 2026-27 season); :func:`net_points_team_params` builds them.
+
+    .. versionchanged:: 7.0.0
+       ESPN Analytics' own endpoint, one season per request with every season
+       since 2019-20, in place of the bucket's single-season file.
+    """
     return NET_POINTS_TEAM_URL
+
+
+def net_points_team_params(start_year: int) -> dict[str, str | int]:
+    """The query of :func:`net_points_team_url` for the season starting in ``start_year``.
+
+    .. versionadded:: 7.0.0
+    """
+    return {"league": "nba", "season": start_year}
 
 
 def net_points_fingerprint_url(start_year: int) -> str:

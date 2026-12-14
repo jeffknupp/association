@@ -852,11 +852,23 @@ def parse_net_points_player(
 
 
 def parse_net_points_team(data: JSON | None, team_abbr_to_id: dict[str, str]) -> list[Row]:
-    """team_nba.json nests each stat block as a JSON string in pandas'
-    orient="columns" shape ({"col": {"0": v, "1": v, ...}, ...}) rather than a
-    plain list of row dicts - transpose it before use. Confirmed live: this
-    file only ever reflects the single current season (no historical team-
-    level data), unlike the player file above."""
+    """One season of ESPN Analytics' team data: its ``team4f`` block, a row
+    per team per side (Offense, Defense, Total).
+
+    The block is nested as a JSON string in pandas' orient="columns" shape
+    ({"col": {"0": v, "1": v, ...}, ...}) rather than a plain list of row
+    dicts - transposed here. A team is named by ESPN's own abbreviation where
+    the row carries it (``ESPN_ABBREV``), else by NetPoints' (``teamId``).
+
+    ``total`` is ESPN's own figure and is stored as served: it is NOT the sum
+    of the seven components (measured over 2019-20 to 2025-26, a side's Total
+    sits 0.5 to 1.0 from that sum on average, and nearer the scoring margin
+    on the Total side), and it is null for a season in progress - the site
+    shows the components' sum there, which no finished season's Total equals.
+
+    .. versionchanged:: 7.0.0
+       Reads the team by ``ESPN_ABBREV`` where present.
+    """
     if not data:
         return []
     team4f = data.get("team4f")
@@ -872,7 +884,7 @@ def parse_net_points_team(data: JSON | None, team_abbr_to_id: dict[str, str]) ->
         raw = {col: block[col].get(i) for col in columns}
         rows.append(
             {
-                "team_id": _net_points_team_id(raw.get("teamId"), team_abbr_to_id),
+                "team_id": team_abbr_to_id.get(str(raw.get("ESPN_ABBREV"))) or _net_points_team_id(raw.get("teamId"), team_abbr_to_id),
                 "season": int(raw["season"]) + 1 if raw.get("season") is not None else None,
                 "side": raw.get("Side"),
                 "avg_team_score": raw.get("team_score"),

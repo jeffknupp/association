@@ -1,6 +1,7 @@
 """Tests for the fetch pipeline's resumability and the O(1)
 completion-marker optimization, using a fake client (no network)."""
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -539,7 +540,7 @@ def test_fetch_player_season_stats_leaves_a_line_null_when_the_season_endpoint_h
 
 NET_POINTS_PLAYER_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts_data.json"
 NET_POINTS_PLAYER_100_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts100_data.json"
-NET_POINTS_TEAM_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/team_nba.json"
+NET_POINTS_TEAM_URL = "https://espnanalytics.com/api/team-data"
 
 
 def test_fetch_net_points_writes_one_file_per_season_and_type(tmp_path: Path) -> None:
@@ -1436,3 +1437,68 @@ def test_match_key_aliases_adds_nothing_for_a_name_that_reduces_to_itself() -> N
     # A suffixed name reduces to something nobody is called, so it does add one.
     suffixed = {"Jimmy Butler III": {"6430"}}
     assert pipeline_module._match_key_aliases(suffixed) == {"Jimmy Butler": "6430"}
+
+
+def _team_net_points(params: dict | None) -> dict:
+    """ESPN Analytics' team endpoint: the one season asked for, by its start year."""
+    assert params is not None
+    return {"team4f": json.dumps({"teamId": {"0": "T1"}, "ESPN_ABBREV": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": params["season"]}, "Total": {"0": None}})}
+
+
+def test_team_net_points_are_asked_one_season_at_a_time_and_a_finished_one_once(tmp_path: Path, monkeypatch: Any) -> None:
+    """The bucket's team file held one season and went stale for months (still
+    2025-26 in December 2026). ESPN Analytics' own endpoint serves a season per
+    request, back to 2019-20: each wanted season is asked by its START year, a
+    finished season on disk is not asked again, the current one always is, and
+    nothing is asked for 2018-19, which the endpoint refuses."""
+    monkeypatch.setattr("association.fetch.pipeline.current_season", lambda: 2027)
+    client = FakeClient({TEAMS_URL: _teams_response(1), NET_POINTS_PLAYER_URL: [], NET_POINTS_TEAM_URL: _team_net_points})
+    pipeline = Pipeline(client, tmp_path)
+    pipeline.fetch_teams()
+
+    def asked() -> list[dict | None]:
+        return [params for url, params in client.calls if url == NET_POINTS_TEAM_URL]
+
+    pipeline.fetch_net_points([2019, 2020, 2027])
+    assert asked() == [{"league": "nba", "season": 2019}, {"league": "nba", "season": 2026}]
+    for season in (2020, 2027):
+        table = pq.read_table(tmp_path / "net_points_team" / f"season={season}" / "net_points_team.parquet")
+        assert table.to_pylist() == [
+            {"team_id": "1", "season": season, "side": "Total", **dict.fromkeys(("avg_team_score", "fast_break", "fg2", "fg3", "free_throw", "putback", "rebound", "turnover", "total"))}
+        ]
+    assert not (tmp_path / "net_points_team" / "season=2019").exists()
+
+    client.calls.clear()
+    pipeline.fetch_net_points([2019, 2020, 2027])
+    assert asked() == [{"league": "nba", "season": 2026}]
+
+
+def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path) -> None:
+    """ESPN publishes a date's NetPoints the morning after. A pull run the
+    afternoon of 2026-12-13 found nothing for that night's games, marked the
+    date done and left six games without per-game NetPoints for good. A date
+    within the last few days is fetched whatever its marker says, so the next
+    pull fills it; an older date's marker still stands."""
+    _write_games_fixture(
+        tmp_path,
+        [
+            {"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"},
+            {"event_id": "2", "season": 2026, "season_type": 2, "date": "2026-09-29T23:00Z", "home_team_id": "18", "away_team_id": "30"},  # the suite's "today" is 2026-09-30
+        ],
+    )
+    _write_players_fixture(tmp_path, [{"athlete_id": "9", "display_name": "Test Player"}])
+    client = FakeClient({TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}})
+    pipeline = Pipeline(client, tmp_path)
+    pipeline.fetch_teams()
+    fake_daily = FakeDailyClient({})  # nothing published yet for any date
+    pipeline._net_points_daily_client = fake_daily
+    pipeline.fetch_net_points_daily()
+    recent_file = tmp_path / "net_points_team_game" / "season=2026" / "date=2026-09-29.parquet"
+    assert not recent_file.exists()
+
+    published = {"player_box": [{"tmName": "NYK", "displayName": "Test Player", "oNetPts": 1.0, "dNetPts": 2.0, "tNetPts": 3.0}], "team_box": [{"tmName": "NYK", "netPts2s": 1.0}]}
+    fake_daily = FakeDailyClient({"2026-09-29": published})
+    pipeline._net_points_daily_client = fake_daily
+    pipeline.fetch_net_points_daily()
+    assert fake_daily.calls == ["2026-09-28", "2026-09-29"]  # the April dates' markers stand
+    assert recent_file.exists()

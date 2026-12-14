@@ -1960,14 +1960,13 @@ those were found.
 
 ## P3: refusal or gap
 
-### Team season NetPoints hold one season: no 2027 rows after the 2026-27 pull
-- **Found:** 2026-12-13, the lead, loading the 2026-27 season (a full `data load`, then every recorded answer on a warehouse built with and without the preseason files)
-- **Evidence:** `data/parquet/net_points_team/` holds `season=2026` alone, where `net_points_player` holds 2019-2027. Probed 2026-12-14: ESPN's `team_nba.json` was last modified 2026-05-04 and its `team4f` block holds 90 rows, every one season 2025 (its start-year label, our 2026); the player files beside it in the bucket were modified 2026-12-14. ESPN has not rebuilt the team file since last season's playoffs, and the pipeline writes what it serves.
-- **User sees:** a team NetPoints question for 2026-27 has no rows to answer from.
-- **Next step:** nothing to fetch until ESPN rebuilds the file (read its `last-modified` on a pull). Ours to do meanwhile: a team's season NetPoints summed from `net_points_team_game`, which holds all 364 games of 2026-27 - a load-time table, if Jeff wants the gap closed.
-- **Priority:** P3.
-- **Source:** ESPN Analytics' team file, stale at the source.
-- **GitHub:** #554
+### Twelve 2025-26 games have no per-game NetPoints, one a date
+- **Found:** 2026-12-14, the lead, checking per-game NetPoints coverage after the 2026-27 pull
+- **Evidence:** `real_games LEFT JOIN net_points_team_game` over regular season and playoffs, 2019-2027: every season whole but 2026, which misses 12 of 1,316 games, one on each of 2025-11-06, 11-21, 12-19, 12-20, 12-25, 12-28, 2026-01-15, 01-17, 01-22, 02-04, 03-04 and 03-09 (UTC dates). The other games of those dates have rows, so the date was fetched; not checked whether ESPN's daily file holds the game or the row failed to resolve to one.
+- **User sees:** nothing today (a per-game NetPoints read of that game has no row; `plays_complete` keeps the game).
+- **Next step:** read one of the twelve dates' daily files and see whether the game is in it; if it is, the resolution (`NetPointsGameIndex`) is ours to fix, else a DATA.md entry.
+- **Priority:** P4.
+- **Source:** unknown until the file is read.
 
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
 - **Found:** 2026-10-23, lane p6-stats

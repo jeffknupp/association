@@ -222,9 +222,7 @@ def _run_check_notes(any_cached: bool, live: bool, any_net_points: bool, any_net
         notes.append("offline check - pass --live to cross-check game counts against ESPN's schedule")
     if any_net_points:
         notes.append(
-            "net_pts = NetPoints (espnanalytics.com) player rows for regular/postseason only - "
-            "it has no preseason equivalent, and net_points_team (not shown here) only ever covers "
-            "the single current season, not full history."
+            "net_pts = NetPoints (espnanalytics.com) player rows for regular/postseason only - it has no preseason equivalent, and net_points_team (not shown here) starts a season later, at 2019-20."
         )
     if any_net_points_daily:
         notes.append(

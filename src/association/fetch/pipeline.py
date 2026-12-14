@@ -22,7 +22,7 @@ import pyarrow.parquet as pq
 from curl_cffi import requests as cf_requests
 from tqdm import tqdm
 
-from association.nba.season import current_season
+from association.nba.season import current_season, today
 
 from . import endpoints, parse, storage
 from .netpoints_client import NetPointsDailyClient
@@ -45,6 +45,27 @@ the bucket answers 403 for it. Used to decide whether a pull needs the NetPoints
 files at all.
 
 .. versionadded:: 1.5.0
+"""
+
+NET_POINTS_DAILY_SETTLE_DAYS = 3
+"""How many days back a date's per-game NetPoints are asked for again, done or not.
+
+ESPN publishes a date's files the morning after its games, and a date's rows
+resolve only against games already on disk. A pull run before either wrote
+nothing and still marked the date done, for good: the pull of the afternoon
+of 2026-12-13 left that night's six games with no per-game NetPoints. A
+recent date's marker is therefore not believed.
+
+.. versionadded:: 7.0.0
+"""
+
+NET_POINTS_TEAM_FIRST_SEASON = 2020
+"""Earliest season ESPN Analytics serves team NetPoints for (2019-20).
+
+Its team endpoint answers 400 for the season before, where the player file
+holds 2018-19: a request below this cannot succeed.
+
+.. versionadded:: 7.0.0
 """
 
 
@@ -596,9 +617,8 @@ class Pipeline:
             return False
         if self.force:
             return True
-        # Only the player file is checked. The team feed carries the current
-        # season alone, so requiring a file per season there would make this
-        # true forever for every historical season.
+        # The player files alone: the team figures are one request per season,
+        # skipped season by season in _fetch_net_points_team.
         return any(season >= current_season() or not any(self._p("net_points_player", f"season={season}").glob("*.parquet")) for season in wanted)
 
     def fetch_net_points(self, seasons: list[int]) -> None:
@@ -620,6 +640,7 @@ class Pipeline:
            fetched and wrote every season the source carried, on every run.
         """
         wanted = self._net_points_wanted(seasons)
+        self._fetch_net_points_team(wanted)
         if not self._net_points_needed(seasons):
             log.info("NetPoints already on disk for %s - skipping", ", ".join(str(s) for s in sorted(wanted)) or "the requested seasons")
             return
@@ -641,16 +662,24 @@ class Pipeline:
                 continue
             self._write_rows(path, rows)
 
-        team_data = self._live_client.get_json(endpoints.net_points_team_url())
-        team_rows = parse.parse_net_points_team(team_data, team_abbr_to_id)
-        by_season: dict[int, list[dict]] = {}
-        for row in team_rows:
-            if row["season"] not in wanted:
-                continue
-            by_season.setdefault(row["season"], []).append(row)
-        for season, rows in by_season.items():
+    def _fetch_net_points_team(self, wanted: set[int]) -> None:
+        """Each wanted season's team NetPoints, one request per season.
+
+        ESPN Analytics' team endpoint serves a season per request, so a
+        finished season already on disk costs no request; the current one is
+        asked again every run, its values moving with each game. Only the rows
+        the response names for the season asked are written, whatever else it
+        might hold.
+        """
+        for season in sorted(wanted):
             path = self._p("net_points_team", f"season={season}", "net_points_team.parquet")
-            if storage.exists(path) and not self.force and season < current_season():
+            if season < NET_POINTS_TEAM_FIRST_SEASON or (storage.exists(path) and not self.force and season < current_season()):
+                continue
+            # NetPoints labels a season by the year it starts.
+            data = self._live_client.get_json(endpoints.net_points_team_url(), params=endpoints.net_points_team_params(season - 1))
+            rows = [row for row in parse.parse_net_points_team(data, self.team_abbr_to_id()) if row["season"] == season]
+            if not rows:
+                log.warning("team NetPoints: no rows for season %d", season)
                 continue
             self._write_rows(path, rows)
 
@@ -866,16 +895,21 @@ class Pipeline:
 
         client = self._net_points_daily_client
 
+        # ISO dates compare as text. A date not yet settled is fetched whatever
+        # its markers say (NET_POINTS_DAILY_SETTLE_DAYS).
+        settled_before = (today() - _timedelta(days=NET_POINTS_DAILY_SETTLE_DAYS)).isoformat()
+
         def one_date(date: str) -> None:
             """One date's two objects, each behind its own marker - the unit
             of work a worker takes, and the unit a re-run skips."""
             season = dates_and_seasons[date]
+            unsettled = date >= settled_before
             # A date whose rows all fail to resolve writes no parquet at all
             # (write_rows([]) is a no-op), so a MARKER rather than file
             # existence is what stops it being re-fetched forever - the same
             # fix already applied to preseason team-stats and postponed games.
             box_marker = self._p("_net_points_daily_done", f"date={date}.marker")
-            if self.force or not storage.is_complete(box_marker):
+            if self.force or unsettled or not storage.is_complete(box_marker):
                 data = client.get_daily(date, season_folder=season - 1)
                 player_rows, team_rows = parse.parse_net_points_daily(data, date, team_abbr_to_id, game_index, name_to_athlete_id)
                 self._write_rows(self._p("net_points_player_game", f"season={season}", f"date={date}.parquet"), player_rows)
@@ -883,7 +917,7 @@ class Pipeline:
                 storage.mark_complete(box_marker)
 
             skill_marker = self._p("_net_points_daily_skills_done", f"date={date}.marker")
-            if self.force or not storage.is_complete(skill_marker):
+            if self.force or unsettled or not storage.is_complete(skill_marker):
                 skill_rows = parse.parse_net_points_daily_players(
                     client.get_daily_players(date, season_folder=season - 1),
                     date,

@@ -1383,6 +1383,17 @@ things keep that true, each easy to break:
   2026's file (that rewrite once made an "everything is complete" run
   rebuild the whole warehouse).
 
+**A marker written before the source had the data is a gap for good, so a
+recent date's is not believed.** ESPN publishes a date's per-game NetPoints
+the morning after, and a date's rows resolve only against games already on
+disk: an afternoon pull marked that night's date done with nothing written
+(six games, 2026-12-13). `fetch_net_points_daily` asks again for every date
+within `NET_POINTS_DAILY_SETTLE_DAYS` of today, done or not. A new
+checkpoint over something the source fills in later takes the same rule.
+Team season NetPoints come from ESPN Analytics' own endpoint, a request per
+season, not from the bucket's file, which holds one season and goes stale
+for months (`DATA.md`).
+
 **The preseason is fetched only when asked for and never loaded.**
 `--season-types 1` writes exhibition games to the tree; `warehouse.build`
 leaves out every row whose own `season_type` is 1 (the column, never the

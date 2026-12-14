@@ -274,9 +274,9 @@ enforced by a pre-commit hook.
   docs for why.
 - NetPoints only has data back to the 2018-19 season — nothing earlier exists
   on their side.
-- `net_points_team` (season-level) only ever reflects the current season;
-  `net_points_team_game` (per-game, `--include-net-points-daily`) has full
-  history instead.
+- `net_points_team` (season-level) starts at the 2019-20 season, a season
+  after the player tables; `net_points_team_game` (per-game,
+  `--include-net-points-daily`) starts at 2018-19.
 - `net_points_player_game` and `net_points_player_game_fingerprint` (both
   per-game, `--include-net-points-daily`) match players by exact display-name
   text, so spelling differences between sources can leave a real player's game

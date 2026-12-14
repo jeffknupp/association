@@ -232,6 +232,41 @@ likewise.
 - **Tracked in:** nothing open. Fixed in code and in the warehouse; the fault
   above is ESPN's and permanent, so this entry stays as the record of it.
 
+### Team season NetPoints: the bucket's file is stale, the site's endpoint is not
+
+- **What ESPN does:** the bucket file `net-pts/team_nba.json` holds ONE
+  season and is rebuilt when ESPN gets to it: last modified 2026-05-04 and
+  still 2025-26 on 2026-12-14, with the player files beside it modified that
+  day. The site's team page (`espnanalytics.com/nba-teams`) does not read it:
+  it asks its own server, `espnanalytics.com/api/team-data?league=nba&season=<start
+  year>`, which returns the same four blocks (`team4f`, `team_stats`,
+  `plyr_stats`, an empty `bpi_stats`), live (cached five minutes), for each
+  season from 2019 (2019-20) to the current one; 2018 answers 400.
+- **Evidence:** every request of the page traced in Chromium, 2026-12-14.
+  `season=2025` from the endpoint against the bucket file: the same 90 rows,
+  every component equal but the free-throw one (within 0.01).
+- **`Total` is ESPN's own figure, not a sum.** Over the seven finished
+  seasons a side's `Total` is not the sum of its seven components (Offense
+  and Defense sit 0.5 to 1.0 from that sum on average, 1.5 at most; the
+  Total side within 0.8) and not the five half-court ones; on the Total side
+  it is the scoring margin within 0.1 to 0.34 a season, and Offense plus
+  Defense is the Total side within 0.04. For the season in progress the
+  endpoint serves `Total` null (all 90 rows of 2026-27), and the page shows
+  the seven components added up, a figure no finished season's `Total`
+  equals.
+- **The season components are not the per-game table's.** A team's season
+  `fg2` against the average of its games' `net_pts_2pt` differs by up to 5
+  points a game (4 to 5 every season, 2020-2027); the page heads the season
+  columns "Half-Court" and "Other" (fast break, putback), so the season
+  twos are presumably the half-court ones. Not verified.
+- **Does a refetch fix it?** The endpoint is the fix.
+- **How we handle it:** the pipeline reads the endpoint, one request per
+  season (`Pipeline._fetch_net_points_team`), and stores `total` as served,
+  null for the season in progress. Nothing on the query side reads
+  `net_points_team` yet. The page's other blocks (`team_stats`: a team's
+  four-factor rates; `plyr_stats`: each player's season components by
+  passing, fouls drawn, turnovers created) are not parsed.
+
 ### ESPN's main API host refuses hosting-provider addresses (since late 2026)
 
 - **What ESPN does:** `site.api.espn.com` (schedules, scoreboards, game
@@ -1933,8 +1968,9 @@ of 1988, 1991 and 1992 and **none at all** in 1989 and 1990, against 1,108 in
 holds 244,717 rows in 2002 against 469,429 in 2003; `shot_chart` covers 509 of
 1,190 games in 2002, 986 of 1,190 in 2003 and 1,175 of 1,189 in 2004;
 `team_power_index` starts at 2017 and `win_probability` at 2018; every
-NetPoints table starts at 2019 except `net_points_team`, which holds **2026
-only** and is inherent to the source.
+NetPoints table starts at 2019 except `net_points_team`, which starts at
+**2020** (re-measured 2026-12-14: 90 rows a season, 2020-2027; ESPN
+Analytics' team endpoint answers 400 for 2018-19).
 
 Three traps in that table.
 
