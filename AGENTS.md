@@ -1383,6 +1383,27 @@ things keep that true, each easy to break:
   2026's file (that rewrite once made an "everything is complete" run
   rebuild the whole warehouse).
 
+**The preseason is fetched only when asked for and never loaded.**
+`--season-types 1` writes exhibition games to the tree; `warehouse.build`
+leaves out every row whose own `season_type` is 1 (the column, never the
+directory's name), because no reader narrows them out: loaded, they are
+counted in a team's record with and without a player and put
+exhibition-only players in the name index (57 recorded answers moved,
+2026-12-13). The one table loaded whole is `team_power_index`, whose
+season type names a snapshot of ESPN's forecast (`_SNAPSHOT_TYPED`). A
+reader of the preseason comes with its own narrowing on every relation
+before the loader lets a row in.
+
+**ESPN's main host refuses this server, and the client falls back.**
+`site.api.espn.com` answers 403 to a hosting provider's address (`DATA.md`);
+`fetch.client.FALLBACK_HOSTS` names the host that serves the same paths, and
+`ESPNClient` sends a refused request there and every later one of the run
+with it, warning once. A 403 from a host with no entry (the NetPoints
+bucket's "no file for that season", which the pipeline reads) or from the
+fallback itself is raised: a refusal is never read as "no data". A new
+fallback is an entry there, proved by pulling a season through it and
+comparing the parsed rows with a pull through the first host.
+
 **A change that alters warehouse data is not finished until the warehouse
 holds it** - a parser fix, a view, a column, a derived table, a fetch fix.
 A fix merged but never loaded looks done and stays wrong in every answer.

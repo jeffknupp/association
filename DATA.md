@@ -250,11 +250,22 @@ likewise.
   ha-teamtracker #398, touch-bar #9 and others), most fixing it by reading
   `site.web.api.espn.com`, the host ESPN's own pages call - and noting that
   each host has been refused at different times.
-- **Does a refetch fix it?** No, from this server. Yes, from another network.
-- **How we handle it:** the pull runs on a residential connection
-  (`--fetch-only`, over a copy of `data/parquet`), the tree is synced back
-  and `association data load` builds the warehouse here. Reading the
-  `site.web` host from this server is untried (Jeff's call).
+- **Does a refetch fix it?** Yes, since 2026-12-14, through the other host.
+- **How we handle it:** the client sends a request to `site.web.api.espn.com`
+  when `site.api.espn.com` answers 403, and every later request of the run
+  straight there (`fetch.client.FALLBACK_HOSTS`; one warning in the log).
+  Measured 2026-12-14 from this server: the five endpoints the pull reads on
+  the main host (teams, a team's schedule, a game's summary, the scoreboard,
+  the standings) answer 200 on the other; a pull of 2026-27's regular season
+  through it wrote 370 games, and the 364 a residential pull of the day
+  before had written through the main host parse to the same rows - every
+  play (179,989), shot (81,556) and win-probability row, every game row, and
+  the box scores but six rows of one game played the night before the first
+  pull (a rebound, a shot attempt, a technical: ESPN's own next-day
+  corrections). Should the other host refuse too, the 403 is raised as
+  before and the pull runs on a residential connection (`--fetch-only`,
+  over a copy of `data/parquet`, synced back, then `association data load`
+  here).
 
 ### The 2000 and 2001 playoffs stop before the Finals
 

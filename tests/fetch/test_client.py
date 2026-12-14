@@ -350,3 +350,76 @@ def test_get_collection_stays_quiet_for_a_genuinely_empty_collection(monkeypatch
         items = client.get_collection("http://example.com/empty")
     assert items == []
     assert caplog.text == ""
+
+
+class _RefusingSession:
+    """A session whose main host answers 403 and whose every other host answers 200, recording each URL asked."""
+
+    def __init__(self, refusing: set[str]) -> None:
+        self.refusing = refusing
+        self.asked: list[str] = []
+
+    def get(self, url: str, params: dict | None = None, timeout: float | None = None) -> Any:
+        self.asked.append(url)
+        refused = any(f"//{host}/" in url for host in self.refusing)
+
+        class Resp:
+            status_code = 403 if refused else 200
+            content = b"Access Denied" if refused else b'{"ok": true}'
+
+            def json(self) -> dict:
+                return {"ok": True}
+
+            def raise_for_status(self) -> None:
+                if refused:
+                    raise cf_requests.exceptions.HTTPError("HTTP Error 403", 0, self)
+
+        return Resp()
+
+
+def _refusing_client(monkeypatch: pytest.MonkeyPatch, refusing: set[str]) -> tuple[ESPNClient, _RefusingSession]:
+    client = ESPNClient(rate_limit=0)
+    session = _RefusingSession(refusing)
+    monkeypatch.setattr(ESPNClient, "session", property(lambda self: session))
+    return client, session
+
+
+def test_a_refused_host_is_asked_once_then_left_for_its_fallback(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    """ESPN's CDN refuses ``site.api.espn.com`` from a hosting provider's
+    address (403, late 2026) and serves the same paths on
+    ``site.web.api.espn.com``. The first refusal sends that request to the
+    fallback; every later request skips the refused host, so a pull pays one
+    wasted request and says so once."""
+    client, session = _refusing_client(monkeypatch, {"site.api.espn.com"})
+    with caplog.at_level("WARNING", logger="association.fetch.client"):
+        assert client.get_json("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary", {"event": "1"}) == {"ok": True}
+        assert client.get_json("https://site.api.espn.com/apis/v2/sports/basketball/nba/standings") == {"ok": True}
+    assert session.asked == [
+        "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
+        "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
+        "https://site.web.api.espn.com/apis/v2/sports/basketball/nba/standings",
+    ]
+    assert [r.getMessage() for r in caplog.records].count("site.api.espn.com refused this client (403) - sending its requests to site.web.api.espn.com for the rest of this run") == 1
+
+
+def test_a_host_that_answers_is_never_rerouted(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, session = _refusing_client(monkeypatch, set())
+    client.get_json("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams")
+    assert session.asked == ["https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams"]
+
+
+def test_a_403_from_a_host_with_no_fallback_is_still_raised(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The NetPoints bucket answers 403 for a season with no file, and the
+    pipeline reads that status: it must reach the caller, with no second
+    request."""
+    client, session = _refusing_client(monkeypatch, {"nfl-player-metrics.s3.amazonaws.com"})
+    with pytest.raises(cf_requests.exceptions.HTTPError):
+        client.get_json("https://nfl-player-metrics.s3.amazonaws.com/net-pts/fingerprint-files/nbafingerprint_2030.json")
+    assert len(session.asked) == 1
+
+
+def test_a_403_from_the_fallback_host_too_is_raised_not_read_as_no_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, session = _refusing_client(monkeypatch, {"site.api.espn.com", "site.web.api.espn.com"})
+    with pytest.raises(cf_requests.exceptions.HTTPError):
+        client.get_json("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams")
+    assert len(session.asked) == 2

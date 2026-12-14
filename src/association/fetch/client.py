@@ -16,6 +16,7 @@ import logging
 import threading
 import time
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from curl_cffi import requests as cf_requests
 
@@ -51,6 +52,28 @@ def _warn_if_truncated(url: str, data: Any) -> None:
 IMPERSONATE = "chrome124"
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 NOT_FOUND_STATUS = {400, 404}
+REFUSED_STATUS = 403
+
+#: The host a request is sent to instead once its own host has refused this client.
+#:
+#: Since late 2026 ESPN's CDN answers ``site.api.espn.com`` with 403 "Access
+#: Denied" for hosting-provider addresses, whatever the TLS fingerprint
+#: (``DATA.md``, "ESPN's main API host refuses hosting-provider addresses").
+#: ``site.web.api.espn.com`` serves the same paths and the same payloads and
+#: still answers there: probed 2026-12-14 from a refused address, the teams,
+#: a team's schedule, a game's summary, the scoreboard and the standings all
+#: came back 200 from it and 403 from the main host. A host with no entry
+#: (the NetPoints bucket, whose 403 means "no file for that season") is never
+#: rerouted.
+#:
+#: .. versionadded:: 7.0.0
+FALLBACK_HOSTS: dict[str, str] = {"site.api.espn.com": "site.web.api.espn.com"}
+
+
+def _on_host(url: str, host: str) -> str:
+    """``url`` with its host replaced by ``host``, everything else as it stood."""
+    parts = urlsplit(url)
+    return urlunsplit(parts._replace(netloc=host))
 
 
 class ESPNClient:
@@ -65,9 +88,16 @@ class ESPNClient:
     shared: the rate limit is a promise about how hard this hits ESPN, and it
     would be worthless if each worker got its own allowance.
 
+    A host that refuses this client outright (403) is left for its entry in
+    :data:`FALLBACK_HOSTS`, for that request and every later one this client
+    makes: a pull from a refused address costs one wasted request, not one
+    per game.
+
     .. versionchanged:: 1.6.0
        Usable from several threads at once. ``session`` is now per-thread; read
        it through :attr:`session` as before.
+    .. versionchanged:: 7.0.0
+       A 403 from a host with a fallback is retried on the fallback host.
     """
 
     def __init__(self, rate_limit: float = 5.0, timeout: float = 15.0, max_retries: int = 5):
@@ -78,6 +108,10 @@ class ESPNClient:
         self._last_request = 0.0
         self._throttle_lock = threading.Lock()
         self._local = threading.local()
+        # The hosts that have refused this client, shared by every thread:
+        # one worker's 403 spares the others theirs.
+        self._refused_hosts: set[str] = set()
+        self._refused_lock = threading.Lock()
 
     @property
     def session(self) -> cf_requests.Session[cf_requests.Response]:
@@ -179,7 +213,44 @@ class ESPNClient:
         return items
 
     def _request_json(self, url: str, params: dict[str, Any] | None = None) -> Any | None:
-        """One GET with throttling and retries, and no collection check."""
+        """One GET with throttling and retries, and no collection check.
+
+        Sent to the fallback host where the URL's own has already refused this
+        client, and sent there once more where it refuses this very request.
+        A 403 from the fallback host itself, or from a host with none, is
+        raised as it always was: nothing here turns a refusal into "no data".
+        """
+        url = self._rerouted(url)
+        try:
+            return self._attempt_json(url, params)
+        except cf_requests.exceptions.HTTPError as exc:
+            fallback = self._fallback_after(url, exc)
+            if fallback is None:
+                raise
+            return self._attempt_json(fallback, params)
+
+    def _rerouted(self, url: str) -> str:
+        """``url`` on its fallback host where its own has refused this client before."""
+        host = urlsplit(url).netloc
+        with self._refused_lock:
+            refused = host in self._refused_hosts
+        return _on_host(url, FALLBACK_HOSTS[host]) if refused else url
+
+    def _fallback_after(self, url: str, exc: cf_requests.exceptions.HTTPError) -> str | None:
+        """Where to send ``url`` again after ``exc``: its fallback host on a 403 from a host that has one, else nowhere."""
+        host = urlsplit(url).netloc
+        status = exc.response.status_code if exc.response is not None else None
+        if status != REFUSED_STATUS or host not in FALLBACK_HOSTS:
+            return None
+        with self._refused_lock:
+            first = host not in self._refused_hosts
+            self._refused_hosts.add(host)
+        if first:
+            log.warning("%s refused this client (403) - sending its requests to %s for the rest of this run", host, FALLBACK_HOSTS[host])
+        return _on_host(url, FALLBACK_HOSTS[host])
+
+    def _attempt_json(self, url: str, params: dict[str, Any] | None = None) -> Any | None:
+        """One GET of exactly ``url``, throttled and retried."""
         last_exc = None
         for attempt in range(self.max_retries + 1):
             self._throttle()
