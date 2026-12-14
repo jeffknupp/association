@@ -49,6 +49,22 @@ TABLES = [
 ]
 
 
+# The preseason is fetched only when asked for (``--season-types 1``) and
+# never loaded: no reader narrows it out, so an exhibition game in the
+# warehouse is counted in a team's record with and without a player, and a
+# player who only ever played exhibitions is a name the index offers
+# (ISSUES #553, measured 2026-12-13: 57 recorded answers moved). The row's own
+# column decides, as everywhere in this loader, never the directory's name; a
+# row with no season type is kept.
+PRESEASON = 1
+_NOT_PRESEASON = f"season_type IS DISTINCT FROM {PRESEASON}"
+# The power index's season type names a SNAPSHOT of ESPN's forecast, not
+# games: its preseason one (2017 and 2018 hold it) projects the real season,
+# and the outlook's reader orders the snapshots by that name
+# (``query.team_seasons.BPI_PRESEASON``). It loads whole.
+_SNAPSHOT_TYPED = frozenset({"team_power_index"})
+
+
 def _has_parquet(dir_path: Path) -> bool:
     return dir_path.exists() and any(dir_path.rglob("*.parquet"))
 
@@ -141,10 +157,14 @@ def _load_tables(con: duckdb.DuckDBPyConnection, data_dir: Path, target_tables: 
             log.info("skip %s (no parquet files yet)", table)
             continue
         glob = str(table_dir / "**" / "*.parquet")
-        con.execute(
-            f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM read_parquet(?, hive_partitioning=false, union_by_name=true)",
-            [glob],
-        )
+        source = "SELECT * FROM read_parquet(?, hive_partitioning=false, union_by_name=true)"
+        kept = "" if table in _SNAPSHOT_TYPED else f" WHERE {_NOT_PRESEASON}"
+        try:
+            con.execute(f"CREATE OR REPLACE TABLE {table} AS {source}{kept}", [glob])
+        except duckdb.BinderException:
+            # No file of this table carries a season type (teams, players,
+            # the standings, the season NetPoints files): nothing to leave out.
+            con.execute(f"CREATE OR REPLACE TABLE {table} AS {source}", [glob])
         count_row = con.execute(f"SELECT count(*) FROM {table}").fetchone()
         assert count_row is not None  # COUNT(*) always returns exactly one row
         count = count_row[0]

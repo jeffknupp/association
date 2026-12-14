@@ -578,3 +578,38 @@ def test_a_partial_reload_still_writes_in_place(tmp_path: Path) -> None:
 
     assert db_path.stat().st_ino == inode_before, "a partial reload must modify db_path in place, not replace it"
     assert not db_path.with_name(db_path.name + ".building").exists()
+
+
+def test_the_preseason_is_on_disk_and_never_loaded(tmp_path: Path) -> None:
+    """A pull with ``--season-types 1`` leaves exhibition games in the tree.
+    No reader narrows them out, so the loader does: a row whose own
+    ``season_type`` is 1 is left behind whatever directory it sits in, a
+    regular-season row misfiled under ``season_type=1`` is kept, and a table
+    with no season type loads whole. The power index's preseason SNAPSHOT is
+    a forecast of the real season, not an exhibition, and stays."""
+    data_dir = tmp_path / "parquet"
+    for folder, event_id, season_type in (("season_type=1", "pre", 1), ("season_type=2", "reg", 2), ("season_type=1", "misfiled", 2), ("season_type=3", "post", 3)):
+        d = data_dir / "games" / "season=2026" / folder
+        d.mkdir(parents=True, exist_ok=True)
+        pq.write_table(pa.Table.from_pylist([{"event_id": event_id, "season": 2026, "season_type": season_type, "date": "2025-10-05T00:00Z"}]), d / f"event_{event_id}.parquet")
+    for athlete, season_type in (("1", 1), ("1", 2)):
+        d = data_dir / "player_season_stats"
+        d.mkdir(parents=True, exist_ok=True)
+        pq.write_table(
+            pa.Table.from_pylist([{"athlete_id": athlete, "season": 2026, "season_type": season_type, "team_id": "20", "gamesPlayed": 5, "points": 50}]),
+            d / f"athlete_{athlete}_type_{season_type}.parquet",
+        )
+    _write_table_fixture(data_dir, "teams", {"team_id": "20", "abbreviation": "PHI"})
+    _write_table_fixture(data_dir, "team_power_index", {"season": 2018, "season_type": 1, "team_id": "20", "bpi": -5.8})
+
+    db_path = tmp_path / "nba.duckdb"
+    warehouse.build(data_dir, db_path)
+
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        assert con.execute("SELECT event_id FROM games ORDER BY 1").fetchall() == [("misfiled",), ("post",), ("reg",)]
+        assert con.execute("SELECT season_type FROM player_season_stats").fetchall() == [(2,)]
+        assert con.execute("SELECT count(*) FROM teams").fetchone() == (1,)
+        assert con.execute("SELECT season_type FROM team_power_index").fetchall() == [(1,)]
+    finally:
+        con.close()
