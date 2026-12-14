@@ -2327,6 +2327,27 @@ with nothing to read fills the silence from its own weights), and more data
     answers moved only by the week's new record fields (`Answer.alternatives`,
     `Answer.refusal`, D17's typed leaders) reviewed, grades standing - the
     scorer compares records, so a new field reads as a move.
+70. **Phase 6 closed; the 2026-27 season loaded; the preseason kept out;
+    the fetch falls back to ESPN's other host (2026-12-13 and 14).** Jeff
+    closed Phase 6 on 2026-12-14 at parser33's score. The first pull since
+    2026-10-20 failed from this server: `site.api.espn.com` answers 403 to
+    its address under all eleven fingerprints tried, `site.web.api.espn.com`
+    and the core host 200 (`DATA.md`). Jeff pulled 2026-27 from a
+    residential connection (364 games through 2026-12-13) and synced the
+    tree back. The full load then read the preseason files on disk since
+    2026-08 (481 games, 1,237 season lines), which no load had read before:
+    on two warehouses built with and without them, 13 corpus and 44 feed
+    answers differed, 23 of them a team's with/without record counting
+    exhibitions (#553). Fixed in the loader, which leaves out a row whose
+    own season type is 1: a build of the whole tree matches the warehouse
+    built from a tree with the files removed on all 29 tables and views, row
+    for row counted, with the power index's preseason forecast snapshot (60
+    rows, 2017 and 2018) kept by name. The client gained
+    `FALLBACK_HOSTS`: a pull of 2026-27 from this server through the other
+    host wrote 370 games, and the 364 shared with the residential pull parse
+    to the same rows but six box-score rows of one game ESPN corrected
+    overnight. Not done: a populations baseline on the new warehouse (career
+    answers now hold 2026-27 games, so October's runs do not compare).
 
 
 
