@@ -263,9 +263,39 @@ likewise.
 - **How we handle it:** the pipeline reads the endpoint, one request per
   season (`Pipeline._fetch_net_points_team`), and stores `total` as served,
   null for the season in progress. Nothing on the query side reads
-  `net_points_team` yet. The page's other blocks (`team_stats`: a team's
-  four-factor rates; `plyr_stats`: each player's season components by
-  passing, fouls drawn, turnovers created) are not parsed.
+  `net_points_team` yet.
+- **The response's other two blocks are tables too** (2026-12-14), neither
+  naming its season, so each row takes the season the request asked for.
+  Nothing on the query side reads either yet.
+  - `team_stats` is `net_points_team_rates`, a row per team: 240 rows,
+    2020-2027, 30 teams a season, no null. Against the box scores of the
+    2025-26 regular season: `effective_fg_pct` is the percentage (within 0.1
+    of 100 x (FGM + 0.5 x 3PM) / FGA) and `free_throw_rate` is free throws
+    MADE per field goal attempt (within 0.0012; attempts per attempt is 0.08
+    off). `games` is within one of the regular season's. `assist_rate` and
+    `turnover_rate` are per something the source does not state: neither is
+    per estimated possession (0.03 to 0.04 off) and the assist rate is not
+    per made field goal. `rebound_rate` beside the offensive and defensive
+    rates is unidentified. Not verified further.
+  - `plyr_stats` is `net_points_player_components`, a row per player per
+    season (never two for a traded player; the team is one of his): 4,431
+    rows, 2020-2027. Every NetPoints figure is per GAME, and
+    `offense_net_pts + defense_net_pts = total_net_pts` on every row.
+    Against `net_points_player_fingerprint` for 2025-26 (554 players in
+    both, games equal on all): offense per game equals the fingerprint's
+    `total_o_net_pts / games` on 339, `two_pt_net_pts` and
+    `three_pt_net_pts` are the fingerprint's two- and three-point SHOOTING
+    offense per game (470 and 479), `turnover_committed_net_pts` its
+    offensive turnovers (342); the defense figure equals the fingerprint's
+    on none (median 0.10 a game apart), so the two files do not share a
+    defensive total. The components do not add up to the total (median 1.4
+    a game off). The effective field goal percentage and the free-throw
+    rate arrive as numbers for a finished season and as strings for the one
+    in progress; both are stored as floats.
+  - A player is keyed by NBA.com's id, kept as `nba_com_id`, and resolved
+    to ESPN's by display name as the fingerprint's is. 28 of the 4,431 rows
+    resolve to nobody (Jaylin Williams and Brandon Williams, each a name two
+    players share, are 6 of them) and are kept with a null `athlete_id`.
 
 ### ESPN's main API host refuses hosting-provider addresses (since late 2026)
 

@@ -851,6 +851,36 @@ def parse_net_points_player(
     return rows
 
 
+def _team_data_block(data: JSON | None, name: str) -> list[JSON]:
+    """One block of ESPN Analytics' team data as rows.
+
+    Each block is nested as a JSON string in pandas' orient="columns" shape
+    ({"col": {"0": v, "1": v, ...}, ...}) rather than a plain list of row
+    dicts - transposed here, in the block's own row order. A missing or empty
+    block is no rows.
+    """
+    nested = (data or {}).get(name)
+    if not nested:
+        return []
+    block = json.loads(nested) if isinstance(nested, str) else nested
+    columns = list(block.keys())
+    if not columns:
+        return []
+    return [{col: block[col].get(i) for col in columns} for i in sorted(block[columns[0]].keys(), key=int)]
+
+
+def _team_data_number(value: Any) -> float | None:
+    """A figure of ESPN Analytics' team data as a number.
+
+    The effective field goal percentage and the free-throw rate arrive as
+    numbers for a finished season and as STRINGS ("57.25191") for the one in
+    progress; one column cannot hold both, so each is read as a float.
+    """
+    if value is None or value == "":
+        return None
+    return float(value)
+
+
 def parse_net_points_team(data: JSON | None, team_abbr_to_id: dict[str, str]) -> list[Row]:
     """One season of ESPN Analytics' team data: its ``team4f`` block, a row
     per team per side (Offense, Defense, Total).
@@ -869,35 +899,125 @@ def parse_net_points_team(data: JSON | None, team_abbr_to_id: dict[str, str]) ->
     .. versionchanged:: 7.0.0
        Reads the team by ``ESPN_ABBREV`` where present.
     """
-    if not data:
-        return []
-    team4f = data.get("team4f")
-    if not team4f:
-        return []
-    block = json.loads(team4f) if isinstance(team4f, str) else team4f
-    columns = list(block.keys())
-    if not columns:
-        return []
-    indices = sorted(block[columns[0]].keys(), key=int)
+    return [
+        {
+            "team_id": team_abbr_to_id.get(str(raw.get("ESPN_ABBREV"))) or _net_points_team_id(raw.get("teamId"), team_abbr_to_id),
+            "season": int(raw["season"]) + 1 if raw.get("season") is not None else None,
+            "side": raw.get("Side"),
+            "avg_team_score": raw.get("team_score"),
+            "fast_break": raw.get("FB"),
+            "fg2": raw.get("FG2"),
+            "fg3": raw.get("FG3"),
+            "free_throw": raw.get("FT"),
+            "putback": raw.get("Putback"),
+            "rebound": raw.get("REB"),
+            "turnover": raw.get("TOV"),
+            "total": raw.get("Total"),
+        }
+        for raw in _team_data_block(data, "team4f")
+    ]
+
+
+# ESPN Analytics' team rates, by this project's column names. What each one
+# divides by is the source's and unstated there: DATA.md ("Team season
+# NetPoints") says which are checked against the box scores.
+_TEAM_RATE_COLUMNS = {
+    "AST": "assist_rate",
+    "REB": "rebound_rate",
+    "TOV": "turnover_rate",
+    "FTR": "free_throw_rate",
+    "EFG": "effective_fg_pct",
+    "OFF_REB_RATE": "off_rebound_rate",
+    "DEF_REB_RATE": "def_rebound_rate",
+    "OPP_AST": "opp_assist_rate",
+    "OPP_TOV": "opp_turnover_rate",
+    "OPP_FTR": "opp_free_throw_rate",
+    "OPP_EFG": "opp_effective_fg_pct",
+}
+
+
+def parse_net_points_team_rates(data: JSON | None, season: int, team_abbr_to_id: dict[str, str]) -> list[Row]:
+    """One season of ESPN Analytics' team data: its ``team_stats`` block, a
+    row per team of the rates its team page shows beside the NetPoints (the
+    four factors for and against, and the assist rate).
+
+    The block names no season, so ``season`` is the one the request asked
+    for, in this project's year-it-ends convention.
+
+    .. versionadded:: 7.0.0
+    """
     rows: list[Row] = []
-    for i in indices:
-        raw = {col: block[col].get(i) for col in columns}
-        rows.append(
-            {
-                "team_id": team_abbr_to_id.get(str(raw.get("ESPN_ABBREV"))) or _net_points_team_id(raw.get("teamId"), team_abbr_to_id),
-                "season": int(raw["season"]) + 1 if raw.get("season") is not None else None,
-                "side": raw.get("Side"),
-                "avg_team_score": raw.get("team_score"),
-                "fast_break": raw.get("FB"),
-                "fg2": raw.get("FG2"),
-                "fg3": raw.get("FG3"),
-                "free_throw": raw.get("FT"),
-                "putback": raw.get("Putback"),
-                "rebound": raw.get("REB"),
-                "turnover": raw.get("TOV"),
-                "total": raw.get("Total"),
-            }
-        )
+    for raw in _team_data_block(data, "team_stats"):
+        row: Row = {
+            "team_id": team_abbr_to_id.get(str(raw.get("ESPN_ABBREV"))) or _net_points_team_id(raw.get("tmName"), team_abbr_to_id),
+            "season": season,
+            "games": raw.get("GAMES_PLAYED"),
+        }
+        for theirs, ours in _TEAM_RATE_COLUMNS.items():
+            row[ours] = _team_data_number(raw.get(theirs))
+        rows.append(row)
+    return rows
+
+
+# A player's season components in ESPN Analytics' team data, by this
+# project's column names - each NetPoints figure per GAME.
+_PLAYER_COMPONENT_COLUMNS = {
+    "AVG_POSITION": "average_position",
+    "MIN_PLAYED": "minutes_per_game",
+    "AST_40": "assists_per_40",
+    "REB_40": "rebounds_per_40",
+    "TOV%": "turnover_rate",
+    "FTR": "free_throw_rate",
+    "EFG": "effective_fg_pct",
+    "TNETPTS": "total_net_pts",
+    "ONETPTS": "offense_net_pts",
+    "DNETPTS": "defense_net_pts",
+    "3PT": "three_pt_net_pts",
+    "2PT": "two_pt_net_pts",
+    "FOUL": "foul_net_pts",
+    "PASSING": "passing_net_pts",
+    "TOV_COMMITTED": "turnover_committed_net_pts",
+    "TOV_CREATED": "turnover_created_net_pts",
+    "REBOUND": "rebound_net_pts",
+    "FASTBREAK": "fast_break_net_pts",
+    "PUTBACK": "putback_net_pts",
+}
+
+
+def parse_net_points_player_components(
+    data: JSON | None,
+    season: int,
+    team_abbr_to_id: dict[str, str],
+    name_to_athlete_id: dict[str, str],
+) -> list[Row]:
+    """One season of ESPN Analytics' team data: its ``plyr_stats`` block, a
+    row per player of the season's NetPoints per game by component (shooting
+    by shot value, fouls drawn, passing, turnovers committed and created,
+    rebounding) as its team page lists a roster.
+
+    The block names no season, so ``season`` is the one the request asked
+    for. A player is keyed by NBA.com's id with no ESPN crosswalk, so the
+    athlete id is resolved from the display name as the fingerprint's is
+    (:func:`resolve_athlete_id`); a row nobody resolves is KEPT, its
+    ``athlete_id`` null beside the source's own id and name, rather than
+    dropped. Height and position, which ``players`` already holds from ESPN,
+    are not kept.
+
+    .. versionadded:: 7.0.0
+    """
+    rows: list[Row] = []
+    for raw in _team_data_block(data, "plyr_stats"):
+        row: Row = {
+            "athlete_id": resolve_athlete_id(name_to_athlete_id, raw.get("DISPLAY_NAME")),
+            "nba_com_id": raw.get("PLYR_ID"),
+            "display_name": raw.get("DISPLAY_NAME"),
+            "season": season,
+            "team_id": team_abbr_to_id.get(str(raw.get("ESPN_ABBREV"))) or _net_points_team_id(raw.get("TEAM_NAME"), team_abbr_to_id),
+            "games": raw.get("GAMES_PLAYED"),
+        }
+        for theirs, ours in _PLAYER_COMPONENT_COLUMNS.items():
+            row[ours] = _team_data_number(raw.get(theirs))
+        rows.append(row)
     return rows
 
 

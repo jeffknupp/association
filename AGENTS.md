@@ -1392,7 +1392,9 @@ within `NET_POINTS_DAILY_SETTLE_DAYS` of today, done or not. A new
 checkpoint over something the source fills in later takes the same rule.
 Team season NetPoints come from ESPN Analytics' own endpoint, a request per
 season, not from the bucket's file, which holds one season and goes stale
-for months (`DATA.md`).
+for months (`DATA.md`); the one response is three tables
+(`pipeline.NET_POINTS_TEAM_DATA_TABLES`), and a finished season is asked
+again while any of them is missing from disk.
 
 **The preseason is fetched only when asked for and never loaded.**
 `--season-types 1` writes exhibition games to the tree; `warehouse.build`

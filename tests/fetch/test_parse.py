@@ -853,6 +853,39 @@ def test_parse_net_points_team_transposes_pandas_orient_columns_json() -> None:
     assert rows[1]["team_id"] == "2"
 
 
+def test_the_team_data_rates_and_player_components_are_read_with_the_season_asked() -> None:
+    """ESPN Analytics' team data holds two blocks beside the teams' NetPoints,
+    in the same columns-orient shape, neither naming its season. The season
+    in progress serves the effective field goal percentage and the free-throw
+    rate as strings, a finished one as numbers: both are read as floats."""
+    data = {
+        "team_stats": json.dumps(
+            {"tmID": {"0": "SAS", "1": "BOS"}, "tmName": {"0": "SAN", "1": "BOS"}, "ESPN_ABBREV": {"0": "SAS", "1": "BOS"}, "GAMES_PLAYED": {"0": 25, "1": 82}}
+            | {"EFG": {"0": "54.18562", "1": 55.5}, "OPP_FTR": {"0": "0.2096", "1": 0.19}, "TOV": {"0": 0.157, "1": None}, "OFF_REB_RATE": {"0": 0.29, "1": 0.3}}
+        ),
+        "plyr_stats": json.dumps(
+            {"PLYR_ID": {"0": 2544, "1": 9}, "DISPLAY_NAME": {"0": "LeBron James", "1": "Alexandre Sarr"}, "TEAM_NAME": {"0": "PHO", "1": "WAS"}, "ESPN_ABBREV": {"0": "PHX", "1": None}}
+            | {"GAMES_PLAYED": {"0": 20, "1": 3}, "EFG": {"0": "57.25191", "1": None}, "TNETPTS": {"0": 1.36, "1": -0.5}, "TOV_CREATED": {"0": 1.96, "1": None}, "3PT": {"0": 0.73, "1": 0.1}}
+        ),
+    }
+    teams = {"SA": "24", "BOS": "2", "PHX": "21", "WSH": "27"}
+    rates = parse.parse_net_points_team_rates(data, 2027, teams)
+    # San Antonio is "SAS" to ESPN Analytics and "SA" to ESPN: its own
+    # abbreviation column misses, and NetPoints' one resolves it.
+    assert [(row["team_id"], row["season"], row["games"]) for row in rates] == [("24", 2027, 25), ("2", 2027, 82)]
+    assert [(row["effective_fg_pct"], row["opp_free_throw_rate"], row["turnover_rate"], row["off_rebound_rate"]) for row in rates] == [(54.18562, 0.2096, 0.157, 0.29), (55.5, 0.19, None, 0.3)]
+    assert rates[0]["assist_rate"] is None
+
+    players = parse.parse_net_points_player_components(data, 2027, teams, {"LeBron James": "1966"})
+    assert [(row["athlete_id"], row["nba_com_id"], row["display_name"], row["season"], row["team_id"], row["games"]) for row in players] == [
+        ("1966", 2544, "LeBron James", 2027, "21", 20),
+        (None, 9, "Alexandre Sarr", 2027, "27", 3),
+    ]
+    assert [(row["effective_fg_pct"], row["total_net_pts"], row["turnover_created_net_pts"], row["three_pt_net_pts"]) for row in players] == [(57.25191, 1.36, 1.96, 0.73), (None, -0.5, None, 0.1)]
+    assert parse.parse_net_points_team_rates({}, 2027, teams) == []
+    assert parse.parse_net_points_player_components(None, 2027, teams, {}) == []
+
+
 def test_parse_net_points_team_handles_missing_data() -> None:
     assert parse.parse_net_points_team(None, {}) == []
     assert parse.parse_net_points_team({}, {}) == []

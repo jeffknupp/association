@@ -68,6 +68,14 @@ holds 2018-19: a request below this cannot succeed.
 .. versionadded:: 7.0.0
 """
 
+NET_POINTS_TEAM_DATA_TABLES = ("net_points_team", "net_points_team_rates", "net_points_player_components")
+"""The tables one response of ESPN Analytics' team endpoint is written as.
+
+A finished season is asked for again while any of them is missing from disk.
+
+.. versionadded:: 7.0.0
+"""
+
 
 class JsonFetcher(Protocol):
     """What the pipeline needs from an HTTP client: two methods.
@@ -663,25 +671,33 @@ class Pipeline:
             self._write_rows(path, rows)
 
     def _fetch_net_points_team(self, wanted: set[int]) -> None:
-        """Each wanted season's team NetPoints, one request per season.
+        """Each wanted season of ESPN Analytics' team data, one request per season.
 
-        ESPN Analytics' team endpoint serves a season per request, so a
-        finished season already on disk costs no request; the current one is
-        asked again every run, its values moving with each game. Only the rows
-        the response names for the season asked are written, whatever else it
-        might hold.
+        The endpoint serves a season per request, so a finished season whose
+        tables are all on disk costs no request; the current one is asked
+        again every run, its values moving with each game. One response holds
+        three tables: the teams' NetPoints by side (``net_points_team``, only
+        the rows the response names for the season asked), the teams' rates
+        (``net_points_team_rates``) and each player's NetPoints per game by
+        component (``net_points_player_components``).
         """
         for season in sorted(wanted):
-            path = self._p("net_points_team", f"season={season}", "net_points_team.parquet")
-            if season < NET_POINTS_TEAM_FIRST_SEASON or (storage.exists(path) and not self.force and season < current_season()):
+            paths = {table: self._p(table, f"season={season}", f"{table}.parquet") for table in NET_POINTS_TEAM_DATA_TABLES}
+            if season < NET_POINTS_TEAM_FIRST_SEASON or (all(storage.exists(path) for path in paths.values()) and not self.force and season < current_season()):
                 continue
             # NetPoints labels a season by the year it starts.
             data = self._live_client.get_json(endpoints.net_points_team_url(), params=endpoints.net_points_team_params(season - 1))
-            rows = [row for row in parse.parse_net_points_team(data, self.team_abbr_to_id()) if row["season"] == season]
-            if not rows:
-                log.warning("team NetPoints: no rows for season %d", season)
-                continue
-            self._write_rows(path, rows)
+            teams = self.team_abbr_to_id()
+            parsed = {
+                "net_points_team": [row for row in parse.parse_net_points_team(data, teams) if row["season"] == season],
+                "net_points_team_rates": parse.parse_net_points_team_rates(data, season, teams),
+                "net_points_player_components": parse.parse_net_points_player_components(data, season, teams, self._name_to_athlete_id()),
+            }
+            for table, rows in parsed.items():
+                if not rows:
+                    log.warning("team NetPoints: no %s rows for season %d", table, season)
+                    continue
+                self._write_rows(paths[table], rows)
 
     def fetch_net_points_fingerprint(self, season: int) -> None:
         """espnanalytics.com's "Net Pts Fingerprint" page - a per-player

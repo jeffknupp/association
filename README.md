@@ -275,7 +275,11 @@ enforced by a pre-commit hook.
 - NetPoints only has data back to the 2018-19 season — nothing earlier exists
   on their side.
 - `net_points_team` (season-level) starts at the 2019-20 season, a season
-  after the player tables; `net_points_team_game` (per-game,
+  after the player tables, as do the two tables read from the same response:
+  `net_points_team_rates` (each team's shooting, turnover, rebounding and
+  free-throw rates, for and against) and `net_points_player_components`
+  (each player's NetPoints per game by shooting, fouls, passing, turnovers
+  and rebounding); `net_points_team_game` (per-game,
   `--include-net-points-daily`) starts at 2018-19.
 - `net_points_player_game` and `net_points_player_game_fingerprint` (both
   per-game, `--include-net-points-daily`) match players by exact display-name

@@ -42,6 +42,8 @@ TABLES = [
     "net_points_player",
     "net_points_player_fingerprint",
     "net_points_team",
+    "net_points_team_rates",
+    "net_points_player_components",
     "net_points_player_game",
     "net_points_player_game_fingerprint",
     "net_points_team_game",

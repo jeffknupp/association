@@ -541,6 +541,12 @@ def test_fetch_player_season_stats_leaves_a_line_null_when_the_season_endpoint_h
 NET_POINTS_PLAYER_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts_data.json"
 NET_POINTS_PLAYER_100_URL = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts100_data.json"
 NET_POINTS_TEAM_URL = "https://espnanalytics.com/api/team-data"
+# One season (2023-24) of ESPN Analytics' team data, a row in each block the pipeline writes.
+TEAM_DATA_2024 = {
+    "team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}',
+    "team_stats": '{"tmName": {"0": "T1"}, "GAMES_PLAYED": {"0": 82}}',
+    "plyr_stats": '{"PLYR_ID": {"0": 77}, "DISPLAY_NAME": {"0": "Nobody Known"}, "TEAM_NAME": {"0": "T1"}}',
+}
 
 
 def test_fetch_net_points_writes_one_file_per_season_and_type(tmp_path: Path) -> None:
@@ -550,7 +556,7 @@ def test_fetch_net_points_writes_one_file_per_season_and_type(tmp_path: Path) ->
             {"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0},
             {"dot_com_id": 11, "tm": "T2", "min_season": 2023, "seasonType": "Playoffs", "net_pts_games": 10, "overall": 2.0},
         ],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path)
@@ -580,7 +586,7 @@ def test_fetch_net_points_merges_per_100_possession_rate_file(tmp_path: Path) ->
                 "totMin": 1500,
             }
         ],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path)
@@ -599,7 +605,7 @@ def test_fetch_net_points_skips_writing_files_already_on_disk(tmp_path: Path) ->
     responses: dict[str, Any] = {
         TEAMS_URL: _teams_response(1),
         NET_POINTS_PLAYER_URL: [{"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0}],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path)
@@ -616,7 +622,7 @@ def test_fetch_net_points_force_overwrites(tmp_path: Path) -> None:
     responses: dict[str, Any] = {
         TEAMS_URL: _teams_response(1),
         NET_POINTS_PLAYER_URL: [{"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0}],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path, force=True)
@@ -638,7 +644,7 @@ def test_fetch_net_points_refetches_current_season_but_not_a_past_one(tmp_path: 
             {"dot_com_id": 10, "tm": "T1", "min_season": 2022, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0},
             {"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 2.0},
         ],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path)
@@ -1130,7 +1136,7 @@ def _net_points_pipeline(tmp_path: Path, **kwargs: Any) -> tuple[Pipeline, FakeC
     responses: dict[str, Any] = {
         TEAMS_URL: _teams_response(1),
         NET_POINTS_PLAYER_URL: [{"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0}],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path, **kwargs)
@@ -1193,7 +1199,7 @@ def test_net_points_writes_only_the_seasons_asked_for(tmp_path: Path, monkeypatc
             {"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0},
             {"dot_com_id": 11, "tm": "T1", "min_season": 2025, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 2.0},
         ],
-        NET_POINTS_TEAM_URL: {"team4f": '{"teamId": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": 2023}}'},
+        NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     pipeline = Pipeline(FakeClient(responses), tmp_path)
     pipeline.fetch_teams()
@@ -1211,7 +1217,7 @@ def test_a_run_records_which_tables_it_wrote(tmp_path: Path, monkeypatch: Any) -
     assert pipeline.written == {"teams"}
 
     pipeline.fetch_net_points([2024])
-    assert pipeline.written == {"teams", "net_points_player", "net_points_team"}
+    assert pipeline.written == {"teams", "net_points_player", "net_points_team", "net_points_team_rates", "net_points_player_components"}
 
 
 def test_a_second_run_over_finished_seasons_records_nothing_written(tmp_path: Path, monkeypatch: Any) -> None:
@@ -1442,7 +1448,12 @@ def test_match_key_aliases_adds_nothing_for_a_name_that_reduces_to_itself() -> N
 def _team_net_points(params: dict | None) -> dict:
     """ESPN Analytics' team endpoint: the one season asked for, by its start year."""
     assert params is not None
-    return {"team4f": json.dumps({"teamId": {"0": "T1"}, "ESPN_ABBREV": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": params["season"]}, "Total": {"0": None}})}
+    return {
+        "team4f": json.dumps({"teamId": {"0": "T1"}, "ESPN_ABBREV": {"0": "T1"}, "Side": {"0": "Total"}, "season": {"0": params["season"]}, "Total": {"0": None}}),
+        "team_stats": json.dumps({"tmName": {"0": "T1"}, "ESPN_ABBREV": {"0": "T1"}, "GAMES_PLAYED": {"0": 25}, "EFG": {"0": "54.5"}}),
+        "plyr_stats": json.dumps({"PLYR_ID": {"0": 77}, "DISPLAY_NAME": {"0": "Nobody Known"}, "ESPN_ABBREV": {"0": "T1"}, "GAMES_PLAYED": {"0": 20}, "TNETPTS": {"0": 1.5}}),
+        "bpi_stats": "{}",
+    }
 
 
 def test_team_net_points_are_asked_one_season_at_a_time_and_a_finished_one_once(tmp_path: Path, monkeypatch: Any) -> None:
@@ -1466,11 +1477,26 @@ def test_team_net_points_are_asked_one_season_at_a_time_and_a_finished_one_once(
         assert table.to_pylist() == [
             {"team_id": "1", "season": season, "side": "Total", **dict.fromkeys(("avg_team_score", "fast_break", "fg2", "fg3", "free_throw", "putback", "rebound", "turnover", "total"))}
         ]
+        # The response's other two blocks are written beside it, the season
+        # the request's (neither block names one); a player nobody here
+        # resolves is kept by the source's own id and name.
+        rates = pq.read_table(tmp_path / "net_points_team_rates" / f"season={season}" / "net_points_team_rates.parquet").to_pylist()
+        assert [(row["team_id"], row["season"], row["games"], row["effective_fg_pct"]) for row in rates] == [("1", season, 25, 54.5)]
+        players = pq.read_table(tmp_path / "net_points_player_components" / f"season={season}" / "net_points_player_components.parquet").to_pylist()
+        assert [(row["athlete_id"], row["nba_com_id"], row["display_name"], row["season"], row["team_id"], row["total_net_pts"]) for row in players] == [(None, 77, "Nobody Known", season, "1", 1.5)]
     assert not (tmp_path / "net_points_team" / "season=2019").exists()
+    assert {"net_points_team", "net_points_team_rates", "net_points_player_components"} <= pipeline.written
 
     client.calls.clear()
     pipeline.fetch_net_points([2019, 2020, 2027])
     assert asked() == [{"league": "nba", "season": 2026}]
+
+    # A finished season missing one of the three tables is asked for again:
+    # a tree pulled before the other two blocks were read holds the first alone.
+    (tmp_path / "net_points_player_components" / "season=2020" / "net_points_player_components.parquet").unlink()
+    client.calls.clear()
+    pipeline.fetch_net_points([2020])
+    assert asked() == [{"league": "nba", "season": 2019}]
 
 
 def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path) -> None:
