@@ -1962,11 +1962,11 @@ those were found.
 
 ### Team season NetPoints hold one season: no 2027 rows after the 2026-27 pull
 - **Found:** 2026-12-13, the lead, loading the 2026-27 season (a full `data load`, then every recorded answer on a warehouse built with and without the preseason files)
-- **Evidence:** `data/parquet/net_points_team/` holds `season=2026` alone, where `net_points_player` holds 2019-2027; the pipeline writes the rows of ESPN's flat team file whose `season` is in the seasons pulled (`pipeline.py`, the team half of the season NetPoints fetch), so the file ESPN serves carried no 2027 row on 2026-12-13 (or names its season otherwise). Not probed against the source.
-- **User sees:** a team NetPoints question for this season refused or answered for 2025-26.
-- **Next step:** read the team file's own season values on the next pull from a network ESPN accepts; DATA.md entry with what it serves.
+- **Evidence:** `data/parquet/net_points_team/` holds `season=2026` alone, where `net_points_player` holds 2019-2027. Probed 2026-12-14: ESPN's `team_nba.json` was last modified 2026-05-04 and its `team4f` block holds 90 rows, every one season 2025 (its start-year label, our 2026); the player files beside it in the bucket were modified 2026-12-14. ESPN has not rebuilt the team file since last season's playoffs, and the pipeline writes what it serves.
+- **User sees:** a team NetPoints question for 2026-27 has no rows to answer from.
+- **Next step:** nothing to fetch until ESPN rebuilds the file (read its `last-modified` on a pull). Ours to do meanwhile: a team's season NetPoints summed from `net_points_team_game`, which holds all 364 games of 2026-27 - a load-time table, if Jeff wants the gap closed.
 - **Priority:** P3.
-- **Source:** ESPN Analytics' team file (unverified); the check is ours.
+- **Source:** ESPN Analytics' team file, stale at the source.
 - **GitHub:** #554
 
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
