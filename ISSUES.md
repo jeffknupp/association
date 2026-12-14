@@ -1960,14 +1960,6 @@ those were found.
 
 ## P3: refusal or gap
 
-### Twelve 2025-26 games have no per-game NetPoints, one a date
-- **Found:** 2026-12-14, the lead, checking per-game NetPoints coverage after the 2026-27 pull
-- **Evidence:** `real_games LEFT JOIN net_points_team_game` over regular season and playoffs, 2019-2027: every season whole but 2026, which misses 12 of 1,316 games, one on each of 2025-11-06, 11-21, 12-19, 12-20, 12-25, 12-28, 2026-01-15, 01-17, 01-22, 02-04, 03-04 and 03-09 (UTC dates). The other games of those dates have rows, so the date was fetched; not checked whether ESPN's daily file holds the game or the row failed to resolve to one.
-- **User sees:** nothing today (a per-game NetPoints read of that game has no row; `plays_complete` keeps the game).
-- **Next step:** read one of the twelve dates' daily files and see whether the game is in it; if it is, the resolution (`NetPointsGameIndex`) is ours to fix, else a DATA.md entry.
-- **Priority:** P4.
-- **Source:** unknown until the file is read.
-
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
 - **Found:** 2026-10-23, lane p6-stats
 - **Evidence:** "rip" is Richard Hamilton's nickname given name; the surname read (lane p6-stats' namesake rule) lists every Hamilton.
@@ -3024,6 +3016,15 @@ those were found.
 - **GitHub:** #469
 
 ## P4: tooling, docs, low impact
+
+### Twelve 2025-26 games have no per-game NetPoints, one a date
+- **Found:** 2026-12-14, the lead, checking per-game NetPoints coverage after the 2026-27 pull
+- **Evidence:** `real_games LEFT JOIN net_points_team_game` over regular season and playoffs, 2019-2027: every season whole but 2026, which misses 12 of 1,316 games, one on each of 2025-11-06, 11-21, 12-19, 12-20, 12-25, 12-28, 2026-01-15, 01-17, 01-22, 02-04, 03-04 and 03-09 (UTC dates). The other games of those dates have rows, so the date was fetched; not checked whether ESPN's daily file holds the game or the row failed to resolve to one.
+- **User sees:** nothing today (a per-game NetPoints read of that game has no row; `plays_complete` keeps the game).
+- **Next step:** read one of the twelve dates' daily files and see whether the game is in it; if it is, the resolution (`NetPointsGameIndex`) is ours to fix, else a DATA.md entry.
+- **Priority:** P4.
+- **Source:** unknown until the file is read.
+- **GitHub:** #555
 
 ### The season line's empty read is not typed as a refusal
 - **Found:** 2026-10-23, lane p6-stats
