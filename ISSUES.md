@@ -1958,6 +1958,16 @@ those were found.
 - **Source:** ours (the build).
 - **GitHub:** #467
 
+### Per-game NetPoints on disk are an older version of ESPN's files: 2024-25 whole, part of 2023-24, and twelve 2025-26 games missing
+- **Found:** 2026-12-14, the lead, checking per-game NetPoints coverage after the 2026-27 pull and again after reading the daily file's `four_factors` block
+- **Evidence:** `DATA.md`, "Per-game NetPoints: ESPN rewrites a date's file after it is published". `net_points_team_game.net_pts_2pt` against the same file's figure fetched 2026-12-14 (`net_points_team_game_fingerprint`, `two_pt`): 2,629 of 2,630 team-games differ in 2025 (by up to 1.9), 322 of 2,626 in 2024, none elsewhere. Twelve 2025-26 games (UTC dates 2025-11-06, 11-21, 12-19, 12-20, 12-25, 12-28, 2026-01-15, 01-17, 01-22, 02-04, 03-04, 03-09) have no row in `net_points_team_game` or `net_points_player_game`; ESPN's file holds them now and they resolve (the new table has all 1,316 games). The player tables of those seasons were fetched with the team rows and are presumably the same older version; not measured.
+- **User sees:** a single game's NetPoints or fingerprint for 2023-24 or 2024-25 in figures ESPN has since replaced; nothing for the twelve games.
+- **Next step:** refetch the box and play-type halves of every NetPoints date (1,940 dates, two requests each) without refetching the games - the pull has no way to say that today (`--force` refetches everything) - then run the feed before and after, since single-game NetPoints answers will move.
+- **Priority:** P2.
+- **Source:** ESPN's, and our markers'.
+- **GitHub:** #555
+
+
 ## P3: refusal or gap
 
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
@@ -3016,15 +3026,6 @@ those were found.
 - **GitHub:** #469
 
 ## P4: tooling, docs, low impact
-
-### Twelve 2025-26 games have no per-game NetPoints, one a date
-- **Found:** 2026-12-14, the lead, checking per-game NetPoints coverage after the 2026-27 pull
-- **Evidence:** `real_games LEFT JOIN net_points_team_game` over regular season and playoffs, 2019-2027: every season whole but 2026, which misses 12 of 1,316 games, one on each of 2025-11-06, 11-21, 12-19, 12-20, 12-25, 12-28, 2026-01-15, 01-17, 01-22, 02-04, 03-04 and 03-09 (UTC dates). The other games of those dates have rows, so the date was fetched; not checked whether ESPN's daily file holds the game or the row failed to resolve to one.
-- **User sees:** nothing today (a per-game NetPoints read of that game has no row; `plays_complete` keeps the game).
-- **Next step:** read one of the twelve dates' daily files and see whether the game is in it; if it is, the resolution (`NetPointsGameIndex`) is ours to fix, else a DATA.md entry.
-- **Priority:** P4.
-- **Source:** unknown until the file is read.
-- **GitHub:** #555
 
 ### The season line's empty read is not typed as a refusal
 - **Found:** 2026-10-23, lane p6-stats

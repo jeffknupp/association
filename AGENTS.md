@@ -1394,7 +1394,11 @@ Team season NetPoints come from ESPN Analytics' own endpoint, a request per
 season, not from the bucket's file, which holds one season and goes stale
 for months (`DATA.md`); the one response is three tables
 (`pipeline.NET_POINTS_TEAM_DATA_TABLES`), and a finished season is asked
-again while any of them is missing from disk.
+again while any of them is missing from disk. A date's daily file is two
+halves under two markers (its box rows; a team's offense by action type,
+`net_points_team_game_fingerprint`), and ESPN rewrites a date's file after
+publishing it (`DATA.md`): a table read later from the same file can
+disagree with one read earlier.
 
 **The preseason is fetched only when asked for and never loaded.**
 `--season-types 1` writes exhibition games to the tree; `warehouse.build`

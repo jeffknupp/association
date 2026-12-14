@@ -297,6 +297,35 @@ likewise.
     resolve to nobody (Jaylin Williams and Brandon Williams, each a name two
     players share, are 6 of them) and are kept with a null `athlete_id`.
 
+### Per-game NetPoints: ESPN rewrites a date's file after it is published
+
+- **What:** a date's daily file is not final. Read again on 2026-12-14, the
+  files of 2024-25 and part of 2023-24 no longer hold the team figures
+  fetched when those seasons were played, and twelve 2025-26 games the
+  first fetch did not find are in their dates' files now.
+- **Evidence:** the file's `four_factors` block (a team's offense by action
+  type, `net_points_team_game_fingerprint`, fetched whole on 2026-12-14)
+  against its `team_box` block as stored (`net_points_team_game`, fetched
+  as each season was pulled), the two-point NetPoints of 21,104 team-games
+  in both: equal on every row of 2019-2023, 2026 and 2027; different on 322
+  of 2,626 in 2024 (by up to 1.8) and on 2,629 of 2,630 in 2025 (up to
+  1.9). In today's file the two blocks agree exactly (2023-10-24 and
+  2024-10-23 read: Lakers 2.3565 in both, 1.2657 stored; Toronto -4.3637
+  in both, -3.6678 stored). The twelve games: 2025-11-05's file holds
+  Sacramento and Golden State in all three blocks, and the new table holds
+  all 1,316 games of 2025-26 where the stored box tables hold 1,304.
+- **Does a refetch fix it?** Yes, for as long as ESPN leaves the file alone.
+  The box and play-type halves of those dates have not been refetched
+  (`ISSUES.md`): a date's marker stands once it is older than
+  `NET_POINTS_DAILY_SETTLE_DAYS`.
+- **The block itself:** a row per team per game per action type (two,
+  three, free throw, turnover, rebound, and the dead-ball types - period,
+  timeout, stoppage, jump ball, violation - served with zeros): the
+  possessions, the scoring possessions, the points produced and the
+  NetPoints, all the team's offense. 187,275 rows, 10,564 games, 2019-2027;
+  a game's points produced add up to the team's final score on 20,470 of
+  21,128 team-games. Nothing on the query side reads it yet.
+
 ### ESPN's main API host refuses hosting-provider addresses (since late 2026)
 
 - **What ESPN does:** `site.api.espn.com` (schedules, scoreboards, game

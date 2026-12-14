@@ -881,7 +881,9 @@ class Pipeline:
         Needs a different, signed-request client than the rest of this
         pipeline - see netpoints_client.py for why.
 
-        TWO objects per date, checkpointed separately. They are published
+        TWO objects per date, checkpointed separately (and the first under
+        two markers, its box rows and its team rows by action type, for the
+        same reason). They are published
         together, so one marker would be simpler - but the play-type file was
         added to this pipeline long after the first, and a shared marker would
         have made every date already on disk look complete and skip it forever.
@@ -900,6 +902,10 @@ class Pipeline:
            Also fetches the per-game play-type split into
            ``net_points_player_game_fingerprint``, and fetches dates
            concurrently rather than one at a time.
+
+        .. versionchanged:: 7.0.0
+           Also writes the first object's team rows by action type,
+           ``net_points_team_game_fingerprint``.
         """
         if self._net_points_daily_client is None:
             self._net_points_daily_client = NetPointsDailyClient()
@@ -925,12 +931,24 @@ class Pipeline:
             # existence is what stops it being re-fetched forever - the same
             # fix already applied to preseason team-stats and postponed games.
             box_marker = self._p("_net_points_daily_done", f"date={date}.marker")
-            if self.force or unsettled or not storage.is_complete(box_marker):
+            # The same file's team rows by action type, read long after the
+            # box rows were: its own marker, so a date whose box half is on
+            # disk is asked once more for this half and leaves the box rows
+            # as they are.
+            team_marker = self._p("_net_points_daily_teams_done", f"date={date}.marker")
+            box_due = self.force or unsettled or not storage.is_complete(box_marker)
+            team_due = self.force or unsettled or not storage.is_complete(team_marker)
+            if box_due or team_due:
                 data = client.get_daily(date, season_folder=season - 1)
-                player_rows, team_rows = parse.parse_net_points_daily(data, date, team_abbr_to_id, game_index, name_to_athlete_id)
-                self._write_rows(self._p("net_points_player_game", f"season={season}", f"date={date}.parquet"), player_rows)
-                self._write_rows(self._p("net_points_team_game", f"season={season}", f"date={date}.parquet"), team_rows)
-                storage.mark_complete(box_marker)
+                if box_due:
+                    player_rows, team_rows = parse.parse_net_points_daily(data, date, team_abbr_to_id, game_index, name_to_athlete_id)
+                    self._write_rows(self._p("net_points_player_game", f"season={season}", f"date={date}.parquet"), player_rows)
+                    self._write_rows(self._p("net_points_team_game", f"season={season}", f"date={date}.parquet"), team_rows)
+                    storage.mark_complete(box_marker)
+                if team_due:
+                    action_rows = parse.parse_net_points_daily_teams(data, date, team_abbr_to_id, game_index)
+                    self._write_rows(self._p("net_points_team_game_fingerprint", f"season={season}", f"date={date}.parquet"), action_rows)
+                    storage.mark_complete(team_marker)
 
             skill_marker = self._p("_net_points_daily_skills_done", f"date={date}.marker")
             if self.force or unsettled or not storage.is_complete(skill_marker):

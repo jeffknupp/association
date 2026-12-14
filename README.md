@@ -279,8 +279,9 @@ enforced by a pre-commit hook.
   `net_points_team_rates` (each team's shooting, turnover, rebounding and
   free-throw rates, for and against) and `net_points_player_components`
   (each player's NetPoints per game by shooting, fouls, passing, turnovers
-  and rebounding); `net_points_team_game` (per-game,
-  `--include-net-points-daily`) starts at 2018-19.
+  and rebounding); `net_points_team_game` and
+  `net_points_team_game_fingerprint` (per-game, the second a team's offense by
+  action type; `--include-net-points-daily`) start at 2018-19.
 - `net_points_player_game` and `net_points_player_game_fingerprint` (both
   per-game, `--include-net-points-daily`) match players by exact display-name
   text, so spelling differences between sources can leave a real player's game

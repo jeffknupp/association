@@ -1383,6 +1383,54 @@ def parse_net_points_daily_players(
     return rows
 
 
+def parse_net_points_daily_teams(
+    data: JSON | None,
+    date: str,
+    team_abbr_to_id: dict[str, str],
+    game_index: NetPointsGameIndex,
+) -> list[Row]:
+    """A team's offense by action type for one date: the ``four_factors``
+    block of the file :func:`parse_net_points_daily` reads.
+
+    Long format, one row per team per game per action type, as its player
+    sibling is (:func:`parse_net_points_daily_players`) and under the same
+    category names (:func:`net_points_category`): the possessions the type
+    used, the ones it scored on, the points they produced and their
+    NetPoints. Every figure is the team's OFFENSE; the opponent's row of the
+    same game is its defense. The dead-ball types (a period's end, a
+    stoppage, a timeout) are served with zeros and kept as served.
+
+    Resolved like its siblings: the team's abbreviation and the date against
+    this project's own games, a row of no known game dropped.
+
+    .. versionadded:: 7.0.0
+    """
+    rows: list[Row] = []
+    for raw in (data or {}).get("four_factors") or []:
+        action_type = raw.get("actionType")
+        if not isinstance(action_type, str):
+            continue
+        team_id = _net_points_team_id(raw.get("deanAbbrev"), team_abbr_to_id)
+        game = game_index.resolve(team_id, date)
+        if game is None:
+            continue
+        event_id, season, season_type = game
+        rows.append(
+            {
+                "event_id": event_id,
+                "season": season,
+                "season_type": season_type,
+                "team_id": team_id,
+                "category": net_points_category(action_type),
+                "o_poss": raw.get("oPoss"),
+                "o_scoring_poss": raw.get("oScPoss"),
+                "o_points": raw.get("oPtsProd"),
+                "o_net_pts": raw.get("oNetPts"),
+            }
+        )
+    return rows
+
+
 def parse_net_points_fingerprint(
     data: JSON | None,
     team_abbr_to_id: dict[str, str],

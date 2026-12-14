@@ -1499,6 +1499,60 @@ def test_team_net_points_are_asked_one_season_at_a_time_and_a_finished_one_once(
     assert asked() == [{"league": "nba", "season": 2019}]
 
 
+def test_a_dates_team_rows_by_action_type_are_backfilled_beside_box_rows_left_alone(tmp_path: Path) -> None:
+    """The daily file's ``four_factors`` block (a team's offense by action
+    type) was read long after its box rows were. A date whose box half is on
+    disk is asked once more, writes the new table alone and is not asked a
+    third time; a fresh date writes both from one request."""
+    _write_games_fixture(
+        tmp_path,
+        [{"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"}],
+    )
+    _write_players_fixture(tmp_path, [{"athlete_id": "9", "display_name": "Test Player"}])
+    client = FakeClient({TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}})
+    pipeline = Pipeline(client, tmp_path)
+    pipeline.fetch_teams()
+    published = {
+        "player_box": [{"tmName": "NYK", "displayName": "Test Player", "oNetPts": 1.0, "dNetPts": 2.0, "tNetPts": 3.0}],
+        "team_box": [{"tmName": "NYK", "netPts2s": 1.0}],
+        "four_factors": [
+            {"gameId": "0022600349", "deanAbbrev": "NYK", "actionType": "3pt", "oScPoss": 21, "oPoss": 39.375, "oPtsProd": 63, "oNetPts": 18.131},
+            {"gameId": "0022600349", "deanAbbrev": "NYK", "actionType": "timeout", "oScPoss": 0, "oPoss": 0, "oPtsProd": 0, "oNetPts": 0},
+            {"gameId": "0022600349", "deanAbbrev": "ZZZ", "actionType": "2pt", "oScPoss": 1, "oPoss": 1, "oPtsProd": 2, "oNetPts": 1.0},  # no such team: dropped
+        ],
+    }
+    fake_daily = FakeDailyClient({"2026-04-12": published})
+    pipeline._net_points_daily_client = fake_daily
+    box_file = tmp_path / "net_points_team_game" / "season=2026" / "date=2026-04-12.parquet"
+    action_file = tmp_path / "net_points_team_game_fingerprint" / "season=2026" / "date=2026-04-12.parquet"
+
+    pipeline.fetch_net_points_daily()
+    assert fake_daily.calls == ["2026-04-11", "2026-04-12"]
+    assert box_file.exists()
+    assert pq.read_table(action_file).to_pylist() == [
+        {"event_id": "1", "season": 2026, "season_type": 2, "team_id": "18", "category": "three_pt", "o_poss": 39.375, "o_scoring_poss": 21, "o_points": 63, "o_net_pts": 18.131},
+        {"event_id": "1", "season": 2026, "season_type": 2, "team_id": "18", "category": "timeout", "o_poss": 0.0, "o_scoring_poss": 0, "o_points": 0, "o_net_pts": 0.0},
+    ]
+
+    # A tree pulled before the block was read: the box half done, this half not.
+    action_file.unlink()
+    for marker in (tmp_path / "_net_points_daily_teams_done").iterdir():
+        marker.unlink()
+    box_written = box_file.stat().st_mtime_ns
+    pipeline.written.clear()
+    fake_daily.calls.clear()
+    pipeline.fetch_net_points_daily()
+    assert fake_daily.calls == ["2026-04-11", "2026-04-12"]
+    assert fake_daily.skill_calls == ["2026-04-11", "2026-04-12"]  # the play-type file was not asked again
+    assert action_file.exists()
+    assert box_file.stat().st_mtime_ns == box_written
+    assert pipeline.written == {"net_points_team_game_fingerprint"}
+
+    fake_daily.calls.clear()
+    pipeline.fetch_net_points_daily()
+    assert fake_daily.calls == []
+
+
 def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path) -> None:
     """ESPN publishes a date's NetPoints the morning after. A pull run the
     afternoon of 2026-12-13 found nothing for that night's games, marked the
