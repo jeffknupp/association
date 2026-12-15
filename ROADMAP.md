@@ -952,8 +952,8 @@ since parser22.
 `GrammarText`, its masks and the word-deletion probing replaced by one pass
 over typed tokens, a claimed token excluded before entity matching; gated by
 the keyed score (D16) and required to cut net lines. **Opened 2026-12-15
-(Jeff).** Step 0 is done; the rows below are the lead's draft, steps 1-6
-proposed until Jeff has read them, with three calls of his listed after.
+(Jeff).** Step 0 is done; the rows below are the lead's draft, accepted by
+Jeff the same day with the three calls after them settled as proposed.
 
 What it replaces, measured 2026-12-15 on `494c712a` over the 628 recorded
 questions (`parse.read_route` with the recorded replies, the frozen
@@ -996,21 +996,22 @@ cut; step 2 is seven pushes, one per family. A step that is a port (1, 2,
 identical - and D22's keyed score gates the steps that move answers (4,
 and any family of 2 whose claims change what `Reading.defaulted` refuses).
 
-**Jeff's calls, before the step each gates:**
+**Jeff's calls, each settled as proposed (2026-12-15):**
 
 1. *Before step 2 - what the ledger holds `Reading.unread` to.* Today the
    two measure one thing two ways because the claims are themselves cut by
    deletion. With a claim being what the rule matched, a word matched and
    not needed ("games" in "last 10 games") is claimed where the ledger
-   calls it unread. Proposed: the ledger stays the outside measure and its
+   calls it unread. Decided: the ledger stays the outside measure and its
    counts stay held; the disagreement check fails in ONE direction only - a
    word the deletion shows the reading depends on that no rule claims (the
    direction that found answers) - and the other direction is a held count
    per family, set once at each family's port.
 2. *Before step 4 - what makes a classed word a name.* The draft's three
    forms (capitalized mid-sentence, beside a given name on record, after a
-   versus or companion word) are a starting list, to be measured on the
-   2,698 readings before the step is cut and brought back with its counts.
+   versus or companion word) were a starting list; decided on the
+   measurement below: a classed token is a name ONLY beside another word
+   of that player's name ("sean may").
    *Measured 2026-12-15* (`~/association-research/stages/classed_names.py`
    over the readings at `494c712a`): a month, weekday, period or measure
    word is read into a name in 3 of the 2,698 readings, all three a stat
@@ -1024,8 +1025,9 @@ and any family of 2 whose claims change what `Reading.defaulted` refuses).
    should be judged on that.
 3. *At step 5 - the line count.* D22 requires the net count to fall. The
    lexicon is 30% of the reader and is mostly word lists that stay; the
-   honest target is the machinery (`span.py`'s probing, `GrammarText`, the
-   blanking, the wrappers), reported as its own figure beside the total.
+   target is the machinery (`span.py`'s probing, `GrammarText`, the
+   blanking, the wrappers), reported as its own figure beside the total
+   (decided).
 
 **Phase 8 - Data completeness and integrity (Jeff, 2026-10-17; starts once
 the query pipeline is solid - after Phase 7 closes).** The warehouse holds
