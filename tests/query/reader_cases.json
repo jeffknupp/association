@@ -18189,9 +18189,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "playoff"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -27915,7 +27913,6 @@
    },
    "minimum": null,
    "unread": [
-    "most",
     "makes"
    ],
    "subject": {
@@ -59804,9 +59801,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "player"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -59984,9 +59979,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "most"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -73331,11 +73324,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "so",
-    "far",
-    "season"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -78746,9 +78735,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "single"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team_players",
     "players": [],
@@ -93070,9 +93057,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "single"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team_players",
     "players": [],

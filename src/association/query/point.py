@@ -2480,10 +2480,13 @@ def span_under(asked: PointShape | None, read: SpanCandidates) -> SpanRead:
     since = read.since if read.relative is None or asked in LIMIT_COUNTS_SEASONS else read.relative
     season, career = read.season, read.career
     implied = tuple(sorted(rule for rule in read.implied if asked is not None and asked in _SPAN_IMPLIED[rule])) if not career and season is None else ()
+    claims = read.claims
     if implied:
         career = True
+        # The words each career that stands was read by.
+        claims = claimed([*claims, *(claim for name, claim in read.implied_claims if name in implied)])
     both = read.both or (asked is not None and asked.relation in _STRETCH_RELATIONS and asked not in _STRETCH_UNREAD and read.both_on_log)
-    return SpanRead(Span(season=season, season_type=read.season_type, both=both, career=career, since=since, until=read.until), read.claims, implied)
+    return SpanRead(Span(season=season, season_type=read.season_type, both=both, career=career, since=since, until=read.until), claims, implied)
 
 
 def measure_under(asked: PointShape | None, words: MeasureWords, context: MeasureContext) -> MeasureRead:

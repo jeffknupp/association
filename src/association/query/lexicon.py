@@ -2002,9 +2002,11 @@ def season_named(text: str) -> tuple[int, tuple[tuple[int, int], ...]] | None:
     previous = PREVIOUS_SEASON.search(low)
     if previous:
         return current_season() - 1, ((previous.start(), previous.end()),)
-    current = CURRENT_SEASON.search(low)
+    # Every relative word naming the current season is read ("so far this
+    # season" says it twice), as every occurrence of one year is.
+    current = tuple((found.start(), found.end()) for found in CURRENT_SEASON.finditer(low))
     if current:
-        return current_season(), ((current.start(), current.end()),)
+        return current_season(), current
     return None
 
 
@@ -4869,13 +4871,15 @@ split is read (:func:`~association.query.split.read_split`).
 # point reader reads the words through the lexicon as every tagger does.
 
 TOP_IN_A_GAME = re.compile(
-    r"\b(most|highest|best|career[- ]high|record)\b.*\b(in an?\b.*\bgame|single[- ]game|career[- ]high)\b|\bcareer[- ]high\b|\b(?:best|highest)\s+scoring\s+games?\b",
+    r"\b(?P<top>most|highest|best|career[- ]high|record)\b.*\b(?:(?P<in_a>in an?)\b.*\b(?P<game>game)|(?P<single>single[- ]game|career[- ]high))\b"
+    r"|\b(?P<high>career[- ]high)\b|\b(?P<scoring>(?:best|highest)\s+scoring\s+games?)\b",
     re.IGNORECASE,
 )
 """One game's top figure: "most points in a game" ("in an nba game" too), a
 "single-game", a "career high" or the best scoring games ("highest scoring
 games of 76ers players", never a ranking of the 76ers' points per game)
-- a ranking of single games, never of season lines.
+- a ranking of single games, never of season lines. Its words are its
+named groups: what stands in a gap between them is no word it read.
 
 .. versionadded:: 6.0.0
 

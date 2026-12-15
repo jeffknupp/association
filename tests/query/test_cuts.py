@@ -328,9 +328,10 @@ def test_the_cuts_claims_ride_the_route_with_the_windows_and_the_spans() -> None
     route = settle(PLAYER_LOG, "tatum last 5 home games vs the celtics in the 2024 playoffs", who=Who(kind="player", players=("Jayson Tatum",)))
     assert route.cuts == Cuts(venue="home") and route.window.count == 5 and route.span.season == 2024
     # Each tagger's claim is what it matched (Phase 7, step 2): the window's
-    # "last 5 home games" holds the venue's "home", which folds into it.
+    # "last 5 home games" holds the venue's "home", which folds into it; the
+    # span's guard claims the versus word no opponent was handed beside.
     q = "tatum last 5 home games vs the celtics in the 2024 playoffs"
-    assert [(c.what, q[c.start : c.end]) for c in route.claims] == [("window", "last 5 home games"), ("season", "2024"), ("season_type", "playoffs")]
+    assert [(c.what, q[c.start : c.end]) for c in route.claims] == [("window", "last 5 home games"), ("span", "vs"), ("season", "2024"), ("season_type", "playoffs")]
 
 
 # ---------------- the cells ----------------

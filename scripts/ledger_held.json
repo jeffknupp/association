@@ -1,9 +1,13 @@
 {
  "corpus": {
   "claimed_unread": {
+   "career": 3,
    "line": 3,
    "measure": 36,
    "opponent": 2,
+   "season": 6,
+   "season_type": 2,
+   "span": 4,
    "window": 28
   },
   "unclaimed": [],
@@ -19,12 +23,16 @@
  "feed": {
   "claimed_unread": {
    "asked": 1,
+   "career": 2,
    "measure": 32,
    "opponent": 3,
    "period": 2,
    "player": 47,
    "rank": 1,
+   "season": 5,
+   "season_type": 13,
    "situation": 1,
+   "span": 25,
    "split": 1,
    "team": 3,
    "window": 100
@@ -51,8 +59,10 @@
    "jaylen brown and jayson tatum record when playing with jaylen brown including playoffs by season",
    "joel embiid vs mitchell robinson last 4 years",
    "klay thompson 2016 playoff stats in games without Steph Curry",
+   "kyrie stats last 10 games vs curry",
    "luke kornet off the bench including playoffs without jaylen brown/without robert williams vs hawks",
    "most points by a player on nov 22 since 2015-2024",
+   "nikola jokić stats since januarary 2021",
    "san antonio spurs record against every eastern conference team",
    "steph curry playoffs record playing with draymond green",
    "steve kerr coaching record all-time as a warrior in the month of November",

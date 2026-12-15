@@ -799,13 +799,19 @@ by its `PointShape` key. The populations record the typed Reading
   period, a companion list, ...) is no argument the parser takes: the words
   are the one source.
 - **A filter family is read by ONE tagger, from the lexicon, and claims the
-  characters it read.** A tagger's claims are cut to the words it could not
-  do without - each word deleted in turn and the tagger asked again over
-  its context (`span.needed`) - and the words outside them its reading turns
-  on are claimed beside them under the family's name, except a word whose
-  presence made it read LESS (`gives_up`: "2024 and 2025" read as no season
-  is two unread years). The grammars, the grammar's rules and the point
-  reader claim the words their decisions turned on (`span.read_by`). The
+  characters it read.** A tagger's claims are what its patterns matched
+  and its `point.*_under` kept - no word-deletion probe cuts or extends
+  them - and a word a rule reads beside its match (the possessive of
+  "curry's last game", an inactive player's "stats") is claimed by that
+  rule where it reads it, never by a catch-all. A pattern's claim is its
+  named groups where it has a gap (`TEAM_TOTAL`, `TOP_IN_A_GAME`): a word
+  standing in a gap is no word it read. A claim takes the punctuation of
+  the word it ends in (`parse._tagged_whole_words`). A word whose
+  presence made a rule read LESS ("2024 and 2025" read as no season), or
+  that moved a reading only by shifting another pattern's match, stays
+  unclaimed and the ledger holds it. The grammars, the grammar's rules and
+  the point reader claim the words their decisions turned on, cut by the
+  probe (`span.needed`, `span.read_by`). The
   subject reading is read once and never probed: it declares its claims
   where it reads (`subject.subject_claims`). A claim inside another's
   characters folds into it; two that overlap without one holding the other

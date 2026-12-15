@@ -76,13 +76,12 @@ from association.query.reading import (
     PointRefused,
     PointShape,
     Reading,
-    Span,
     Window,
     key_path,
 )
 from association.query.reading import Subject as ReadSubject
 from association.query.season_text import season_label
-from association.query.span import SpanContext, SpanRead, needed, read_by, read_span
+from association.query.span import SpanContext, SpanRead, read_by, read_span
 from association.query.span import claimed as claimed_once
 from association.query.split import OWN_READ_ROLES, read_split, role_phrases
 from association.query.subject import (
@@ -899,10 +898,15 @@ def _tagged(
     attempts" is no season, its "attempts" no measure); ``minimum`` is that
     reading and the question as typed where the parser read it already,
     before the grammar (:func:`read_route`). Returns the typed scope and
-    each tagger's claims, cut to the words its reading depends on
-    (:func:`~association.query.span.needed`).
+    each tagger's claims: what its patterns matched and the words its rules
+    read beside them, each rule claiming where it reads (Phase 7, step 2;
+    no word-deletion probe cuts or extends them).
 
     .. versionadded:: 6.0.0
+
+    .. versionchanged:: 7.0.0
+       A tagger's claims are what it matched, no longer cut by
+       :func:`~association.query.span.needed`.
     """
     asked = settled.asked
     stated, typed = minimum if minimum is not None else (read_minimum(question), question)
@@ -931,13 +935,10 @@ def _tagged(
     scope = Reading(
         who=settled.subject, split=split.split, lines=(*lines, *read.lines), measure=measure.measure, period=period.period, cuts=cuts.cuts, window=window.window, span=span.span, minimum=kept.minimum
     )
-    # Each family's claims cut to the words it could not do without, asked
-    # of the tagger and the key's reading together (span.needed), with the
-    # context its own words give it read again from the same words (the
-    # measure the words name, an order word, the span's guard words); and
-    # every other word its reading turns on claimed beside them, under the
-    # family's name - the possessive of "curry's last game", the "record"
-    # of a matchup's career.
+    # Each family's claims as its tagger and the key's reading made them:
+    # what the patterns matched, and the words a rule read beside its match
+    # claimed by that rule (the possessive of "curry's last game", the
+    # "stats" an inactive player's career is read by).
     claims = (
         *split.claims,
         *period.claims,
@@ -947,7 +948,7 @@ def _tagged(
         *kept.claims,
         *read.claims,
         *measure.claims,
-        *needed(question, span.claims, lambda q: _tagged_span(asked, q, settled, window=window.window, cuts=cuts, implied=implied), outside="span", gives_up=True),
+        *span.claims,
     )
     return scope, _tagged_whole_words(claims, lexicon.tokens(typed)), _tagged_decisions(span, question, scope)
 
@@ -1013,17 +1014,6 @@ def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, s
         keyed_line=any(line.keyed for line in read.lines),
         order_named=any(pattern.search(question) for pattern in lexicon.ORDER_WORDS.values()),
     )
-
-
-def _tagged_span(asked: PointShape | None, question: str, settled: Asked, *, window: Window, cuts: CutsRead, implied: _SpanImplied) -> tuple[Span, bool]:
-    """What the span tagger writes into the reading, under the key: its
-    span (:func:`~association.query.point.span_under`) and whether the
-    words implied the career, which the parser's decision records - so a
-    career word a career the words also imply stands beside is still the
-    word the span was read by ("demar derozan points career vs
-    clippers")."""
-    read = span_under(asked, read_span(question, _tagged_span_context(settled, question, window=window, cuts=cuts, implied=implied)))
-    return read.span, bool(read.implied)
 
 
 @dataclass(frozen=True)

@@ -191,6 +191,9 @@ CONTEXT_CLAIMS = [
     ("compare maxey and embiid on rebounding", ["maxey", "embiid"], "rebounds", "rebounding", "measure"),
     ("how many points have the celtics scored this season", ["celtics"], "points", "scored", "measure"),
     ("show a shot chart of steph curry's last regular season game", ["steph"], "", "curry's", "window"),
+    ("most points in a single game by embiid", ["embiid"], "", "most", "span"),
+    ("most points in a single game by embiid", ["embiid"], "", "single", "span"),
+    ("how many 3 pointers have the celtics made so far this season", [], "", "season", "season"),
 ]
 
 
@@ -230,3 +233,13 @@ def test_a_taggers_claim_takes_the_punctuation_of_its_last_word(con: duckdb.Duck
     first = reading.claims[0]
     assert (question[first.start : first.end], first.what) == ("in march,", "situation")
     assert not any("+" in claim.what for claim in reading.claims)
+
+
+def test_a_number_in_the_gap_of_a_single_games_high_stays_unread(con: duckdb.DuckDBPyConnection) -> None:
+    """The single game's high implies the career by "most" and "single
+    game", never the words between them: the "0" of "most fga with 0 fgm"
+    is still a number nothing read, refused by name rather than answered
+    past."""
+    reading = _read(con, "nba most fga with 0 fgm single game")
+    assert reading.span.career
+    assert reading.defaulted is not None and reading.defaulted.kind == "unread_number"
