@@ -949,7 +949,7 @@ def _tagged(
         *needed(question, window.claims, lambda q: window_under(asked, read_window(_tagged_window_words(q, asked, cuts_context, split.split), window_context)).window, outside="window", gives_up=True),
         # The qualifier's over the question as typed, its words blanked in the rest.
         *needed(typed, kept.claims, lambda q: minimum_under(asked, read_minimum(q)).minimum, outside="minimum", gives_up=True),
-        *needed(question, read.claims, lambda q: _tagged_lines(lines_under(asked, read_lines(q), beside_line=beside_line, reached=reached)), outside="line", gives_up=True),
+        *read.claims,
         *needed(
             question,
             measure.claims,
@@ -1001,12 +1001,6 @@ def _tagged_cuts(read: CutsRead) -> tuple[Cuts, int | None, int | None, bool]:
     """What the cuts tagger writes into the reading: the cuts, and the
     seasons a dated range opens and ends at, which the span tagger reads."""
     return read.cuts, read.dated_since, read.dated_until, read.dated_both
-
-
-def _tagged_lines(read: LinesRead) -> tuple[tuple[Line, ...], str | None]:
-    """What the lines tagger writes into the reading: the lines, and the
-    stat it read beside a threshold, which the measure tagger reads."""
-    return read.lines, read.stat
 
 
 def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, side: str | None, shot_value: int | None, fields: tuple[str, ...]) -> MeasureContext:
