@@ -1374,6 +1374,9 @@ def test_game_score_is_ranked_by_game_score_not_by_points(con: duckdb.DuckDBPyCo
         ("last time chris paul dropped 20 assists in a game", ["Chris Paul"], "assists", "unread_window", ("last",)),
         ("scottie barnes last triple double", ["Scottie Barnes"], "points", "unread_window", ("last",)),
         ("tyler herro last week", ["Tyler Herro"], "points", "unread_window", ("last",)),
+        # The word beside a window word is read without its punctuation, as the word is: a closing parenthesis
+        # made "last week)" no stretch, and the season line answered past it.
+        ("tyler herro (last week)", ["Tyler Herro"], "points", "unread_window", ("last",)),
         ("Tyrese maxey last first quarter game stats", ["Tyrese Maxey"], "points", "unread_window", ("last",)),
         ("curry stats november", ["Stephen Curry"], "points", "unread_date", ("november",)),
         # A second stat on a line or a history that says one stat, where its whole line does not show both (#454).

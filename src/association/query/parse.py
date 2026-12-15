@@ -1776,10 +1776,12 @@ def _reading_from_route_defaulted(tokens: tuple[lexicon.Token, ...], reading: Re
     names_read: dict[str, str] = {}
     for token in unread:
         n = at[token.start]
-        # The tokens either side, as typed (punctuation and all).
-        before = tokens[n - 1].text.lower() if n > 0 else ""
+        # The words either side, without their punctuation, as the word
+        # itself is read: "recent games)" is "recent games", "sept. 11th"
+        # a day after a month.
+        before = tokens[n - 1].word if n > 0 else ""
         following = tokens[n + 1] if n + 1 < len(tokens) else None
-        after = following.text.lower().strip("?,.!") if following is not None else ""
+        after = following.word if following is not None else ""
         which = _defaulted_class(token.word.lower(), before, after, context, names_read)
         if which is None:
             continue
