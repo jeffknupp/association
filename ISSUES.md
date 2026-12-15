@@ -3033,6 +3033,7 @@ those were found.
 - **Next step:** order the chart's games before naming the file.
 - **Priority:** P4.
 - **Source:** ours.
+- **GitHub:** #559
 
 ### A NetPoints date fetched before its games are on disk is written onto the night before's game
 - **Found:** 2026-12-15, the lead, refetching every NetPoints date with only 2025-26 named
