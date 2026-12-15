@@ -1159,7 +1159,7 @@ def _reading(
         claims=claimed_once(found),
     )
     pointed, high_claims = _reading_high_by_points(
-        question, reading, with_point(question, reading), found, (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked)), model_stat
+        question, tokens, reading, with_point(question, reading), found, (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked)), model_stat
     )
     found += high_claims
     # What the words name that nothing reads, read once, here: a refusal
@@ -1361,7 +1361,7 @@ def _alternative_worded(question: str, stated: str) -> str:
     return f"{body[: len(body) - len(closing)]} {stated}{closing}"
 
 
-def _reading_high_by_points(question: str, reading: Reading, pointed: Reading, found: list[Claim], names: tuple[str, ...], stat: str) -> tuple[Reading, list[Claim]]:
+def _reading_high_by_points(question: str, tokens: tuple[lexicon.Token, ...], reading: Reading, pointed: Reading, found: list[Claim], names: tuple[str, ...], stat: str) -> tuple[Reading, list[Claim]]:
     """A single game's high whose words name no stat at all, read by points
     and said so (the feed sample's FS362, FS379, FS219): "gilbert arenas
     career high vs kobe" and "bryce mcgowens career high vs dallas" were
@@ -1375,11 +1375,13 @@ def _reading_high_by_points(question: str, reading: Reading, pointed: Reading, f
     high" - a "best game" by what is the question's to say). A word no
     reader reads may be the stat misspelled ("brice sensabaugh career high
     asistss"): the refusal names it as the stat it cannot rank by
-    (``unknown_stat``) and claims it, since the refusal turns on it."""
+    (``unknown_stat``) and claims it, since the refusal turns on it - the
+    question's own unread words (``tokens``), each as the Reading's unread
+    words say it, quotes of either kind dropped."""
     refusal = pointed.point_verdict
     if not isinstance(refusal, Cause) or refusal.kind != "needs_stat" or refusal.facts.get("shape") != GAME_HIGHS or reading.measure is not None or not lexicon.CAREER_HIGH.search(question):
         return pointed, []
-    unread = [token for token in lexicon.content_words(lexicon.tokens(question), names, stat) if not any(c.start < token.end and c.end > token.start for c in found)]
+    unread = [token for token in lexicon.content_words(tokens, names, stat) if not any(c.start < token.end and c.end > token.start for c in found)]
     if unread:
         named_as = " ".join(token.word for token in unread)
         return replace(pointed, point_verdict=Cause(kind="unknown_stat", facts={"shape": GAME_HIGHS, "stat": named_as})), [Claim(token.start, token.end, "refused") for token in unread]
