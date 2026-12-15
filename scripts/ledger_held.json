@@ -3,7 +3,8 @@
   "claimed_unread": {
    "line": 3,
    "measure": 36,
-   "opponent": 2
+   "opponent": 2,
+   "window": 28
   },
   "unclaimed": [],
   "unread_numbers": [
@@ -22,9 +23,11 @@
    "opponent": 3,
    "period": 2,
    "player": 47,
+   "rank": 1,
    "situation": 1,
    "split": 1,
-   "team": 3
+   "team": 3,
+   "window": 100
   },
   "joins": {},
   "unclaimed": [

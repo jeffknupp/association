@@ -6505,9 +6505,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -7829,8 +7827,7 @@
    },
    "minimum": null,
    "unread": [
-    "stats",
-    "games"
+    "stats"
    ],
    "subject": {
     "kind": "player",
@@ -8469,9 +8466,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -8603,9 +8598,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -8776,9 +8769,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -8970,8 +8961,7 @@
    "unread": [
     "total",
     "scored",
-    "raptord",
-    "games"
+    "raptord"
    ],
    "subject": {
     "kind": "team",
@@ -30117,8 +30107,7 @@
    "minimum": null,
    "unread": [
     "game",
-    "log",
-    "games"
+    "log"
    ],
    "subject": {
     "kind": "player",
@@ -42539,9 +42528,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "season"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -50978,8 +50965,7 @@
    },
    "minimum": null,
    "unread": [
-    "markkan",
-    "games"
+    "markkan"
    ],
    "subject": {
     "kind": "player",
@@ -73783,8 +73769,7 @@
    },
    "minimum": null,
    "unread": [
-    "over",
-    "games"
+    "over"
    ],
    "subject": {
     "kind": "team",
@@ -76168,8 +76153,7 @@
    },
    "minimum": null,
    "unread": [
-    "record",
-    "games"
+    "record"
    ],
    "subject": {
     "kind": "team",
@@ -87025,9 +87009,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -94897,9 +94879,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [

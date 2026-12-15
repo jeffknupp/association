@@ -942,7 +942,7 @@ def _tagged(
         *split.claims,
         *period.claims,
         *cuts.claims,
-        *needed(question, window.claims, lambda q: window_under(asked, read_window(_tagged_window_words(q, asked, cuts_context, split.split), window_context)).window, outside="window", gives_up=True),
+        *window.claims,
         # The qualifier's over the question as typed, its words blanked in the rest.
         *needed(typed, kept.claims, lambda q: minimum_under(asked, read_minimum(q)).minimum, outside="minimum", gives_up=True),
         *read.claims,

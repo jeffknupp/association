@@ -12,7 +12,7 @@ import pytest
 from association.query.entities import names_of
 from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
 from association.query.parse import read_route
-from association.query.reading import PLAYER_LOG, SHOT_CHART, Reading
+from association.query.reading import PLAYER_LOG, Reading
 
 
 @pytest.fixture
@@ -117,18 +117,22 @@ def test_a_claim_stops_short_of_a_word_its_rule_did_not_need() -> None:
 
 
 def test_a_word_outside_every_claim_the_rule_turns_on_is_claimed_beside_them() -> None:
-    """With ``outside``, the rule is asked about every other word too: the
-    possessive that makes "curry's last regular season game" one game of
-    his is read by the window, though its claim starts at "last"."""
-    from association.query.point import window_under
+    """With ``outside``, the rule is asked about every other word too: a
+    word it reads without claiming it (here the possessive that makes "last
+    game" one game of his) is claimed beside the claim, which keeps only the
+    words it needed. The rules that still claim this way are the grammar's,
+    the point reader's and the subject reading's (Phase 7, step 2: a
+    tagger's claim is what it matched)."""
+    from association.query.reading import Claim
     from association.query.span import needed
-    from association.query.window import WindowContext, read_window
 
-    question = "create a shot chart of steph curry's last regular season game"
-    key = SHOT_CHART
-    read = window_under(key, read_window(question, WindowContext()))
-    trimmed = needed(question, read.claims, lambda q: window_under(key, read_window(q, WindowContext())).window, outside="window")
-    assert sorted(question[c.start : c.end] for c in trimmed) == ["curry's", "game", "last"]
+    def reads(q: str) -> tuple[bool, bool]:
+        return ("last" in q.split(), "curry's" in q.split())
+
+    question = "chart of curry's last regular season game"
+    start = question.index("last")
+    trimmed = needed(question, [Claim(start, len(question), "window")], reads, outside="window")
+    assert sorted(question[c.start : c.end] for c in trimmed) == ["curry's", "last"]
 
 
 def test_a_word_whose_presence_makes_the_rule_read_less_is_not_claimed() -> None:
@@ -186,6 +190,7 @@ CONTEXT_CLAIMS = [
     ("show embiid's 3pt attempts and 3pts mad for his career", ["embiid"], "threePointFieldGoalsAttempted", "mad", "measure"),
     ("compare maxey and embiid on rebounding", ["maxey", "embiid"], "rebounds", "rebounding", "measure"),
     ("how many points have the celtics scored this season", ["celtics"], "points", "scored", "measure"),
+    ("show a shot chart of steph curry's last regular season game", ["steph"], "", "curry's", "window"),
 ]
 
 

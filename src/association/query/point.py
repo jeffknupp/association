@@ -2393,8 +2393,13 @@ def _window_order(asked: PointShape | None, read: WindowCandidates, order: str |
             return read.single[0], read.single[1], True
         if order is None and len(read.order_words) == 1:
             order, claim = read.order_words[0]
-        if order is not None and asked in _WINDOW_ORDER_IS_ONE_GAME and read.single is None and not read.order_words:
-            return None, None, False
+        if order is not None and asked in _WINDOW_ORDER_IS_ONE_GAME and not read.order_words:
+            if read.single is None:
+                return None, None, False
+            # The end stands because the words name ONE game at it as the
+            # subject's own ("curry's last regular season game"): the
+            # possessive is what it was read by.
+            claim = read.single[1]
         return order, claim, False
     # On any other key the end stands as the grammar read it, whatever word
     # follows the count, and the planner refuses it by name where the key's

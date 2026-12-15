@@ -327,11 +327,10 @@ def test_a_day_reads_no_month_of_its_own() -> None:
 def test_the_cuts_claims_ride_the_route_with_the_windows_and_the_spans() -> None:
     route = settle(PLAYER_LOG, "tatum last 5 home games vs the celtics in the 2024 playoffs", who=Who(kind="player", players=("Jayson Tatum",)))
     assert route.cuts == Cuts(venue="home") and route.window.count == 5 and route.span.season == 2024
-    # Each tagger's claim is cut to the words it needed (span.needed): the window
-    # needs "last 5" and "games" (without "games", "last 5 home" names no window), not "home",
-    # which is the venue's alone.
+    # Each tagger's claim is what it matched (Phase 7, step 2): the window's
+    # "last 5 home games" holds the venue's "home", which folds into it.
     q = "tatum last 5 home games vs the celtics in the 2024 playoffs"
-    assert [(c.what, q[c.start : c.end]) for c in route.claims] == [("window", "last 5"), ("venue", "home"), ("window", "games"), ("season", "2024"), ("season_type", "playoffs")]
+    assert [(c.what, q[c.start : c.end]) for c in route.claims] == [("window", "last 5 home games"), ("season", "2024"), ("season_type", "playoffs")]
 
 
 # ---------------- the cells ----------------
