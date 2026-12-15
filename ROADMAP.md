@@ -6,7 +6,7 @@ closed 2026-10-01, Phase 1 closed 2026-10-03, Phase 2 closed 2026-10-05**
 families 156/166, every answer identical to the run before - and an Opus
 review of the phase whose findings are fixed or filed; `ROADMAP-HISTORY.md`,
 the working log, entries 12 and 20-21; Phase 2's cleanup landed
-2026-10-06). Phase 3 opened 2026-10-09 and closed 2026-10-11 (`live_parser29`, an Opus review and its cleanup landed 2026-10-12; "Phase 3, reviewed"). Phase 4 opened 2026-10-12 and its steps 0-6 closed the same day in three parallel lanes, each merge re-proved by the lead; step 7's documents and live run landed 2026-10-13 (`live_parser30`: 167/175, 156/166, parser29's score) and its review closed the phase the same day ("Phase 4, reviewed"). **Phase 4 closed 2026-10-13.** Next, Jeff's call the same day: the P1 sweep, four agents along the files' seams ("After Phase 4: the P1 sweep"), the reviewer's positions on the open calls assumed held and not decided; Phase 5's rows drafted 2026-10-13 and ACCEPTED 2026-10-14 ("Phase 5 - Coverage"): its step 0, the sweep, done the same day; step 4 decided and landed (D5-D11, runs 48 and 50); step 1 done 2026-10-14 (the lead, run 49); steps 2, 5 and 6 done the same night (runs 51-72; open P1s 19 -> 2); step 7 done 2026-10-14 night: the live run (`live_parser31` = parser30's score), the review (research `reviews/phase5-2026-10-14/`) and the AGENTS.md compaction; the review's findings fixed or filed the same night (`f365d627`). **Phase 5 closed 2026-10-15.** 6.0.0 released the same day (tag `v6.0.0`, everything since 5.0.0 of 2026-10-09: Phases 3-5, the sweep, D1-D12). Phase 6's rows drafted 2026-10-15 by the lead ("Phase 6 - Correctness, graded"); steps 0 and 0b (the comment sweep, the tests pass) merged 2026-10-15; step 1 (the feed sample's key and the two rates) done 2026-10-15 night; **Phase 6 ACCEPTED by Jeff 2026-10-16**, with D13-D15 from his reading of the sample; step 2 dispatched the same day in two lanes. Steps 2-5 landed 2026-10-16 to 2026-10-23 with D13-D25; the closing live run `live_parser33` scored 164/175, 153/166 (155/144 at parser32 under D24). **Phase 6 closed 2026-12-14 (Jeff).** D25 accepted 2026-12-15 (Jeff). Next in order: the D21 run 2026-12-15 (the reader stays), then Phase 7 (D22), Phase 8. The reviews corrected the
+2026-10-06). Phase 3 opened 2026-10-09 and closed 2026-10-11 (`live_parser29`, an Opus review and its cleanup landed 2026-10-12; "Phase 3, reviewed"). Phase 4 opened 2026-10-12 and its steps 0-6 closed the same day in three parallel lanes, each merge re-proved by the lead; step 7's documents and live run landed 2026-10-13 (`live_parser30`: 167/175, 156/166, parser29's score) and its review closed the phase the same day ("Phase 4, reviewed"). **Phase 4 closed 2026-10-13.** Next, Jeff's call the same day: the P1 sweep, four agents along the files' seams ("After Phase 4: the P1 sweep"), the reviewer's positions on the open calls assumed held and not decided; Phase 5's rows drafted 2026-10-13 and ACCEPTED 2026-10-14 ("Phase 5 - Coverage"): its step 0, the sweep, done the same day; step 4 decided and landed (D5-D11, runs 48 and 50); step 1 done 2026-10-14 (the lead, run 49); steps 2, 5 and 6 done the same night (runs 51-72; open P1s 19 -> 2); step 7 done 2026-10-14 night: the live run (`live_parser31` = parser30's score), the review (research `reviews/phase5-2026-10-14/`) and the AGENTS.md compaction; the review's findings fixed or filed the same night (`f365d627`). **Phase 5 closed 2026-10-15.** 6.0.0 released the same day (tag `v6.0.0`, everything since 5.0.0 of 2026-10-09: Phases 3-5, the sweep, D1-D12). Phase 6's rows drafted 2026-10-15 by the lead ("Phase 6 - Correctness, graded"); steps 0 and 0b (the comment sweep, the tests pass) merged 2026-10-15; step 1 (the feed sample's key and the two rates) done 2026-10-15 night; **Phase 6 ACCEPTED by Jeff 2026-10-16**, with D13-D15 from his reading of the sample; step 2 dispatched the same day in two lanes. Steps 2-5 landed 2026-10-16 to 2026-10-23 with D13-D25; the closing live run `live_parser33` scored 164/175, 153/166 (155/144 at parser32 under D24). **Phase 6 closed 2026-12-14 (Jeff).** D25 accepted 2026-12-15 (Jeff). Next in order: the D21 run 2026-12-15 (the reader stays); Phase 7 (D22) opened 2026-12-15, step 0 done, steps 1-6 drafted; then Phase 8. The reviews corrected the
 measurements below and changed the phases. Jeff's decisions are recorded
 under "Decisions"; one is still open (the season type a question that names
 none reads) and does not block Phase 1.
@@ -951,8 +951,70 @@ since parser22.
 **Phase 7 - The token-stream reader** (decision D22, approved 2026-10-17):
 `GrammarText`, its masks and the word-deletion probing replaced by one pass
 over typed tokens, a claimed token excluded before entity matching; gated by
-the keyed score (D16) and required to cut net lines. Its rows are drafted
-when Phase 6 closes.
+the keyed score (D16) and required to cut net lines. **Opened 2026-12-15
+(Jeff).** Step 0 is done; the rows below are the lead's draft, steps 1-6
+proposed until Jeff has read them, with three calls of his listed after.
+
+What it replaces, measured 2026-12-15 on `494c712a` over the 628 recorded
+questions (`parse.read_route` with the recorded replies, the frozen
+warehouse):
+
+- **Every tagger reads each question 8 to 16 times.** Per question:
+  `read_cuts` 16.4 calls, `read_window` 8.7, `read_lines` 8.7,
+  `read_measure` 7.7, `read_span` 7.7, `read_period` 7.7 - because
+  `span.needed` runs 14.3 times a question and `read_by` 5.0, each deleting
+  a word and asking the tagger again (74,853 probes, 119 a question). The
+  grammar's rules and the subject reading run once.
+- **Four ways of hiding words from a later reader**: `GrammarText`'s
+  `TYPED` masks, its spelling by kind in private-use characters
+  (`spelled`, `lexicon.typed`, 10 `Ask` patterns), `without` for a rule's
+  probe, and blanking to spaces (`parse._blanked`, the period line, the
+  minimum, the unread situation, `measure.listed`).
+- **A name is told from a word by lists**: `NAME_STOPWORDS`,
+  `COMMON_WORDS_THAT_NAME_PLAYERS`, `COMMON_WORDS_THAT_NAME_TEAMS`,
+  `MEASURE_ORDINARY_WORDS` and the guards beside them, each found by a
+  wrong answer; #314 and #449 are open in that family.
+- **The reader is 17,817 lines** (`lexicon`, `parse`, `grammar`, the seven
+  taggers, `subject`, `point`, `calendar`), 5,331 of them the lexicon and
+  3,160 the subject reading.
+
+| step | what | proved by |
+| --- | --- | --- |
+| 0 | **Baselines on the frozen warehouse. Done 2026-12-15.** Corpus and feed at `76240af2` (no `src` change since), the 2,698 readings at `494c712a` (research `stages/readings-494c712a.jsonl.gz`), `live_parser34` (164/175, every answer parser33's). The instruments run green there: `score_keyed.py` on a run against itself (621 keyed wordings, 0 moved), `unread_meaning` (4 and 3 held, 0 new), `grammar_rows_dropped` (26 held by rule), `worded_declines --zero` (0), the ledger's `report` on both populations. | the runs themselves |
+| 1 | **One tokenizer.** `lexicon.Token` (its characters, its text, its lexical kinds: a word, a number, an ordinal, a year, a slashed or dotted figure, a possessive; and the closed word classes the lexicon already holds - a month, a weekday, a period word, a stat word, a versus word, a keyword of the grammar) and `lexicon.tokens(question)`, built ONCE in `parse.read_route` and handed down. It replaces the reader's own splits in the same change (`content_tokens`, `letter_words`, `words_of`, the subject reading's `_name_segments` split and the others the step's inventory finds), so there is one answer to "what are the words". No reading moves. | readings and corpus identical; the ledger unchanged |
+| 2 | **A tagger's claim is what it matched, family by family** in the taggers' order (the split, the lines, the measure, the period, the cuts, the window, the span). Each tagger reads the token stream once and returns its value with the tokens it consumed; a consumed token is `claimed` on the stream, which is what the next tagger reads in place of a blanked string. Each family's port deletes its `needed` and `read_by` calls and its blanking in the same change. The typed values do not move; `Reading.unread` and the claims do, and every moved claim is classed (a word matched and not needed, now claimed; a word the probe found and no pattern holds, now unread). | readings identical but `unread` and claims, those classed by family; the ledger per call 1 below; tagger calls per question to 1 |
+| 3 | **The grammar reads tokens.** A `GrammarRow` is a predicate over the stream's kinds and claims; an `Ask` is a pattern over the token sequence, not over a string respelled in private-use characters. `GrammarText`, `TYPED`, `typed()`, `spelled`, `without` and the U+FFFC rule (D7) are deleted with their tests. | readings and corpus identical; `test_every_asked_key_is_reachable_from_the_reader` |
+| 4 | **The subject reading reads tokens, and a claimed token is no name.** Names are matched as runs of unclaimed tokens against the index; a token whose lexical kind is a month, a period word, a stat word or a grammar keyword is excluded before entity matching unless the question's own form makes it a name (capitalized mid-sentence, beside a given name the index holds, after a versus or companion word). This is the step that is MEANT to move answers: the guard lists shrink to what the rule does not cover, each removal proved. | the keyed score (D16), zero graded regressions, every moved graded id named; #314 and #449 closed or rewritten; the feed's moves classed |
+| 5 | **The sweep.** What steps 2-4 left without a caller is deleted: `span.needed`, `read_by`, `_gives_up`, the candidate wrappers that only carried a value between a tagger and its `point.*_under` where one function now does both, the lexicon's patterns no token rule reads. `AGENTS.md`'s reader sections rewritten to what runs. Net lines of the reader counted against 17,817. | the gate chain, vulture, the line count; stage-call records where a boundary moved |
+| 6 | **The close.** A live run (`live_parser35`) on the frozen warehouse, the moved graded wordings re-graded blind against the key, the sample's rates, an Opus review of the reader as it stands. | the yardstick and the sample |
+
+**How the steps run.** Serially: every step is on the parser-compiler
+seam, which is one agent's at a time. Each step is one `opus-medium` lane
+from pushed master, merged and re-proved by the lead before the next is
+cut; step 2 is seven pushes, one per family. A step that is a port (1, 2,
+3) is held to the stronger proof where it is cheaper - the stage snapshots
+identical - and D22's keyed score gates the steps that move answers (4,
+and any family of 2 whose claims change what `Reading.defaulted` refuses).
+
+**Jeff's calls, before the step each gates:**
+
+1. *Before step 2 - what the ledger holds `Reading.unread` to.* Today the
+   two measure one thing two ways because the claims are themselves cut by
+   deletion. With a claim being what the rule matched, a word matched and
+   not needed ("games" in "last 10 games") is claimed where the ledger
+   calls it unread. Proposed: the ledger stays the outside measure and its
+   counts stay held; the disagreement check fails in ONE direction only - a
+   word the deletion shows the reading depends on that no rule claims (the
+   direction that found answers) - and the other direction is a held count
+   per family, set once at each family's port.
+2. *Before step 4 - what makes a classed word a name.* The draft's three
+   forms (capitalized mid-sentence, beside a given name on record, after a
+   versus or companion word) are a starting list, to be measured on the
+   2,698 readings before the step is cut and brought back with its counts.
+3. *At step 5 - the line count.* D22 requires the net count to fall. The
+   lexicon is 30% of the reader and is mostly word lists that stay; the
+   honest target is the machinery (`span.py`'s probing, `GrammarText`, the
+   blanking, the wrappers), reported as its own figure beside the total.
 
 **Phase 8 - Data completeness and integrity (Jeff, 2026-10-17; starts once
 the query pipeline is solid - after Phase 7 closes).** The warehouse holds
