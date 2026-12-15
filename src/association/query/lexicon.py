@@ -28,6 +28,9 @@ from __future__ import annotations
 
 import functools
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -459,6 +462,63 @@ def read_spans(pattern: re.Pattern[str], found: re.Match[str]) -> Spans:
     .. versionadded:: 7.0.0
     """
     return matched_spans(_gapped_pattern(pattern), found.string, found.start())
+
+
+# What a reading's rules read of the question while one is read
+# (:func:`claiming`): a rule that acts on a word claims what its pattern
+# matched, where it acts (:func:`claim`), as the grammar's rules do.
+_READ: ContextVar[list[tuple[int, int]] | None] = ContextVar("read", default=None)
+
+
+@contextmanager
+def claiming() -> Iterator[list[tuple[int, int]]]:
+    """While open, the stretches of the question the rules read (each
+    ``(start, end)``: what a rule's pattern matched where the rule acted,
+    :func:`claim`) are collected in the list handed back - the point
+    reader's and the refusals', read by the parser's last step as their
+    claims. Nested, the inner one collects alone.
+
+    .. versionadded:: 7.0.0
+    """
+    found: list[tuple[int, int]] = []
+    token = _READ.set(found)
+    try:
+        yield found
+    finally:
+        _READ.reset(token)
+
+
+def claim(pattern: re.Pattern[str], found: re.Match[str] | None, *, named: bool = False) -> None:
+    """Record what ``found`` - the match of ``pattern`` a rule acted on -
+    read (:func:`read_spans`), where :func:`claiming` collects it; nothing
+    outside one, or for no match. Nothing either where the pattern matches
+    again with ``found``'s characters blanked: a rule two matches would
+    each satisfy turned on neither ("stats" beside "game log", both a log's
+    words), and its words are left to the claims that need them - unless
+    what the rule comes to names ``found``'s own words (``named``: a
+    refusal's ``words`` fact), which turns on them wherever no other match
+    spells them the same ("single season" twice).
+
+    .. versionadded:: 7.0.0
+    """
+    if found is None:
+        return
+    text = found.string
+    again = pattern.search(text[: found.start()] + " " * (found.end() - found.start()) + text[found.end() :])
+    if again is not None and (not named or again.group(0).casefold() == found.group(0).casefold()):
+        return
+    claim_spans(read_spans(pattern, found))
+
+
+def claim_spans(spans: Spans) -> None:
+    """Record ``spans`` - characters of the question a rule acted on - where
+    :func:`claiming` collects them.
+
+    .. versionadded:: 7.0.0
+    """
+    sink = _READ.get()
+    if sink is not None:
+        sink.extend(spans)
 
 
 def _runs(at: list[int]) -> Spans:

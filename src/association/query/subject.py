@@ -1128,6 +1128,8 @@ def versus_word_unread(players: names.PlayerIndex, teams: names.TeamIndex, quest
             continue
         if _versus_word_names_something(players, teams, run.group(0).casefold(), reading):
             continue
+        # The versus word and the word it leads, which the refusal turns on.
+        lexicon.claim_spans(((match.start(), match.start(1) + run.end()),))
         return run.group(0)
     return None
 

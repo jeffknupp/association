@@ -20,6 +20,7 @@ plans, runs or words an answer.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -126,6 +127,8 @@ from association.query.subject import with_without_named
 from association.query.window import MinimumRead, WindowCandidates, WindowRead, window_end
 
 if TYPE_CHECKING:
+    import re
+
     from association.query.subject import Subject
 
 #: What a ``rows`` point a shared move reads is read as (its
@@ -186,6 +189,32 @@ def _measure_words(question: str) -> list[str]:
     return [name for pattern, name in lexicon.WORD_MEASURES if pattern.search(question)]
 
 
+# The words a refusal inside :func:`_read_point_or_team_season`'s attempt
+# claimed (:func:`_claim_refusal`), which a refusal it swallows gives back.
+_REFUSED: ContextVar[list[tuple[int, int]] | None] = ContextVar("point_refused", default=None)
+
+
+def _claim_refusal(pattern: re.Pattern[str], found: re.Match[str] | None, *, named: bool = False) -> None:
+    """Claim what ``found`` read, as :func:`~association.query.lexicon.claim`
+    does, for a refusal about to be raised: noted apart, so a refusal the
+    team's own season answers past claims nothing."""
+    with lexicon.claiming() as spans:
+        lexicon.claim(pattern, found, named=named)
+    lexicon.claim_spans(tuple(spans))
+    refusing = _REFUSED.get()
+    if refusing is not None:
+        refusing.extend(spans)
+
+
+def _claim_measure_words(question: str, used: set[str]) -> None:
+    """Claim the words of each measure :func:`_measure_words` found that the
+    point went on to read (``used``): the one it ranks or lists by and the
+    yes/no measures it keeps as conditions."""
+    for pattern, name in lexicon.WORD_MEASURES:
+        if name in used:
+            lexicon.claim(pattern, pattern.search(question))
+
+
 def _named_stat(scope: Filtered) -> str | None:
     """The measure's spelling as the reader wrote it, where the question named one - what a refusal prints."""
     return scope.measure.as_typed if scope.measure is not None else None
@@ -207,9 +236,13 @@ def _asc_or_desc(question: str, measure: str | None = None) -> Literal["asc", "d
     turnovers the most - ISSUES.md #350; a ranking whose stat the words do
     not name keeps its order: "worst win percentage" is no ranking of
     points from the bottom); "desc" otherwise."""
-    if lexicon.FEWEST_WORDS.search(question):
+    fewest = lexicon.FEWEST_WORDS.search(question)
+    if fewest:
+        lexicon.claim(lexicon.FEWEST_WORDS, fewest)
         return "asc"
-    if measure is not None and lexicon.WORST_WORD.search(question) and measure not in lexicon.WORST_IS_MOST:
+    worst = lexicon.WORST_WORD.search(question) if measure is not None else None
+    if worst and measure not in lexicon.WORST_IS_MOST:
+        lexicon.claim(lexicon.WORST_WORD, worst)
         return "asc"
     return "desc"
 
@@ -221,11 +254,16 @@ def _everyone_guard(asked: PointShape | None, question: str, position: str | Non
     reached this read once the reading stopped naming Travis Best for it,
     and a player ranking refusing it for want of a "record" measure names
     the wrong cause; it is not this relation's question."""
-    if lexicon.PERIOD_GUARD.search(question) and not period_is_condition:
+    period = lexicon.PERIOD_GUARD.search(question)
+    if period and not period_is_condition:
+        _claim_refusal(lexicon.PERIOD_GUARD, period)
         raise PointRefused(Cause(kind="period_relations_question", facts={"shape": asked}), "a quarter or half is the period relation's question")
     # "the top 50 ... with the team they play for" (F017) names no team's
     # question: the team is a column the ranking shows.
     if lexicon.NOT_THE_PLAYERS_QUESTION.search(lexicon.TEAM_FIELD_WORDS.sub(" ", question)) and not position:
+        # What it read, where it stands: the team's column blanked in place.
+        blanked = lexicon.TEAM_FIELD_WORDS.sub(lambda m: " " * len(m.group()), question)
+        _claim_refusal(lexicon.NOT_THE_PLAYERS_QUESTION, lexicon.NOT_THE_PLAYERS_QUESTION.search(blanked))
         raise PointRefused(Cause(kind="team_relations_question", facts={"shape": asked}), "a team, an opponent's figure or a franchise is the team relation's question")
     if asked in TEAM_ONLY_ASKS:
         raise PointRefused(Cause(kind="team_only_question", facts={"shape": asked}), "a team's own question is not the player relation's")
@@ -246,13 +284,16 @@ def _everyone_single_season(asked: PointShape | None, scope: Filtered, question:
     span = scope.span
     if span.season is not None and span.since is None and span.until is None and not span.career:
         return
+    _claim_refusal(lexicon.SINGLE_SEASON_RANKED, found, named=True)
     raise PointRefused(Cause(kind="single_season_ranking", facts={"shape": asked, "words": found.group(0)}))
 
 
 def _everyone_opponent(scope: Filtered, question: str) -> Filtered:
     """A team beside no player, with "vs"/"against", is the opponent."""
     team = scope.who.team
-    if team is not None and not scope.cuts.opponent and lexicon.VERSUS_OR_AGAINST_WORD.search(question):
+    versus = lexicon.VERSUS_OR_AGAINST_WORD.search(question) if team is not None and not scope.cuts.opponent else None
+    if versus:
+        lexicon.claim(lexicon.VERSUS_OR_AGAINST_WORD, versus)
         return replace(scope, cuts=replace(scope.cuts, opponent=team), who=replace(scope.who, teams=()))
     return scope
 
@@ -287,8 +328,11 @@ def _everyone_single_game(asked: PointShape | None, scope: Filtered, question: s
        AVERAGES (Luka Doncic, 33.5) where the question, and the template,
        name one game (Bam Adebayo's 83).
     """
-    if not ((lexicon.TOP_IN_A_GAME.search(question) or asked == GAME_HIGHS) and measure):
+    in_a_game = lexicon.TOP_IN_A_GAME.search(question)
+    if not ((in_a_game or asked == GAME_HIGHS) and measure):
         return None
+    if asked != GAME_HIGHS:
+        lexicon.claim(lexicon.TOP_IN_A_GAME, in_a_game)
     return Reading(
         **scope.filters(),
         read_as=_ROWS_BY.get(asked, GAME_HIGHS),
@@ -308,7 +352,9 @@ def _boolean_game_measure(question: str) -> str:
     first, points otherwise: "highest scoring" and "biggest" both mean the
     game's point total unless another stat is named."""
     for pattern, name in lexicon.BOOLEAN_RANK_WORDS:
-        if pattern.search(question):
+        found = pattern.search(question)
+        if found:
+            lexicon.claim(pattern, found)
             return name
     return "points"
 
@@ -338,9 +384,10 @@ def _everyone_boolean_game_ranking(asked: PointShape | None, question: str, scop
     # the question sizes them - "highest scoring", "biggest", or a stat word
     # of its own ("most rebounds in a double double"), or the parser's
     # `ranked_by`.
-    sized = lexicon.BOOLEAN_GAME_RANKING.search(question) or scope.window.by or any(pattern.search(question) for pattern, _ in lexicon.BOOLEAN_RANK_WORDS)
-    if not sized:
+    sized = lexicon.BOOLEAN_GAME_RANKING.search(question)
+    if not (sized or scope.window.by or any(pattern.search(question) for pattern, _ in lexicon.BOOLEAN_RANK_WORDS)):
         return None
+    lexicon.claim(lexicon.BOOLEAN_GAME_RANKING, sized)
     measure = _boolean_game_measure(question)
     return Reading(
         **scope.filters(),
@@ -394,11 +441,15 @@ def _everyone_multi_line_games(asked: PointShape | None, scope: Filtered, questi
        heading naming no leader at all, where the template names Nikola
        Jokic's 20.
     """
-    if asked != GAMES_COUNTED or lexicon.RANKING_WORDS.search(question):
+    if asked != GAMES_COUNTED:
         return None
     text_lines = _numbered_lines(scope)
     lines = text_lines if len(text_lines) > len(predicates) else predicates
     if len(lines) < 2:
+        return None
+    ranked = lexicon.RANKING_WORDS.search(question)
+    if ranked:
+        lexicon.claim(lexicon.RANKING_WORDS, ranked)
         return None
     return Reading(
         **scope.filters(),
@@ -525,8 +576,11 @@ def _everyone_ranking(asked: PointShape | None, scope: Filtered, question: str, 
        (:func:`~association.query.measures.stat_measure`) - and only the second is a refusal; the
        first keeps its default.
     """
-    if not (lexicon.RANKING_WORDS.search(question) or asked in (PLAYER_RANKING, GAME_HIGHS)):
+    ranked = lexicon.RANKING_WORDS.search(question)
+    if not (ranked or asked in (PLAYER_RANKING, GAME_HIGHS)):
         return None
+    if asked not in (PLAYER_RANKING, GAME_HIGHS):
+        lexicon.claim(lexicon.RANKING_WORDS, ranked)
     seasons = _leaderboard_season_line(asked, scope, question, measure, predicates)
     if seasons is not None:
         return seasons
@@ -560,7 +614,9 @@ def _everyone_ranking(asked: PointShape | None, scope: Filtered, question: str, 
         counted = _everyone_ranking_counted(scope, predicates)
         if counted is not None:
             return counted
-    if lexicon.TOTAL_WORD.search(question):
+    total = lexicon.TOTAL_WORD.search(question)
+    if total:
+        lexicon.claim(lexicon.TOTAL_WORD, total)
         # "most total points by a center": the measure is asked as a total
         # (``Measure.how``), what the planner derives the ranking's sum from
         # (``compose.plan.aggregate_of``) - a measure of no key where the words name
@@ -706,8 +762,10 @@ def _leaderboard_season_line(asked: PointShape | None, scope: Filtered, question
 
 def _everyone_position_log(asked: PointShape | None, scope: Filtered, question: str) -> Reading | None:
     """A log word with a position: rows, over that position group."""
-    if not (scope.who.position and lexicon.LOG_OR_STATS_WORDS.search(question)):
+    logged = lexicon.LOG_OR_STATS_WORDS.search(question) if scope.who.position else None
+    if not logged:
         return None
+    lexicon.claim(lexicon.LOG_OR_STATS_WORDS, logged)
     return Reading(
         **scope.filters(),
         read_as=_ROWS_BY.get(asked, PLAYER_LOG),
@@ -743,6 +801,7 @@ def _everyone_point(asked: PointShape | None, scope: Filtered, question: str, me
     words = _measure_words(question)
     won = measure == "won" and not words
     measure, predicates = _measure_and_predicates(words, measure if measure not in BOOLEAN_MEASURES else None)
+    _claim_measure_words(question, {name for name in (measure, *(name for name, _, _ in predicates)) if name is not None} & set(words))
     if won:
         # A player's wins (the measure tagger's "wins", ISSUES.md #440): the
         # games won with him playing, a yes/no of each game the players are
@@ -774,6 +833,8 @@ def _measure_for_named(scope: Filtered, question: str) -> str | None:
     """The measure a named-player question moves to: the question's own word first, the measure read (the model's stat where the words name none) otherwise."""
     words = _measure_words(question)
     stat = stat_measure(scope.measure)
+    if words and words[0] != stat:
+        _claim_measure_words(question, {words[0]})
     return words[0] if words else stat
 
 
@@ -785,8 +846,12 @@ def _move_single_game(asked: PointShape | None, scope: Filtered, question: str, 
     if not measure or measure in BOOLEAN_MEASURES:
         return None
     against = any(c.side == "opponent" for c in scope.companions)
-    if not (lexicon.TOP_IN_A_GAME.search(question) or (against and lexicon.RANKING_WORDS.search(question))):
+    in_a_game = lexicon.TOP_IN_A_GAME.search(question)
+    ranked = lexicon.RANKING_WORDS.search(question) if against and not in_a_game else None
+    if not (in_a_game or ranked):
         return None
+    lexicon.claim(lexicon.TOP_IN_A_GAME, in_a_game)
+    lexicon.claim(lexicon.RANKING_WORDS, ranked)
     return Reading(
         **scope.filters(),
         read_as=_ROWS_BY.get(asked, GAME_HIGHS),
@@ -801,8 +866,11 @@ def _move_single_game(asked: PointShape | None, scope: Filtered, question: str, 
 
 def _move_how_many_won(scope: Filtered, question: str, measure: str | None, asked: PointShape | None, career: Filtered) -> Reading | None:
     """ "How many ... has he won" - a count with the ``won`` predicate."""
-    if not (lexicon.HOW_MANY_OR_OFTEN.search(question) and lexicon.WON_WORDS.search(question) and (measure in (None, "won", "points") or asked in (LINE_RECORD, GAMES_COUNTED))):
+    how_many, won = lexicon.HOW_MANY_OR_OFTEN.search(question), lexicon.WON_WORDS.search(question)
+    if not (how_many and won and (measure in (None, "won", "points") or asked in (LINE_RECORD, GAMES_COUNTED))):
         return None
+    lexicon.claim(lexicon.HOW_MANY_OR_OFTEN, how_many)
+    lexicon.claim(lexicon.WON_WORDS, won)
     return Reading(**career.filters(), read_as=_COUNT_SHAPES.get(asked, _COUNT_UNREAD), measures=(), group="none", predicates=[("won", "=", True)])
 
 
@@ -815,13 +883,15 @@ def _move_boolean_count(question: str, measure: str | None, asked: PointShape | 
     per-game line, and a condition has no per-game line: its count is the
     only figure there is (``core._agg`` refuses the average).
     """
-    if not (measure in BOOLEAN_MEASURES and measure != "won" and (lexicon.HOW_MANY_OR_OFTEN.search(question) or asked in (GAMES_COUNTED, PLAYER_LINE, PLAYER_SPLITS, None))):
+    how_many = lexicon.HOW_MANY_OR_OFTEN.search(question)
+    if not (measure in BOOLEAN_MEASURES and measure != "won" and (how_many or asked in (GAMES_COUNTED, PLAYER_LINE, PLAYER_SPLITS, None))):
         return None
     if asked == GAMES_COUNTED and _move_boolean_count_is_line(measure, career):
         # "how many times has embiid fouled out?" arrived as fouls >= 6 - the
         # very line ``fouled_out`` is defined as (DERIVED) - so the keyed
         # line's own count is this one, and threshold_count's default point says it.
         return None
+    lexicon.claim(lexicon.HOW_MANY_OR_OFTEN, how_many if asked not in (GAMES_COUNTED, PLAYER_LINE, PLAYER_SPLITS, None) else None)
     predicates: list[tuple[str, str, Any]] = [(measure, "=", True)]
     line = threshold_line(career)
     if asked == GAMES_COUNTED and line is not None and line.measure is not None and int(line.value) > 0:
@@ -1434,9 +1504,11 @@ def _move_named(asked: PointShape | None, scope: Filtered, question: str) -> Rea
     game's figure under the quarter's heading."""
     if asked == PERIOD_LOG:
         return _move_default(asked, scope, None)
-    if lexicon.PERIOD_GUARD.search(question) and not any(line.period is not None for line in scope.lines):
+    period = lexicon.PERIOD_GUARD.search(question)
+    if period and not any(line.period is not None for line in scope.lines):
         # The quarter words are a condition's (read into the scope), or the
         # period relation's question.
+        _claim_refusal(lexicon.PERIOD_GUARD, period)
         raise PointRefused(Cause(kind="period_relations_question", facts={"shape": asked}), "a quarter or half is the period relation's question")
     measure = _measure_for_named(scope, question)
     single = _move_single_game(asked, scope, question, measure)
@@ -1465,7 +1537,9 @@ def _team_measure(scope: Filtered, question: str) -> Measure | None:
     .. versionadded:: 4.4.0
     """
     for pattern, word in lexicon.TEAM_WORD_MEASURES:
-        if pattern.search(question):
+        found = pattern.search(question)
+        if found:
+            lexicon.claim(pattern, found)
             return _TEAM_WORD_KEYS.get(word) or measured(word)
     measure = scope.measure
     if measure is None or measure.key is None or (named_by_a_team_metric(measure) and measure.whose == "own"):
@@ -1581,14 +1655,24 @@ def team_read_point(scope: Filtered, question: str, subject: Subject) -> Reading
        and never used).
     """
     scope = _read_as(scope, subject)
-    if (
-        _named_player_in(scope)
-        or lexicon.PERIOD_GUARD.search(question)
-        or lexicon.RANKING_WORDS.search(question)
-        or lexicon.LOG_OR_STATS_WORDS.search(question)
-        or lexicon.PLAYERS_ON_A_TEAM.search(question)
-    ):
+    if _named_player_in(scope):
         return None
+    guards = [(pattern, found) for pattern in (lexicon.PERIOD_GUARD, lexicon.RANKING_WORDS, lexicon.LOG_OR_STATS_WORDS, lexicon.PLAYERS_ON_A_TEAM) if (found := pattern.search(question))]
+    if guards:
+        # The word that makes it the league's read of the player relation,
+        # claimed where it alone stands between the question and a team's
+        # own figure (what the team's read would have read is not read).
+        with lexicon.claiming():
+            unguarded = _team_point(scope, question, subject)
+        if len(guards) == 1 and unguarded is not None:
+            lexicon.claim(*guards[0])
+        return None
+    return _team_point(scope, question, subject)
+
+
+def _team_point(scope: Filtered, question: str, subject: Subject) -> Reading | None:
+    """:func:`team_read_point`'s point past its guard words: the team's own
+    figure, where a team and a measure it carries are read."""
     if scope.who.kind == "team_players":
         # A team's players ("top scorers on the Lakers") are a ranking of
         # players narrowed by team, never the team's own figure.
@@ -1643,8 +1727,12 @@ def _team_season_key(reading: Reading, question: str) -> PointShape:
     if reading.asked != TEAM_LINE:
         return reading.asked
     ranged = reading.span.career or reading.span.since is not None
-    if ranged and not reading.lines and not lexicon.RANKING_WORDS.search(question):
+    ranked = lexicon.RANKING_WORDS.search(question)
+    if ranged and not reading.lines and not ranked:
         return TEAM_SEASON_HISTORY
+    if ranged and not reading.lines:
+        # The ranking word keeps a ranged season line off its history.
+        lexicon.claim(lexicon.RANKING_WORDS, ranked)
     return TEAM_LINE
 
 
@@ -1731,14 +1819,7 @@ def read_point(reading: Reading, question: str) -> Reading:
     _player_win_pct_refused(reading.asked, question)
     _measures_combined_refused(reading.asked, question)
     scope = _season_lines_refused(reading.asked, question, scope)
-    try:
-        point = _players_counted(scope, question, subject) if reading.asked == PLAYERS_COUNTED else _seasons_counted(_read_point(reading.asked, scope, question, subject), reading.asked, question)
-    except PointRefused:
-        if reading.asked not in TEAM_SEASON_POINTS:
-            raise
-        # No other reading of the point: the team's own season is the
-        # question, never a decline.
-        point = team_season_point(reading.asked, replace(scope, who=scope.who.without_position()))
+    point = _read_point_or_team_season(reading, scope, question, subject)
     _minimum_honored(scope, point)
     _lines_name_a_stat(scope)
     if reading.asked in TEAM_SEASON_POINTS:
@@ -1768,6 +1849,31 @@ def read_point(reading: Reading, question: str) -> Reading:
         decisions=decisions,
         point_verdict="read",
     )
+
+
+def _read_point_or_team_season(reading: Reading, scope: Reading, question: str, subject: Subject) -> Reading:
+    """The point :func:`read_point`'s moves read - or, where they refuse and
+    the words ask a team's own season, that season's point: there is no
+    other reading of it, and the team's season is the question, never a
+    decline. What the refused reading read is claimed but for the words of
+    the refusal itself (:func:`_claim_refusal`), which the team's season
+    did not turn on."""
+    refusing: list[tuple[int, int]] = []
+    token = _REFUSED.set(refusing)
+    tried: list[tuple[int, int]] = []
+    try:
+        with lexicon.claiming() as tried:
+            point = _players_counted(scope, question, subject) if reading.asked == PLAYERS_COUNTED else _seasons_counted(_read_point(reading.asked, scope, question, subject), reading.asked, question)
+    except PointRefused:
+        if reading.asked not in TEAM_SEASON_POINTS:
+            lexicon.claim_spans(tuple(tried))
+            raise
+        lexicon.claim_spans(tuple(span for span in tried if span not in refusing))
+        return team_season_point(reading.asked, replace(scope, who=scope.who.without_position()))
+    finally:
+        _REFUSED.reset(token)
+    lexicon.claim_spans(tuple(tried))
+    return point
 
 
 def _leaderboard_declines(scope: Filtered, subject: Subject) -> None:
@@ -1825,6 +1931,7 @@ def _player_rating_refused(asked: PointShape | None, question: str) -> None:
         return
     rating = lexicon.PLAYER_RATING.search(question)
     if rating is not None and lexicon.TEAM_WORD_HERE.search(question) is None:
+        lexicon.claim(lexicon.PLAYER_RATING, rating, named=True)
         raise PointRefused(Cause(kind="fact_not_read", facts={"fact": "player rating", "words": rating.group(0)}), f"{rating.group(0)!r} is a team's figure")
 
 
@@ -1840,6 +1947,7 @@ def _measures_combined_refused(asked: PointShape | None, question: str) -> None:
     for found in lexicon.MEASURES_COMBINED.finditer(question):
         first, second = found.group("first"), found.group("second")
         if _names_a_measure(first) and _names_a_measure(second):
+            lexicon.claim(lexicon.MEASURES_COMBINED, found, named=True)
             raise PointRefused(Cause(kind="measures_combined", facts={"shape": asked, "words": question[found.start() : found.end("second")]}))
 
 
@@ -1860,6 +1968,7 @@ def _player_win_pct_refused(asked: PointShape | None, question: str) -> None:
         return
     named = lexicon.WIN_PCT.search(question)
     if named is not None:
+        lexicon.claim(lexicon.WIN_PCT, named, named=True)
         raise PointRefused(Cause(kind="fact_not_read", facts={"fact": "player win percentage", "words": named.group(0)}), f"{named.group(0)!r} ranks no players")
 
 
@@ -1871,10 +1980,12 @@ def _seasons_counted(point: Reading, asked: PointShape | None, question: str) ->
     line ranks by ``games``: what one row is stays a player, the words ask a
     ranking, and only what it is ordered by moves. The ranking's point
     otherwise."""
-    if asked != PLAYER_RANKING or point.read_as.relation != "player_seasons" or point.read_as.shape != "ranking" or lexicon.SEASONS_COUNTED.search(question) is None:
+    counted = lexicon.SEASONS_COUNTED.search(question)
+    if asked != PLAYER_RANKING or point.read_as.relation != "player_seasons" or point.read_as.shape != "ranking" or counted is None:
         return point
     if not any(line.per != "game" for line in point.lines):
         return point
+    lexicon.claim(lexicon.SEASONS_COUNTED, counted)
     return replace(point, read_as=replace(point.read_as, by="seasons"))
 
 
@@ -2268,6 +2379,7 @@ def _season_lines_refused(asked: PointShape | None, question: str, scope: Readin
         # A count of seasons over a line no season line was read from ("most
         # 60 win seasons", "most seasons with a per of 30"): nothing here
         # holds the figure, said by name (ISSUES.md #391).
+        lexicon.claim(lexicon.SEASONS_COUNTED, counted, named=True)
         raise PointRefused(Cause(kind="seasons_counted", facts={"words": counted.group(0)}), f"{counted.group(0)!r} counts seasons over a line")
     if not season:
         return scope
@@ -2297,8 +2409,9 @@ def _season_lines_unheld(question: str, season: list[Line]) -> None:
             raise PointRefused(Cause(kind="season_line_unread", facts={"words": line.as_typed}), f"{line.as_typed!r} is a line on a figure the season line holds no column of")
     read = " ".join(line.as_typed for line in season)
     unread = next((m for m in lexicon.SEASON_LINE.finditer(question) if " ".join(m.group(0).casefold().split()) not in read), None)
-    for found in (unread, lexicon.SEASON_LINE_PERCENT.search(question)):
+    for pattern, found in ((lexicon.SEASON_LINE, unread), (lexicon.SEASON_LINE_PERCENT, lexicon.SEASON_LINE_PERCENT.search(question))):
         if found is not None:
+            lexicon.claim(pattern, found, named=True)
             raise PointRefused(Cause(kind="season_line_unread", facts={"words": found.group(0)}), f"{found.group(0)!r} is a line on a season's figure")
 
 

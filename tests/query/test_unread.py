@@ -316,3 +316,61 @@ def test_a_child_grammar_claims_what_its_ask_read(question: str, kind: SubjectKi
     named, spans = child_read(Read(kind), key, marked, original=question)
     assert named is not None
     assert [question[start:end] for start, end in claimed_words(marked, spans)] == words
+
+
+@pytest.mark.parametrize(
+    ("question", "names", "stat", "family", "words"),
+    [
+        # A ranking word the multi-line games stand aside for, the order a
+        # "fewest" sets, a refusal's own words (Phase 7, step 3).
+        ("most 30 point triple doubles in the last 3 years", [], "", "point", ["most"]),
+        ("fewest points in a game this season", [], "points", "point", ["fewest"]),
+        ("embiid defensive rating 2025", ["embiid"], "", "point", ["defensive rating"]),
+        ("highest single season true shooting percentage for a guard", [], "", "point", ["single season"]),
+        ("show which team won the nba championship for the past 10 years", [], "", "refused", ["championship"]),
+        # The refusal names "draft", so it claims it though "overall picks" would match too.
+        ("2018 nba overall draft picks", [], "", "refused", ["draft"]),
+        ("embiid stats vs phnx", ["embiid"], "", "refused", ["phnx"]),
+    ],
+)
+def test_the_point_reader_and_the_refusals_claim_what_their_rule_read(con: duckdb.DuckDBPyConnection, question: str, names: list[str], stat: str, family: str, words: list[str]) -> None:
+    """The point reader's rules and the refusals claim what the pattern
+    they acted on matched, where they acted (``lexicon.claim``), with no
+    word-deletion probe."""
+    reading = _read(con, question, names, stat)
+    assert [question[c.start : c.end] for c in reading.claims if c.what == family] == words
+
+
+@pytest.mark.parametrize(
+    ("question", "names", "word"),
+    [
+        # "stats" and "log" are each a log's word: the guard turns on neither.
+        ("Centers stats game log vs kings", ["Centers"], "stats"),
+        # "team" and "allowed" each make it the team relation's question.
+        ("nba team points allowed per game 2025", [], "team"),
+    ],
+)
+def test_a_rule_two_matches_would_each_satisfy_claims_neither(con: duckdb.DuckDBPyConnection, question: str, names: list[str], word: str) -> None:
+    """A rule whose pattern matches again with its match blanked turned on
+    no one match, and claims nothing: the word stays unread, as the claims
+    ledger, deleting it, finds it."""
+    reading = _read(con, question, names)
+    assert not [c for c in reading.claims if c.what == "point"]
+    assert word in reading.unread
+
+
+def test_a_refusal_the_teams_own_season_answers_past_claims_nothing(con: duckdb.DuckDBPyConnection) -> None:
+    """A refusal the team's own season answers past ("a quarter or half is
+    the period relation's question", here "half") claimed words the point
+    did not turn on: they stay unread (``point._claim_refusal``)."""
+    reading = _read(con, "most 3 pointers made by a team in a half playoffs game")
+    assert not [c for c in reading.claims if c.what == "point"]
+    assert "half" in reading.unread
+
+
+def test_a_refusals_words_said_twice_are_claimed_by_neither(con: duckdb.DuckDBPyConnection) -> None:
+    """A refusal naming its words claims them whatever else its pattern
+    matches - but not where another match spells the same words: the
+    refusal says "single season" with either one."""
+    reading = _read(con, "highest single season true shooting percentage for a guard single season")
+    assert not [c for c in reading.claims if c.what == "point"]

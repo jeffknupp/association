@@ -816,9 +816,14 @@ by its `PointShape` key. The populations record the typed Reading
   ruled an earlier row out (`AllOf.blocked`, a negative lookahead's), never a
   wildcard's (`lexicon.matched_spans`), a typed value's, or a word whose
   absence decided; and they yield to a tagger's claim on the same characters
-  (`parse._asked_yields`). The point reader claims the words its decisions
-  turned on, cut by the probe (`span.read_by`). The
-  subject reading is read once and never probed: it declares its claims
+  (`parse._asked_yields`). The point reader's rules and the refusals claim
+  what the pattern they acted on matched, where they act (`lexicon.claim`,
+  collected by `lexicon.claiming` in `parse._reading`), named `point` and
+  `refused` and yielding the same way: nothing where the pattern matches
+  again with the match blanked (two matches each satisfy the rule, so it
+  turned on neither), unless the refusal names its words (`named`); a
+  refusal the team's own season answers past claims nothing
+  (`point._claim_refusal`). The subject reading is read once and never probed: it declares its claims
   where it reads (`subject.subject_claims`). A claim inside another's
   characters folds into it; two that overlap without one holding the other
   join into one named for both (`span.claimed`), and a join fails the
