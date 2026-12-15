@@ -944,7 +944,7 @@ def _tagged(
         *cuts.claims,
         *window.claims,
         # The qualifier's over the question as typed, its words blanked in the rest.
-        *needed(typed, kept.claims, lambda q: minimum_under(asked, read_minimum(q)).minimum, outside="minimum", gives_up=True),
+        *kept.claims,
         *read.claims,
         *measure.claims,
         *needed(question, span.claims, lambda q: _tagged_span(asked, q, settled, window=window.window, cuts=cuts, implied=implied), outside="span", gives_up=True),
