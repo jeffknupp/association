@@ -1958,16 +1958,6 @@ those were found.
 - **Source:** ours (the build).
 - **GitHub:** #467
 
-### Per-game NetPoints on disk are an older version of ESPN's files: 2024-25 whole, part of 2023-24, and twelve 2025-26 games missing
-- **Found:** 2026-12-14, the lead, checking per-game NetPoints coverage after the 2026-27 pull and again after reading the daily file's `four_factors` block
-- **Evidence:** `DATA.md`, "Per-game NetPoints: ESPN rewrites a date's file after it is published". `net_points_team_game.net_pts_2pt` against the same file's figure fetched 2026-12-14 (`net_points_team_game_fingerprint`, `two_pt`): 2,629 of 2,630 team-games differ in 2025 (by up to 1.9), 322 of 2,626 in 2024, none elsewhere. Twelve 2025-26 games (UTC dates 2025-11-06, 11-21, 12-19, 12-20, 12-25, 12-28, 2026-01-15, 01-17, 01-22, 02-04, 03-04, 03-09) have no row in `net_points_team_game` or `net_points_player_game`; ESPN's file holds them now and they resolve (the new table has all 1,316 games). The player tables of those seasons were fetched with the team rows and are presumably the same older version; not measured.
-- **User sees:** a single game's NetPoints or fingerprint for 2023-24 or 2024-25 in figures ESPN has since replaced; nothing for the twelve games.
-- **Next step:** refetch the box and play-type halves of every NetPoints date (1,940 dates, two requests each) without refetching the games - the pull has no way to say that today (`--force` refetches everything) - then run the feed before and after, since single-game NetPoints answers will move.
-- **Priority:** P2.
-- **Source:** ESPN's, and our markers'.
-- **GitHub:** #555
-
-
 ## P3: refusal or gap
 
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
@@ -3026,6 +3016,14 @@ those were found.
 - **GitHub:** #469
 
 ## P4: tooling, docs, low impact
+
+### A NetPoints date fetched before its games are on disk is written onto the night before's game
+- **Found:** 2026-12-15, the lead, refetching every NetPoints date with only 2025-26 named
+- **Evidence:** `data pull --seasons 2026 --refetch-net-points-daily` read 2026-12-14's file while that night's games were not yet on disk: New Orleans's rows resolved to its game of the night before (401910103) through `NetPointsGameIndex`'s UTC-window fallback - three team rows for one game, ten player-games duplicated. The next `data pull --seasons 2027` fetched the games and rewrote the date (it was inside `NET_POINTS_DAILY_SETTLE_DAYS`): 0 duplicates after.
+- **User sees:** nothing after the next current-season pull; a doubled single-game NetPoints row until then, and for good if the games arrive more than three days late.
+- **Next step:** have the fallback refuse a game already claimed by its own Eastern date, or skip a date none of whose games are on disk.
+- **Priority:** P4.
+- **Source:** ours.
 
 ### The season line's empty read is not typed as a refusal
 - **Found:** 2026-10-23, lane p6-stats

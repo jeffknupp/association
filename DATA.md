@@ -315,9 +315,24 @@ likewise.
   Sacramento and Golden State in all three blocks, and the new table holds
   all 1,316 games of 2025-26 where the stored box tables hold 1,304.
 - **Does a refetch fix it?** Yes, for as long as ESPN leaves the file alone.
-  The box and play-type halves of those dates have not been refetched
-  (`ISSUES.md`): a date's marker stands once it is older than
-  `NET_POINTS_DAILY_SETTLE_DAYS`.
+  `data pull --refetch-net-points-daily` asks every date again (both
+  objects, nothing else) and was run on 2026-12-15 over all 1,940 dates.
+  After it: every game since 2018-19 has rows in all four per-game tables
+  (2025-26: 1,316 of 1,316), and the file's two team blocks agree on all
+  21,150 team-games. What moved against the rows fetched as the seasons
+  were played: every team-game of 2024-25 and 2,357 of 2,626 in 2023-24;
+  27,130 of 27,248 player-games in 2023-24, 27,040 of 27,078 in 2024-25 and
+  28,451 of 28,587 in 2025-26 (a median 0.34 to 0.42 NetPoints, more than a
+  point on 9,537), none before 2023-24. A handful of 2025-26 player rows
+  served as zeros were filled in (Shai Gilgeous-Alexander's 17.2 in game
+  401810480).
+- **The rewritten files spell names as ESPN does** ("Nikola Jokić", "Jimmy
+  Butler III", "Bub Carrington", "Alex Sarr") where the first versions did
+  not, which resolves the nickname and short-name rows by itself. A name
+  two players of `players` share is settled per game by who is in that
+  game's box score (`Pipeline._resolve_by_game`). Unresolved player-game
+  rows: 711 before the refetch, 197 after (Omari Spellman 95, Nene 49,
+  Nathan Mensah 25, Cam Reynolds 24, Cameron McGriff 3, Ernest Udeh Jr. 1).
 - **The block itself:** a row per team per game per action type (two,
   three, free throw, turnover, rebound, and the dead-ball types - period,
   timeout, stoppage, jump ball, violation - served with zeros): the

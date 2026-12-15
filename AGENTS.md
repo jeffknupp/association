@@ -1399,7 +1399,10 @@ halves under two markers (its box rows; a team's offense by action type,
 `net_points_team_game_fingerprint`), and ESPN rewrites a date's file after
 publishing it (`DATA.md`): a table read later from the same file can
 disagree with one read earlier, and `data pull --refetch-net-points-daily`
-asks every date again (both objects, nothing else) to bring them level.
+asks every date again (both objects, nothing else) to bring them level. A
+per-game row whose name two players share takes the one in that game's box
+score (`Pipeline._resolve_by_game`): ESPN adds namesakes over time, so a
+name that resolved at the first fetch may not at the next.
 
 **The preseason is fetched only when asked for and never loaded.**
 `--season-types 1` writes exhibition games to the tree; `warehouse.build`

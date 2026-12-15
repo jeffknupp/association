@@ -797,6 +797,57 @@ class Pipeline:
         resolved.update(_match_key_aliases(by_name))
         return resolved
 
+    def _shared_names(self) -> dict[str, set[str]]:
+        """display_name -> the athlete ids sharing it, for every name more than one holds.
+
+        The names :meth:`_name_to_athlete_id` may leave unresolved, kept so a
+        row of one GAME can still be settled (:meth:`_resolve_by_game`).
+        """
+        path = self._p("players")
+        if not path.exists():
+            return {}
+        table = ds.dataset(str(path), format="parquet").to_table(columns=["athlete_id", "display_name"])
+        by_name: dict[str, set[str]] = defaultdict(set)
+        for athlete_id, name in zip(table.column("athlete_id").to_pylist(), table.column("display_name").to_pylist(), strict=True):
+            if name:
+                by_name[name].add(str(athlete_id))
+        return {name: ids for name, ids in by_name.items() if len(ids) > 1}
+
+    def _resolve_by_game(self, rows: list[dict[str, Any]], shared: dict[str, set[str]]) -> None:
+        """Settle a per-game row whose name several players share by who played in that game.
+
+        A name is ambiguous across the whole of ``players`` and almost never
+        inside one box score: of the athletes sharing the row's name, the one
+        with a row in that game's box score for that team is the player, and
+        the row takes his id. None of them there, or two, leaves it null - an
+        elimination, never a choice between two who could both be meant.
+
+        ESPN adds players over time, so a name that resolved when a date was
+        first fetched can be shared by the time it is fetched again: the
+        refetch of 2026-12-15 left 492 rows without the id they had held
+        (Jaylin Williams's 272 among them) until this ran.
+        """
+        played: dict[tuple[Any, Any], set[str]] = {}
+        for row in rows:
+            candidates = shared.get(row.get("display_name") or "")
+            if row.get("athlete_id") is not None or not candidates:
+                continue
+            key = (row["event_id"], row["team_id"])
+            if key not in played:
+                played[key] = self._athletes_in_box(row)
+            found = candidates & played[key]
+            if len(found) == 1:
+                row["athlete_id"] = next(iter(found))
+
+    def _athletes_in_box(self, row: dict[str, Any]) -> set[str]:
+        """The athlete ids in the box score of ``row``'s game for its team; empty where no box score is on disk."""
+        path = self._p("player_box_stats", f"season={row['season']}", f"season_type={row['season_type']}", f"event_{row['event_id']}.parquet")
+        if not storage.exists(path):
+            return set()
+        table = pq.read_table(path, columns=["athlete_id", "team_id"])
+        team = str(row["team_id"])
+        return {str(athlete) for athlete, team_id in zip(table.column("athlete_id").to_pylist(), table.column("team_id").to_pylist(), strict=True) if str(team_id) == team}
+
     def _resolve_duplicate_athlete_pairs(self, pairs: dict[str, set[str]]) -> dict[str, str]:
         """Of the display names shared by exactly two athlete ids, resolve the
         ones ESPN's own duplicate-id fault explains - see
@@ -920,6 +971,7 @@ class Pipeline:
         team_abbr_to_id = self.team_abbr_to_id()
         game_index = self._net_points_game_index()
         name_to_athlete_id = self._name_to_athlete_id()
+        shared_names = self._shared_names()
         dates_and_seasons = self._net_points_dates_and_seasons()
 
         client = self._net_points_daily_client
@@ -949,6 +1001,7 @@ class Pipeline:
                 data = client.get_daily(date, season_folder=season - 1)
                 if box_due:
                     player_rows, team_rows = parse.parse_net_points_daily(data, date, team_abbr_to_id, game_index, name_to_athlete_id)
+                    self._resolve_by_game(player_rows, shared_names)
                     self._write_rows(self._p("net_points_player_game", f"season={season}", f"date={date}.parquet"), player_rows)
                     self._write_rows(self._p("net_points_team_game", f"season={season}", f"date={date}.parquet"), team_rows)
                     storage.mark_complete(box_marker)
@@ -966,6 +1019,7 @@ class Pipeline:
                     game_index,
                     name_to_athlete_id,
                 )
+                self._resolve_by_game(skill_rows, shared_names)
                 self._write_rows(self._p("net_points_player_game_fingerprint", f"season={season}", f"date={date}.parquet"), skill_rows)
                 storage.mark_complete(skill_marker)
 

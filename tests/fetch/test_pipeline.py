@@ -1591,6 +1591,40 @@ def test_a_refetch_asks_every_date_again_and_rewrites_what_espn_rewrote(tmp_path
     assert stored() == (2.3565, 2.3565)
 
 
+def test_a_name_two_players_share_is_settled_by_who_played_in_the_game(tmp_path: Path) -> None:
+    """ESPN gained a second "Jaylin Williams" after Oklahoma City's had
+    played three seasons, and a refetch of those dates left his 272 rows
+    without an id: the name alone picks nobody. Of the players sharing a
+    name, the one in that game's box score for that team is the one meant;
+    where neither is in it (no box score on disk) the row stays unresolved."""
+    _write_games_fixture(
+        tmp_path,
+        [
+            {"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"},
+            {"event_id": "2", "season": 2026, "season_type": 2, "date": "2026-04-14T22:00Z", "home_team_id": "18", "away_team_id": "30"},
+        ],
+    )
+    _write_players_fixture(tmp_path, [{"athlete_id": "4432823", "display_name": "Jaylin Williams"}, {"athlete_id": "4431776", "display_name": "Jaylin Williams"}])
+    storage.write_rows(
+        tmp_path / "player_box_stats" / "season=2026" / "season_type=2" / "event_1.parquet",
+        [{"event_id": "1", "team_id": "18", "athlete_id": "4432823", "minutes": 20.0}, {"event_id": "1", "team_id": "30", "athlete_id": "4431776", "minutes": 5.0}],
+    )
+    client = FakeClient({TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}})
+    pipeline = Pipeline(client, tmp_path)
+    pipeline.fetch_teams()
+    box = {"player_box": [{"tmName": "NYK", "displayName": "Jaylin Williams", "tNetPts": 3.0}], "team_box": []}
+    skills = [{"deanAbbrev": "NYK", "displayName": "Jaylin Williams", "actionType": "2pt", "oNetPts": 1.0}]
+    pipeline._net_points_daily_client = FakeDailyClient({"2026-04-12": box, "2026-04-14": box}, {"2026-04-12": skills, "2026-04-14": skills})
+    pipeline.fetch_net_points_daily()
+
+    def athlete(table: str, date: str) -> str | None:
+        return pq.read_table(tmp_path / table / "season=2026" / f"date={date}.parquet").to_pylist()[0]["athlete_id"]
+
+    assert athlete("net_points_player_game", "2026-04-12") == "4432823"
+    assert athlete("net_points_player_game_fingerprint", "2026-04-12") == "4432823"
+    assert athlete("net_points_player_game", "2026-04-14") is None
+
+
 def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path) -> None:
     """ESPN publishes a date's NetPoints the morning after. A pull run the
     afternoon of 2026-12-13 found nothing for that night's games, marked the
