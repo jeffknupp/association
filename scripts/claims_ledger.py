@@ -37,12 +37,17 @@ where to look for them.
 The rule is the package's
 (:mod:`association.query.lexicon`: ``content_words``, ``CONTENT_STOPWORDS``,
 ``MODEL_STAT_WORDS``), and the Reading states its own unread words by it -
-the content words no reader rule claimed (``Reading.unread``). This is the
-check from outside that the two agree: ``run`` records the Reading's list
-beside the deletion's, and ``report`` names every question where they
-differ and exits 1 on one. They measure one thing two ways, so a
-disagreement is a finding - a rule that claimed a word the reading does not
-depend on, or a word a stage reads without claiming it.
+the content words no reader rule claimed (``Reading.unread``). ``run``
+records the Reading's list beside the deletion's, and ``report`` holds the
+two to each other in ONE direction (ROADMAP.md, Phase 7, Jeff's call 1):
+
+- a word the deletion shows the reading or the planned query depends on
+  that ``Reading.unread`` lists - read by a stage, claimed by nothing - is
+  a finding, and a question holding one that is not held fails the report;
+- a word some claim covers whose deletion changes nothing - a word a rule
+  matched and did not need, "games" in "last 10 games" - is allowed, and
+  counted: held per population and per claim (its ``what``), failing where
+  a count grows.
 """
 
 from __future__ import annotations
@@ -71,11 +76,12 @@ HELD_PATH = Path(__file__).resolve().with_name("ledger_held.json")
 """The counts the report holds each whole population to (``corpus``, the
 628 recorded questions; ``feed``, the 2,070 the feed's answered population
 reads, ``scripts/stage_snapshots.py run --feed``): the unread content words,
-the questions holding an unread NUMBER (a word with a digit), and for the
-feed the questions whose Reading states other unread words than the
-deletion finds and the joined claims by kind - the 628's are
-:data:`HELD_DISAGREEMENTS` and :data:`HELD_JOINS`, each held with Jeff's
-ruling. A count that grows, or a question new to a list, fails the report;
+the questions holding an unread NUMBER (a word with a digit), the
+questions holding a word the reading depends on and nothing claims
+(``unclaimed``), the words a claim covers that the reading does not depend
+on, counted by the claim's ``what`` (``claimed_unread``), and for the feed
+the joined claims by kind - the 628's are :data:`HELD_JOINS`, held with
+Jeff's ruling. A count that grows, or a question new to a list, fails the report;
 one that fell or left a list is SLACK, reported and never a failure
 (one-way since 2026-10-17), closed by ``report --shrink`` at the lead's
 merge on master (it only removes and lowers, as
@@ -184,16 +190,17 @@ def _reader(db_path: Path) -> Any:
     con.execute("SET threads = 1")
     on_record = latest_season_on_record(con)
 
-    def read(question: str, names: list[str], stat: str, joined: list[str] | None = None) -> dict[str, Any]:
+    def read(question: str, names: list[str], stat: str, claims: list[tuple[int, int, str]] | None = None) -> dict[str, Any]:
         # As Agent.ask reads: inside the season on record, and with the
-        # players' and teams' names loaded once for the question. ``joined``
-        # collects the ``what`` of each claim the reading joined from two
-        # (``span.claimed``), for the held count (:data:`HELD_JOINS`).
+        # players' and teams' names loaded once for the question. ``claims``
+        # collects the Reading's claims (``span.claimed``: a ``what`` with a
+        # "+" is one joined from two, for the held count, :data:`HELD_JOINS`;
+        # each claim's characters, for the words it covers).
         with season_on_record(on_record), loaded():
             try:
                 reading = read_route(names_of(con), question, names, stat)
-                if joined is not None:
-                    joined.extend(claim.what for claim in reading.claims if "+" in claim.what)
+                if claims is not None:
+                    claims.extend((claim.start, claim.end, claim.what) for claim in reading.claims)
                 return read_stages(reading, planned=plan_point(reading))
             except ScopeError as exc:
                 return {"refused": str(exc)}
@@ -253,19 +260,22 @@ def run(args: argparse.Namespace) -> int:
 def _row(read: Any, question: str, reply: dict[str, Any], stats: Any) -> dict[str, Any]:
     """One question's ledger row (:func:`run`): read whole, then with each
     content word deleted; the words whose deletion leaves the reading and the
-    planned query unchanged are unread, beside the Reading's own list."""
+    planned query unchanged are unread, beside the Reading's own list, the
+    joined claims, and each unread word a claim covers with that claim's
+    ``what`` (``claimed_unread``)."""
     names = [name.strip() for name in reply.get("names") or [] if isinstance(name, str) and name.strip()]
     stat = reply.get("stat") if reply.get("stat") in stats else ""
-    joined: list[str] = []
-    whole = read(question, names, stat, joined)
+    claims: list[tuple[int, int, str]] = []
+    whole = read(question, names, stat, claims)
     words = content_words(question, [*names, *names_read(whole)], stat)
     probed = _probed(whole)
-    unread = [word for start, end, word in words if _probed(read(without(question, start, end), names, stat)) == probed]
-    row: dict[str, Any] = {"question": question, "content_words": [word for _, _, word in words], "unread": unread}
+    unread = [(start, end, word) for start, end, word in words if _probed(read(without(question, start, end), names, stat)) == probed]
+    row: dict[str, Any] = {"question": question, "content_words": [word for _, _, word in words], "unread": [word for _, _, word in unread]}
     stated = stated_unread(whole)
     if stated is not None:
         row["reading_unread"] = stated
-        row["joined"] = joined
+        row["joined"] = [what for _, _, what in claims if "+" in what]
+        row["claimed_unread"] = [[word, what] for start, end, word in unread for what in sorted({what for s, e, what in claims if s < end and start < e})]
     return row
 
 
@@ -309,7 +319,8 @@ def _run_sharded(args: argparse.Namespace, items: list[tuple[str, dict[str, Any]
 
 def report(args: argparse.Namespace) -> int:
     """The count of unread content words, and the most common ones; 1 where a
-    disagreement, a join or a held count (:data:`HELD_PATH`) fails."""
+    word the reading depends on is claimed by nothing on a question not
+    held, a join, or a held count (:data:`HELD_PATH`) fails."""
     lines = [json.loads(line) for line in args.ledger.read_text().splitlines()]
     meta = next((line["meta"] for line in lines if "meta" in line), {})
     rows = [line for line in lines if "meta" not in line]
@@ -318,14 +329,9 @@ def report(args: argparse.Namespace) -> int:
     # The held counts first: under --shrink they lower the file, and the
     # feed's held lists below are read from it as lowered.
     counts = _report_held(rows, population, shrink=getattr(args, "shrink", False))
-    if population == "feed":
-        held = _held().get("feed", {})
-        disagreements = _report_held_disagreements(rows, held)
-        joins = _report_joins(rows, held.get("joins", {}), POPULATIONS["feed"])
-    else:
-        disagreements = _report_disagreements(rows)
-        joins = _report_joins(rows)
-    return 1 if disagreements or joins or counts else 0
+    unclaimed = _report_unclaimed(rows, _held().get(population, {}) if population in POPULATIONS else {})
+    joins = _report_joins(rows, _held().get("feed", {}).get("joins", {}), POPULATIONS["feed"]) if population == "feed" else _report_joins(rows)
+    return 1 if unclaimed or joins or counts else 0
 
 
 def _print_unread(rows: list[dict[str, Any]], top: int, show: int) -> None:
@@ -384,10 +390,14 @@ def _report_held(rows: list[dict[str, Any]], population: str, *, shrink: bool = 
     new, gone, numbers_lowered = _held_questions(rows, "unread number", numbers, set(held.get("unread_numbers", [])), whole=whole)
     grew, fell = grew | new, fell | gone
     lowered = {**held, "unread_words": min(unread, held_unread) if whole else held_unread, "unread_numbers": sorted(numbers_lowered)}
-    if population == "feed" and whole:
-        # The feed's disagreements and joins are reported (and fail) beside
-        # this; here they are only lowered with the rest under --shrink.
-        lowered.update(_feed_lowered(rows, held))
+    claimed_grew, claimed_lowered = _report_claimed_unread(rows, population, held.get("claimed_unread", {}), whole=whole)
+    grew |= claimed_grew
+    if claimed_lowered is not None:
+        lowered["claimed_unread"] = claimed_lowered
+    if whole:
+        # The unclaimed questions and the feed's joins are reported (and
+        # fail) beside this; here they are only lowered under --shrink.
+        lowered.update(_lowered_lists(rows, held, feed=population == "feed"))
     del fell  # slack: reported above, never a failure (one-way since 2026-10-17)
     if not shrink:
         return grew
@@ -415,67 +425,73 @@ def _held_count(what: str, now: int, held: int, *, whole: bool) -> tuple[int, in
     return 0, 0
 
 
-def _feed_lowered(rows: list[dict[str, Any]], held: dict[str, Any]) -> dict[str, Any]:
-    """The feed's held disagreements and joins as a whole run lowers them:
-    a held question still differing, a held kind's count at most this run's."""
-    differ = {row["question"] for row in rows if "reading_unread" in row and row["reading_unread"] != row["unread"]}
-    joins = Counter(what for row in rows for what in row.get("joined", []))
-    return {
-        "disagreements": sorted(set(held.get("disagreements", [])) & differ),
-        "joins": {what: min(count, joins[what]) for what, count in held.get("joins", {}).items() if joins.get(what)},
-    }
+def unclaimed(row: dict[str, Any]) -> list[str]:
+    """The words of a row the deletion shows the reading depends on that the
+    Reading lists as unread - read by a stage, claimed by nothing - each as
+    often as it is so (the two lists compared as counts of words), in the
+    Reading's order."""
+    deleted = Counter(row["unread"])
+    found: list[str] = []
+    for word in row.get("reading_unread", []):
+        if deleted[word]:
+            deleted[word] -= 1
+        else:
+            found.append(word)
+    return found
 
 
-def _report_held_disagreements(rows: list[dict[str, Any]], held: dict[str, Any]) -> int:
-    """The feed's questions whose Reading states other unread words than
-    the deletion finds, against the held list (:data:`HELD_PATH`): the
-    subject reading's claims are declared, never probed (``ROADMAP-TYPES.md``,
-    "Still open" 16), and the feed's disagreements were measured, not
-    examined one by one - so they are held by question, and one new fails."""
-    stated = [row for row in rows if "reading_unread" in row]
-    differ = {row["question"] for row in stated if row["reading_unread"] != row["unread"]}
-    print(f"the Reading's own unread words: {len(stated) - len(differ)} of {len(stated)} questions agree with the deletion, {len(differ)} differ (held {len(held.get('disagreements', []))})")
-    new, _gone, _ = _held_questions(rows, "disagreement", differ, set(held.get("disagreements", [])), whole=len(rows) >= POPULATIONS["feed"])
-    return new  # a gone one is slack
+def _lowered_lists(rows: list[dict[str, Any]], held: dict[str, Any], *, feed: bool) -> dict[str, Any]:
+    """The held unclaimed questions (and the feed's joins) as a whole run
+    lowers them: a held question still holding an unclaimed word, a held
+    kind's count at most this run's."""
+    still = {row["question"] for row in rows if unclaimed(row)}
+    lowered: dict[str, Any] = {"unclaimed": sorted(set(held.get("unclaimed", [])) & still)}
+    if feed:
+        joins = Counter(what for row in rows for what in row.get("joined", []))
+        lowered["joins"] = {what: min(count, joins[what]) for what, count in held.get("joins", {}).items() if joins.get(what)}
+    return lowered
 
 
-#: The questions whose Reading states other unread words than the deletion
-#: finds, held by Jeff's ruling, each with why: every one is the subject
-#: reading's, which is read once and never asked again for its claims
-#: (``ROADMAP-TYPES.md``, "Still open" 16). ``report`` exits 0 while the
-#: questions that differ are exactly these, and 1 on any other question - or
-#: on one of these that no longer differs, which is removed from the list with
-#: the change that cleared it (``scripts/check_ratchets.py``'s GONE rule).
-HELD_DISAGREEMENTS: dict[str, str] = {
-    "How many points did the 76ers score in the 4th quarter against Boston this season?": (
-        '"against" is claimed with the opponent it stands before, and the second team named is the opponent without it: the subject reading declares its claims, so it claims the versus word it read'
-    ),
-    "This season, how many times did the 76ers play against the Celtics?": (
-        '"against" is claimed with the opponent it stands before, and "play" makes the two teams meet without it: the subject reading declares its claims, so it claims the versus word it read'
-    ),
-}
-
-
-def _report_disagreements(rows: list[dict[str, Any]]) -> int:
-    """Every question whose Reading states other unread words than the
-    deletion finds, each held one (:data:`HELD_DISAGREEMENTS`) marked, and 1
-    where another differs or a held one no longer does (0 where the ledger
-    was run on a tree whose Reading states none)."""
+def _report_unclaimed(rows: list[dict[str, Any]], held: dict[str, Any]) -> int:
+    """Every question holding a word the reading depends on that nothing
+    claims (:func:`unclaimed`), against the population's held list
+    (:data:`HELD_PATH`): 1 on a question new to it; a held one that holds
+    none now is slack (0 where the ledger was run on a tree whose Reading
+    states no unread words)."""
     stated = [row for row in rows if "reading_unread" in row]
     if not stated:
         print("the Reading's own unread words: not recorded by this tree")
         return 0
-    differ = [row for row in stated if row["reading_unread"] != row["unread"]]
-    print(f"the Reading's own unread words: {len(stated) - len(differ)} of {len(stated)} questions agree with the deletion, {len(differ)} differ")
-    for row in differ:
-        held = " (held)" if row["question"] in HELD_DISAGREEMENTS else " (NEW)"
-        print(f"  {row['question']}  ->  Reading {row['reading_unread']}  deletion {row['unread']}{held}")
-    asked = {row["question"] for row in stated}
-    cleared = [question for question in HELD_DISAGREEMENTS if question in asked and question not in {row["question"] for row in differ}]
-    for question in cleared:
-        print(f"  GONE: {question!r} agrees now - slack; remove it from HELD_DISAGREEMENTS at the merge")
-    new = [row for row in differ if row["question"] not in HELD_DISAGREEMENTS]
-    return 1 if new else 0
+    found = {row["question"]: unclaimed(row) for row in stated}
+    now = {question for question, words in found.items() if words}
+    held_list = set(held.get("unclaimed", []))
+    print(f"words the reading depends on and nothing claims: {sum(map(len, found.values()))} in {len(now)} of {len(stated)} questions (held {len(held_list)})")
+    for question in sorted(now):
+        print(f"  {question}  ->  {found[question]}{' (held)' if question in held_list else ''}")
+    new, _gone, _ = _held_questions(rows, "unclaimed", now, held_list, whole=False)
+    return new  # a gone one is slack
+
+
+def _report_claimed_unread(rows: list[dict[str, Any]], population: str, held: dict[str, int], *, whole: bool) -> tuple[int, dict[str, int] | None]:
+    """The words a claim covers that the reading does not depend on - a word
+    a rule matched and did not need - counted by the claim's ``what``
+    against the held counts: 1 where one grew (or a ``what`` is new), and
+    the counts as a whole run lowers them (None where the ledger was run on
+    a tree that records none)."""
+    if not any("claimed_unread" in row for row in rows):
+        return 0, None
+    found = Counter(what for row in rows for _word, what in row.get("claimed_unread", []))
+    print(f"held ({population}): words claimed and not depended on " + (", ".join(f"{what} {count} (held {held.get(what, 0)})" for what, count in sorted(found.items())) or "none"))
+    grew = 0
+    for what in sorted(set(found) | set(held)):
+        now, was = found.get(what, 0), int(held.get(what, 0))
+        if now > was:
+            print(f"  GREW: claimed and not depended on, {what} {was} -> {now}")
+            grew = 1
+        elif now < was and whole:
+            print(f"  FELL: claimed and not depended on, {what} {was} -> {now} - slack; the lead's merge lowers it (report --shrink)")
+    lowered = {what: min(count, found[what]) if whole else count for what, count in held.items() if found.get(what) or not whole}
+    return grew, lowered
 
 
 #: Every claim the 628's readings join from two that overlap without one

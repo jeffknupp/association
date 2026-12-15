@@ -200,8 +200,9 @@ The rules:
   of it. Both populations are HELD in `scripts/ledger_held.json`, as the
   ratchets are: the unread words, the questions with an unread number (on
   the corpus the five "100"s of "per 100 possessions", which the rate
-  reads without the number), the disagreements, and no joined claim on
-  either. `report` exits 1 on a
+  reads without the number), the questions holding a word read and
+  claimed by nothing, the words claimed and not read by claim, and no
+  joined claim on either. `report` exits 1 on a
   grown count or a question new to a list; a count that fell or a
   question that left a list is slack, reported and passing, and the lead's
   merge runs `report --shrink` on master to lower the file (it only removes
@@ -214,21 +215,23 @@ The rules:
   words no claim covers, by the ledger's own rule in the lexicon
   (`lexicon.content_words`, `CONTENT_STOPWORDS`, `MODEL_STAT_WORDS`; a
   word the model's names or stat account for is left out, as the ledger
-  leaves it out). `report` names every question where the two lists
-  differ and exits 1 on one: they measure one thing two ways, so a
-  disagreement is a finding - a claim over a word the reading does not
-  depend on, or a word a stage reads without claiming it. The corpus's
-  two are held by question with their reasons (`HELD_DISAGREEMENTS`,
-  the subject reading's, which is read once and never probed), the feed's
-  in `ledger_held.json`; a held one that agrees now leaves the list with
-  the change that cleared it. The other direction found answers: a word
-  whose presence makes a rule read LESS ("2024 and 2025", two seasons read
-  as none) is read by the deletion and claimed by nothing
-  (`span.needed`'s `gives_up`). Joined claims are held by kind
+  leaves it out). `report` holds the two lists to each other in ONE
+  direction (Jeff's call 1, `ROADMAP.md` Phase 7): a word the deletion
+  shows the reading depends on that `Reading.unread` lists - a word a
+  stage reads without claiming it - fails on a question not held
+  (`unclaimed` in `ledger_held.json`, the feed's measured, not examined
+  one by one); a held one that clears leaves the list with its change.
+  The other direction - a word some claim covers whose deletion changes
+  nothing, a word a rule matched and did not need ("games" in "last 10
+  games", "this" in "this season") - is allowed and counted, held per
+  population by the claim's `what` (`claimed_unread`): a count that grows
+  fails, so a tagger's claim stays what it matched and no more. The
+  failing direction found answers: a word whose presence makes a rule
+  read LESS ("2024 and 2025", two seasons read as none) is read by the
+  deletion and claimed by nothing. Joined claims are held by kind
   (`HELD_JOINS`, empty): a new one fails, since a word two rules of one
-  tagger read is a bug. The ledger is blind to a word only the model could
-  have dropped, and a word a rule matched and did not need ("games" in
-  "last 10 games") is unread in both measures.
+  tagger read is a bug. The ledger is blind to a word only the model
+  could have dropped.
 - **A typed value the grammar's text held is not dropped silently.** A
   line, an opponent, a companion, a window or a date a tagger typed into
   the grammar's text (`lexicon.GrammarText`) that leaves no trace on the

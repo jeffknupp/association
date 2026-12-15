@@ -93,53 +93,67 @@ def test_a_run_reports_the_words_the_reading_does_not_depend_on(monkeypatch: pyt
     assert row["question"] == "what did the lakers coach say about practice"
     assert "coach" in row["content_words"] and "coach" not in row["unread"] and "practice" in row["unread"]
     assert "practice" in row["reading_unread"]
+    assert row["claimed_unread"] == [[word, what] for word, what in row["claimed_unread"] if word in row["unread"]]
     capsys.readouterr()
     monkeypatch.setattr(sys, "argv", ["claims_ledger.py", "report", str(out)])
-    agrees = row["reading_unread"] == row["unread"]
-    assert ledger.main() == (0 if agrees else 1)
+    assert ledger.main() == (1 if ledger.unclaimed(row) else 0)
     said = capsys.readouterr().out
     assert said.startswith(f"1 questions, {len(row['content_words'])} content words: {len(row['unread'])} unread") and "practice 1" in said
-    assert f"{int(agrees)} of 1 questions agree with the deletion" in said
+    assert f"nothing claims: {len(ledger.unclaimed(row))} in" in said
 
 
-def test_the_report_names_each_question_the_reading_and_the_deletion_disagree_on(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """The check from outside: a question whose Reading states other unread
-    words than the deletion finds is named, and the report exits 1; a ledger
-    from a tree whose Reading states none is not failed for it."""
+def test_a_word_the_reading_depends_on_and_nothing_claims_fails_the_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The check from outside, one way (ROADMAP.md, Phase 7, Jeff's call 1):
+    a word the Reading lists as unread that the deletion shows the reading
+    depends on fails the report; a word claimed that the reading does not
+    depend on ("games" of "last 10 games", unread by the deletion and not by
+    the Reading) does not; a ledger from a tree whose Reading states none is
+    not failed for it."""
     import argparse
 
     rows = [
-        {"question": "how many points does embiid average", "content_words": ["average"], "unread": ["average"], "reading_unread": ["average"]},
+        {"question": "jokic points in the last 10 games", "content_words": ["points", "last", "10", "games"], "unread": ["games"], "reading_unread": []},
         {"question": "show me luka's avg assists year over year", "content_words": ["avg", "year", "over", "year"], "unread": ["avg"], "reading_unread": ["avg", "year", "over", "year"]},
     ]
+    assert ledger.unclaimed(rows[0]) == [] and ledger.unclaimed(rows[1]) == ["year", "over", "year"]
     path = tmp_path / "ledger.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     assert ledger.report(argparse.Namespace(ledger=path, top=5, show=0)) == 1
     said = capsys.readouterr().out
-    assert "1 of 2 questions agree with the deletion, 1 differ" in said and "show me luka's avg assists year over year" in said
+    assert "nothing claims: 3 in 1 of 2 questions" in said and 'NEW unclaimed: "show me luka\'s avg assists year over year"' in said
+    path.write_text(json.dumps(rows[0]) + "\n")
+    assert ledger.report(argparse.Namespace(ledger=path, top=5, show=0)) == 0
     path.write_text("".join(json.dumps({key: value for key, value in row.items() if key != "reading_unread"}) + "\n" for row in rows))
     assert ledger.report(argparse.Namespace(ledger=path, top=5, show=0)) == 0
     assert "not recorded" in capsys.readouterr().out
 
 
-def test_the_held_disagreements_pass_and_one_that_clears_is_slack(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """The subject reading's two holdouts are
-    held by question text; another question differing fails the report; a
-    held one that agrees now is reported as slack and passes (the lead
-    removes it at the merge)."""
+def test_the_words_claimed_and_not_depended_on_are_held_by_claim(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The allowed direction is counted: each word a claim covers whose
+    deletion changes nothing, by the claim's ``what``, held per population
+    (``HELD_PATH``); a count that grows, or a ``what`` new to the table,
+    fails, one that fell is slack and ``--shrink`` lowers it."""
     import argparse
 
-    held = list(ledger.HELD_DISAGREEMENTS)
-    assert len(held) == 2 and all(ledger.HELD_DISAGREEMENTS[question] for question in held)
-    rows = [{"question": question, "content_words": ["against"], "unread": ["against"], "reading_unread": []} for question in held]
-    path = tmp_path / "ledger.jsonl"
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    assert ledger.report(argparse.Namespace(ledger=path, top=5, show=0)) == 0
-    assert "(held)" in capsys.readouterr().out
-    cleared = [{**rows[0], "reading_unread": rows[0]["unread"]}, *rows[1:]]
-    path.write_text("".join(json.dumps(row) + "\n" for row in cleared))
-    assert ledger.report(argparse.Namespace(ledger=path, top=5, show=0)) == 0
-    assert f"GONE: {held[0]!r}" in capsys.readouterr().out
+    held = tmp_path / "held.json"
+    monkeypatch.setattr(ledger, "HELD_PATH", held)
+    monkeypatch.setattr(ledger, "POPULATIONS", {"corpus": 2, "feed": 2})
+    held.write_text(json.dumps({"corpus": {"unread_words": 2, "unread_numbers": [], "unclaimed": [], "claimed_unread": {"window": 1, "span": 1}}}))
+
+    def report(rows: list[dict[str, Any]], shrink: bool = False) -> int:
+        return int(ledger.report(argparse.Namespace(ledger=_held_run(tmp_path, "corpus", rows), top=5, show=0, shrink=shrink)))
+
+    def row(question: str, claimed: list[list[str]]) -> dict[str, Any]:
+        return {"question": question, "content_words": [w for w, _ in claimed], "unread": [w for w, _ in claimed], "reading_unread": [], "claimed_unread": claimed, "joined": []}
+
+    rows = [row("q0", [["games", "window"]]), row("q1", [["this", "span"]])]
+    assert report(rows) == 0
+    capsys.readouterr()
+    assert report([row("q0", [["games", "window"], ["last", "window"]]), rows[1]]) == 1 and "GREW: claimed and not depended on, window 1 -> 2" in capsys.readouterr().out
+    assert report([row("q0", [["games", "measure"]]), rows[1]]) == 1 and "GREW: claimed and not depended on, measure 0 -> 1" in capsys.readouterr().out
+    assert report([row("q0", []), rows[1]]) == 0 and "FELL: claimed and not depended on, window 1 -> 0" in capsys.readouterr().out
+    assert report([row("q0", []), rows[1]], shrink=True) == 0
+    assert json.loads(held.read_text())["corpus"]["claimed_unread"] == {"span": 1}
 
 
 def test_the_joined_claims_are_held_by_kind_and_count(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -213,7 +227,7 @@ def test_a_whole_populations_unread_words_and_numbers_are_held(tmp_path: Path, c
     assert report(rows[:2]) == 0
     # --shrink lowers the file to the whole run, and never raises it.
     assert report(cleared, shrink=True) == 0
-    assert json.loads(held.read_text())["corpus"] == {"unread_words": 1, "unread_numbers": []}
+    assert json.loads(held.read_text())["corpus"] == {"unread_words": 1, "unread_numbers": [], "unclaimed": []}
     assert report(cleared) == 0
     assert report(rows, shrink=True) == 1 and json.loads(held.read_text())["corpus"]["unread_words"] == 1
     # A ledger read over neither population is held to nothing.
@@ -222,32 +236,34 @@ def test_a_whole_populations_unread_words_and_numbers_are_held(tmp_path: Path, c
     assert ledger.report(argparse.Namespace(ledger=path, top=5, show=0)) == 0
 
 
-def test_the_feeds_disagreements_and_joins_are_held_by_question_and_kind(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
-    """The feed's questions whose Reading and deletion disagree are held by
-    question, and its joins
-    by kind and count (#354's ``situation+date``): a new one fails, and a
-    held one gone fails until it is removed."""
+def test_the_unclaimed_questions_and_the_feeds_joins_are_held_by_question_and_kind(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The questions holding a word the reading depends on and nothing
+    claims are held by question, and the feed's joins by kind and count
+    (#354's ``situation+date``): a new one fails, and a held one gone is
+    slack, lowered by ``--shrink``."""
     import argparse
 
     held = tmp_path / "held.json"
     monkeypatch.setattr(ledger, "HELD_PATH", held)
     monkeypatch.setattr(ledger, "POPULATIONS", {"corpus": 3, "feed": 3})
-    held.write_text(json.dumps({"feed": {"unread_words": 3, "unread_numbers": [], "disagreements": ["q0"], "joins": {"situation+date": 1}}}))
+    held.write_text(json.dumps({"feed": {"unread_words": 2, "unread_numbers": [], "unclaimed": ["q0"], "joins": {"situation+date": 1}}}))
 
-    def report(rows: list[dict[str, Any]]) -> int:
-        return int(ledger.report(argparse.Namespace(ledger=_held_run(tmp_path, "feed", rows), top=5, show=0)))
+    def report(rows: list[dict[str, Any]], shrink: bool = False) -> int:
+        return int(ledger.report(argparse.Namespace(ledger=_held_run(tmp_path, "feed", rows), top=5, show=0, shrink=shrink)))
 
     rows = [
-        {"question": "q0", "content_words": ["head"], "unread": ["head"], "reading_unread": [], "joined": ["situation+date"]},
+        {"question": "q0", "content_words": ["head"], "unread": [], "reading_unread": ["head"], "joined": ["situation+date"]},
         {"question": "q1", "content_words": ["stats"], "unread": ["stats"], "reading_unread": ["stats"], "joined": []},
         {"question": "q2", "content_words": ["most"], "unread": ["most"], "reading_unread": ["most"], "joined": []},
     ]
     assert report(rows) == 0
     capsys.readouterr()
-    assert report([*rows[:2], {**rows[2], "reading_unread": []}]) == 1 and "NEW disagreement: 'q2'" in capsys.readouterr().out
-    assert report([{**rows[0], "reading_unread": ["head"]}, *rows[1:]]) == 0 and "GONE disagreement: 'q0'" in capsys.readouterr().out
+    assert report([*rows[:2], {**rows[2], "unread": []}]) == 1 and "NEW unclaimed: 'q2'" in capsys.readouterr().out
+    assert report([{**rows[0], "reading_unread": []}, *rows[1:]]) == 0 and "GONE unclaimed: 'q0'" in capsys.readouterr().out
     assert report([rows[0], {**rows[1], "joined": ["situation+date"]}, rows[2]]) == 1 and "GREW: situation+date 1 -> 2" in capsys.readouterr().out
     assert report([{**rows[0], "joined": []}, *rows[1:]]) == 0 and "GONE: situation+date 1 -> 0" in capsys.readouterr().out
+    assert report([{**rows[0], "reading_unread": []}, *rows[1:]], shrink=True) == 0
+    assert json.loads(held.read_text())["feed"]["unclaimed"] == []
 
 
 def test_the_held_file_holds_both_populations() -> None:
@@ -258,7 +274,8 @@ def test_the_held_file_holds_both_populations() -> None:
     assert set(held) == {"corpus", "feed"}
     assert all(isinstance(population["unread_words"], int) for population in held.values())
     assert all(isinstance(question, str) for population in held.values() for question in population["unread_numbers"])
-    assert all(isinstance(question, str) for question in held["feed"]["disagreements"])
+    assert all(isinstance(question, str) for population in held.values() for question in population["unclaimed"])
+    assert all(isinstance(count, int) for population in held.values() for count in population["claimed_unread"].values())
     assert all(isinstance(count, int) for count in held["feed"]["joins"].values())
 
 
@@ -279,7 +296,7 @@ def test_shrink_keeps_a_questions_own_characters(tmp_path: Path, monkeypatch: py
     assert ledger.report(argparse.Namespace(ledger=_held_run(tmp_path, "corpus", rows), top=5, show=0, shrink=True)) == 0
     text = held.read_text()
     assert "luka dončić 30 points" in text and "\\u" not in text
-    assert json.loads(text)["corpus"] == {"unread_words": 1, "unread_numbers": ["luka dončić 30 points"]}
+    assert json.loads(text)["corpus"] == {"unread_words": 1, "unread_numbers": ["luka dončić 30 points"], "unclaimed": []}
 
 
 def test_an_alternatives_ready_question_is_no_word_the_reading_depends_on(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
