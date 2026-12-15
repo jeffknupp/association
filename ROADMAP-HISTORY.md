@@ -2348,6 +2348,40 @@ with nothing to read fills the silence from its own weights), and more data
     to the same rows but six box-score rows of one game ESPN corrected
     overnight. Not done: a populations baseline on the new warehouse (career
     answers now hold 2026-27 games, so October's runs do not compare).
+71. **NetPoints: the team endpoint, three more blocks, and every file asked
+    for by version (2026-12-14 and 15; `061dcc16`..`7b9ba533`).** Begun as
+    one question - why the team season table had no 2026-27 rows - and
+    outside the roadmap's order. The team table moved to ESPN Analytics'
+    team endpoint, whose other two blocks were parsed with it
+    (`net_points_team_rates`, 240 rows, 30 a season 2020-2027;
+    `net_points_player_components`, 4,434 rows, 7 matching no player), and
+    each date's `four_factors` block became
+    `net_points_team_game_fingerprint` (188,471 rows; its points produced
+    sum to the final score on 20,470 of 21,128 team-games). Backfilling that
+    block showed the rows on disk were stale: ESPN rewrites its files in
+    place (every per-game file of 2018-19 to 2022-23 last modified October
+    2025, 2023-24 to 2025-26 October 2026; a 2026-27 date up to 41 days
+    after its games), and a team's two-point figure on disk differed from
+    the file's on 2,629 of 2,630 team-games of 2024-25. Every date was
+    fetched again (82,621 of 82,913 player rows of 2023-24 to 2025-26
+    changed), then the "done" markers were given the file's ETag and every
+    NetPoints file is asked for on every pull by the version held: a pull of
+    2019-2026 with nothing changed takes 70 seconds, downloads nothing and
+    rebuilds nothing. The season files were stale the same way (the flat
+    player file on 888 of 897 rows of 2024, 900 of 905 of 2025, 920 of 921
+    of 2026). A refetch first LOST 492 player ids, since ESPN had added a
+    namesake for six names since the first fetch: a shared name is now
+    settled by who played in the game (per-game rows; 0 lost, 514 gained,
+    unmatched rows 711 -> 197) or in the season (season files; 4,901 ->
+    4,922 fingerprint rows). Answers moved, no code on the query path
+    touched: around the per-game refetch 2 corpus answers reading NetPoints
+    (the other 106 feed and 12 corpus moves fall on questions the eleven
+    games added that day reach, not checked one by one); around the
+    season-file refetch, with no game added, 6 of 2,070 feed and 61 of 628
+    corpus answers, every one a NetPoints figure and none between answered
+    and refused. No reader reads the four team and component tables. Filed:
+    #556 (a date fetched before its games are on disk lands on the night
+    before's game). The populations baseline on this warehouse is entry 72.
 
 
 

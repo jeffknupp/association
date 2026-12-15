@@ -42,10 +42,13 @@ empty result: ``teams``, ``games`` and ``players`` must already be on disk,
 because the matchers resolve against them. A tree without them needs a normal
 pull first.
 
-Re-runnable, and worth re-running: the daily files' markers are bypassed here
-(that is the point), and ``AGENTS.md`` records that a backfill over this
-endpoint should be repeated until the count stops falling rather than trusted
-after one pass.
+Re-runnable. Since 7.0.0 a normal pull asks for every NetPoints file by the
+version its marker holds and downloads only what the source changed
+(``AGENTS.md``, "NetPoints files are rewritten at the source"), so a pull
+already picks up a file ESPN rewrote. This script is for the other case: the
+files are unchanged and the PARSER or the name matching moved, so every file is
+read whole whatever its marker says (``force=True``) and each table is rewritten
+only where its rows differ.
 """
 
 from __future__ import annotations
