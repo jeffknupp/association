@@ -589,8 +589,7 @@
    },
    "minimum": null,
    "unread": [
-    "avg",
-    "shot"
+    "avg"
    ],
    "subject": {
     "kind": "player",
@@ -6506,9 +6505,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -7830,8 +7827,7 @@
    },
    "minimum": null,
    "unread": [
-    "stats",
-    "games"
+    "stats"
    ],
    "subject": {
     "kind": "player",
@@ -8470,9 +8466,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -8604,9 +8598,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -8777,9 +8769,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -8971,8 +8961,7 @@
    "unread": [
     "total",
     "scored",
-    "raptord",
-    "games"
+    "raptord"
    ],
    "subject": {
     "kind": "team",
@@ -12526,9 +12515,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "attempts"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -18202,9 +18189,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "playoff"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -27779,8 +27764,7 @@
    },
    "minimum": null,
    "unread": [
-    "most",
-    "games"
+    "most"
    ],
    "subject": {
     "kind": "everyone",
@@ -27929,7 +27913,6 @@
    },
    "minimum": null,
    "unread": [
-    "most",
     "makes"
    ],
    "subject": {
@@ -30121,8 +30104,7 @@
    "minimum": null,
    "unread": [
     "game",
-    "log",
-    "games"
+    "log"
    ],
    "subject": {
     "kind": "player",
@@ -34731,6 +34713,7 @@
    "minimum": null,
    "unread": [
     "stats",
+    "jr",
     "day"
    ],
    "subject": {
@@ -41411,9 +41394,7 @@
    },
    "minimum": null,
    "unread": [
-    "players",
-    "100",
-    "possessions"
+    "players"
    ],
    "subject": {
     "kind": "everyone",
@@ -41688,7 +41669,6 @@
    "unread": [
     "led",
     "league",
-    "adjusted",
     "possesion"
    ],
    "subject": {
@@ -42545,9 +42525,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "season"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -50984,8 +50962,7 @@
    },
    "minimum": null,
    "unread": [
-    "markkan",
-    "games"
+    "markkan"
    ],
    "subject": {
     "kind": "player",
@@ -52247,8 +52224,7 @@
    },
    "minimum": null,
    "unread": [
-    "most",
-    "games"
+    "most"
    ],
    "subject": {
     "kind": "everyone",
@@ -59825,9 +59801,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "player"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -60005,9 +59979,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "most"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -67686,7 +67658,6 @@
    "unread": [
     "lead",
     "league",
-    "shot",
     "shots"
    ],
    "subject": {
@@ -67737,9 +67708,6 @@
      "classes": {
       "number": [
        "3"
-      ],
-      "stat": [
-       "point"
       ]
      }
     }
@@ -71951,8 +71919,7 @@
    "minimum": null,
    "unread": [
     "most",
-    "per",
-    "attempt"
+    "per"
    ],
    "subject": {
     "kind": "everyone",
@@ -72574,8 +72541,7 @@
    },
    "minimum": null,
    "unread": [
-    "avg",
-    "shot"
+    "avg"
    ],
    "subject": {
     "kind": "player",
@@ -72890,9 +72856,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "shot"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -73360,11 +73324,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "so",
-    "far",
-    "season"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -73798,9 +73758,7 @@
    },
    "minimum": null,
    "unread": [
-    "point",
-    "over",
-    "games"
+    "over"
    ],
    "subject": {
     "kind": "team",
@@ -76184,8 +76142,7 @@
    },
    "minimum": null,
    "unread": [
-    "record",
-    "games"
+    "record"
    ],
    "subject": {
     "kind": "team",
@@ -78778,9 +78735,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "single"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team_players",
     "players": [],
@@ -87041,9 +86996,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -89222,7 +89175,6 @@
    "minimum": null,
    "unread": [
     "curry",
-    "scored",
     "since",
     "joined"
    ],
@@ -93105,9 +93057,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "single"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team_players",
     "players": [],
@@ -94914,9 +94864,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "games"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [

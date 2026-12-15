@@ -589,7 +589,7 @@ def _assigned(con: duckdb.DuckDBPyConnection, question: str, parent: PointShape 
     # words name for it or under the parent; the last step settles nothing.
     who = read_subject(names_of(con), question, parent, given)
     settled, decisions, words, _claims = _read_route_staged(question, stat, parent, who, given.who, given.cuts.opponent)
-    tagged = _tagged(question, settled, who.conditions, model_stat=stat)[0] if not settled.coach else Reading()
+    tagged = _tagged(question, settled, who.conditions)[0] if not settled.coach else Reading()
     reading = reading_of(con, question, Routed(settled.asked, tagged, settle_subject(who, settled.asked, parent=parent, words=words), decisions))
     return reading.asked, reading
 

@@ -12,7 +12,7 @@ import pytest
 from association.query.entities import names_of
 from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
 from association.query.parse import read_route
-from association.query.reading import PLAYER_LOG, SHOT_CHART, Reading
+from association.query.reading import PLAYER_LOG, Reading
 
 
 @pytest.fixture
@@ -117,18 +117,22 @@ def test_a_claim_stops_short_of_a_word_its_rule_did_not_need() -> None:
 
 
 def test_a_word_outside_every_claim_the_rule_turns_on_is_claimed_beside_them() -> None:
-    """With ``outside``, the rule is asked about every other word too: the
-    possessive that makes "curry's last regular season game" one game of
-    his is read by the window, though its claim starts at "last"."""
-    from association.query.point import window_under
+    """With ``outside``, the rule is asked about every other word too: a
+    word it reads without claiming it (here the possessive that makes "last
+    game" one game of his) is claimed beside the claim, which keeps only the
+    words it needed. The rules that still claim this way are the grammar's,
+    the point reader's and the subject reading's (Phase 7, step 2: a
+    tagger's claim is what it matched)."""
+    from association.query.reading import Claim
     from association.query.span import needed
-    from association.query.window import WindowContext, read_window
 
-    question = "create a shot chart of steph curry's last regular season game"
-    key = SHOT_CHART
-    read = window_under(key, read_window(question, WindowContext()))
-    trimmed = needed(question, read.claims, lambda q: window_under(key, read_window(q, WindowContext())).window, outside="window")
-    assert sorted(question[c.start : c.end] for c in trimmed) == ["curry's", "game", "last"]
+    def reads(q: str) -> tuple[bool, bool]:
+        return ("last" in q.split(), "curry's" in q.split())
+
+    question = "chart of curry's last regular season game"
+    start = question.index("last")
+    trimmed = needed(question, [Claim(start, len(question), "window")], reads, outside="window")
+    assert sorted(question[c.start : c.end] for c in trimmed) == ["curry's", "last"]
 
 
 def test_a_word_whose_presence_makes_the_rule_read_less_is_not_claimed() -> None:
@@ -169,3 +173,82 @@ def test_the_reading_claims_what_the_grammar_its_rules_and_the_point_read(con: d
     assert _read(con, "luka ft log", names=["luka"], stat="freeThrowsMade").unread == ()
     reading = _read(con, "how many points does embiid average", names=["embiid"], stat="points")
     assert reading.unread == ("average",)
+
+
+#: A word a rule reads beside what it matched, claimed by that rule where it
+#: reads it (Phase 7, step 2: a tagger's claim is what it matched, with no
+#: deletion probe to add a word it consulted from outside), each with the
+#: family that claims it.
+CONTEXT_CLAIMS = [
+    ("embiid stats when starting vs coming off the bench", ["embiid"], "", "bench", "split"),
+    ("embiid log with at least 50 points", ["embiid"], "points", "least", "line"),
+    ("2 threes in games joel embiid played including playoffs", ["joel embiid"], "", "games", "line"),
+    ("embiid 1st quarter stats each game vs boston", ["embiid", "boston"], "", "each", "measure"),
+    ("embiid first half games this season", ["embiid"], "", "games", "measure"),
+    ("embiid 2nd half game log vs boston", ["embiid", "boston"], "", "log", "measure"),
+    ("show a shot chart of steph curry's 2025 season for 3 point shots", ["steph curry"], "points", "shots", "measure"),
+    ("show embiid's 3pt attempts and 3pts mad for his career", ["embiid"], "threePointFieldGoalsAttempted", "mad", "measure"),
+    ("compare maxey and embiid on rebounding", ["maxey", "embiid"], "rebounds", "rebounding", "measure"),
+    ("how many points have the celtics scored this season", ["celtics"], "points", "scored", "measure"),
+    ("show a shot chart of steph curry's last regular season game", ["steph"], "", "curry's", "window"),
+    ("most points in a single game by embiid", ["embiid"], "", "most", "span"),
+    ("most points in a single game by embiid", ["embiid"], "", "single", "span"),
+    ("how many 3 pointers have the celtics made so far this season", [], "", "season", "season"),
+]
+
+
+@pytest.mark.parametrize(("question", "names", "stat", "word", "family"), CONTEXT_CLAIMS)
+def test_a_word_a_rule_reads_beside_its_match_is_claimed_by_that_rule(con: duckdb.DuckDBPyConnection, question: str, names: list[str], stat: str, word: str, family: str) -> None:
+    reading = _read(con, question, names, stat)
+    at = next(token for token in tokens(question) if token.word == word)
+    assert [claim.what for claim in reading.claims if claim.start < at.end and at.start < claim.end] == [family]
+    assert word not in reading.unread
+
+
+def test_a_stat_a_team_metrics_alias_replaced_stays_unread(con: duckdb.DuckDBPyConnection) -> None:
+    """The alias is the measure over a stat named before it: the words it
+    replaced are not what the measure was read by, so they stay unread for
+    the refusal to name ("'ts%' and 'efg%' names ...")."""
+    reading = _read(con, "which team had the best record including ts% and efg% and turnover percentage this season")
+    assert reading.measure is not None and reading.measure.key == "turnovers"
+    assert reading.defaulted is not None and reading.defaulted.kind == "unread_stat"
+    assert reading.defaulted.facts["words"] == ("ts%", "efg%")
+
+
+def test_a_patterns_gap_is_no_word_it_read(con: duckdb.DuckDBPyConnection) -> None:
+    """A team's total asked "how many ... scored" claims its own words, never
+    a word standing in the gap between them: a name nobody resolved stays
+    unread."""
+    reading = _read(con, "how many points has zzyzx scored for the celtics this season", ["celtics"], "points")
+    assert "zzyzx" in reading.unread
+
+
+def test_a_taggers_claim_takes_the_punctuation_of_its_last_word(con: duckdb.DuckDBPyConnection) -> None:
+    """A pattern matches characters ("in march" of "in march,"); the
+    grammar claims the whole token "march,": the tagger's claim is widened
+    over the token's punctuation, so the two are one word read twice, folded,
+    never two claims joined."""
+    question = "in march, how many career games did embiid play"
+    reading = _read(con, question, ["embiid"])
+    first = reading.claims[0]
+    assert (question[first.start : first.end], first.what) == ("in march,", "situation")
+    assert not any("+" in claim.what for claim in reading.claims)
+
+
+def test_a_number_in_the_gap_of_a_single_games_high_stays_unread(con: duckdb.DuckDBPyConnection) -> None:
+    """The single game's high implies the career by "most" and "single
+    game", never the words between them: the "0" of "most fga with 0 fgm"
+    is still a number nothing read, refused by name rather than answered
+    past."""
+    reading = _read(con, "nba most fga with 0 fgm single game")
+    assert reading.span.career
+    assert reading.defaulted is not None and reading.defaulted.kind == "unread_number"
+
+
+def test_a_stat_a_comparison_reads_past_stays_unread(con: duckdb.DuckDBPyConnection) -> None:
+    """A comparison reads the whole line, so a stat it names is dropped
+    after a rule read it: no measure stands, and the stat stays unread
+    rather than claimed by the rule that read it on the way."""
+    reading = _read(con, "compare embiid and maxey in netpts", ["embiid", "maxey"], "netpoints")
+    assert reading.measure is None
+    assert "netpts" in reading.unread

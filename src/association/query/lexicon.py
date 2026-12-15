@@ -2002,9 +2002,11 @@ def season_named(text: str) -> tuple[int, tuple[tuple[int, int], ...]] | None:
     previous = PREVIOUS_SEASON.search(low)
     if previous:
         return current_season() - 1, ((previous.start(), previous.end()),)
-    current = CURRENT_SEASON.search(low)
+    # Every relative word naming the current season is read ("so far this
+    # season" says it twice), as every occurrence of one year is.
+    current = tuple((found.start(), found.end()) for found in CURRENT_SEASON.finditer(low))
     if current:
-        return current_season(), ((current.start(), current.end()),)
+        return current_season(), current
     return None
 
 
@@ -3213,10 +3215,12 @@ MADE = re.compile(r"\b(?:made|mad|makes?|hit|hits)\b", re.IGNORECASE)
 
 # Which shots a distance or a chart is about, from the question's own words:
 # "avg 3pt shot distance" reads its 3 here. Exactly one value named counts;
-# "twos and threes" is neither.
+# "twos and threes" is neither. "3 point shots" is read whole: its "shots"
+# is what makes the words a kind of shot rather than a stat (MEASURE_GRAMMAR's
+# three-point rule stands aside before it), so the shots' value claims it.
 SHOT_VALUE_WORDS: tuple[tuple[int, re.Pattern[str]], ...] = (
-    (3, re.compile(r"\b(?:3|three)[- ]?(?:pt|pts|point(?:er)?s?)\b|\bthrees\b|\b3s\b", re.IGNORECASE)),
-    (2, re.compile(r"\b(?:2|two)[- ]?(?:pt|pts|point(?:er)?s?)\b|\btwos\b", re.IGNORECASE)),
+    (3, re.compile(r"\b(?:3|three)[- ]?(?:pt|pts|point(?:er)?s?)(?:\s+shots?)?\b|\bthrees\b|\b3s\b", re.IGNORECASE)),
+    (2, re.compile(r"\b(?:2|two)[- ]?(?:pt|pts|point(?:er)?s?)(?:\s+shots?)?\b|\btwos\b", re.IGNORECASE)),
     (1, re.compile(r"\bfree[- ]throws?\b|\bfts?\b", re.IGNORECASE)),
 )
 """``(value, pattern)`` - a shot value named.
@@ -3311,8 +3315,13 @@ PER_90 = re.compile(r"\bper\s+90\b|/\s*90\b", re.IGNORECASE)
 #: the 2001 playoffs", ISSUES.md #347): what a team did over a span is a
 #: count. Not after "do"/"does" ("how many points do the celtics score"),
 #: which asks what it does in a game.
-TEAM_TOTAL = re.compile(r"\bhow\s+many\b.{0,60}\b(?:made|scored|have|has|had|hit|grabbed|dished)\b|\bhow\s+many\b.{0,60}\bdid\b.{0,40}\b(?:make|score|grab|dish)\b|\btotal\b", re.IGNORECASE)
-"""A season total asked of a team's own stat.
+TEAM_TOTAL = re.compile(
+    r"\b(?P<lead>how\s+many)\b.{0,60}\b(?P<verb>made|scored|have|has|had|hit|grabbed|dished)\b|\b(?P<did_lead>how\s+many)\b.{0,60}\bdid\b.{0,40}\b(?P<did_verb>make|score|grab|dish)\b|\btotal\b",
+    re.IGNORECASE,
+)
+"""A season total asked of a team's own stat. Its words are its named
+groups (or "total" whole): what stands in a gap between them is no word it
+read ("how many points has curry scored" reads "how many" and "scored").
 
 .. versionadded:: 6.0.0
 """
@@ -4862,13 +4871,15 @@ split is read (:func:`~association.query.split.read_split`).
 # point reader reads the words through the lexicon as every tagger does.
 
 TOP_IN_A_GAME = re.compile(
-    r"\b(most|highest|best|career[- ]high|record)\b.*\b(in an?\b.*\bgame|single[- ]game|career[- ]high)\b|\bcareer[- ]high\b|\b(?:best|highest)\s+scoring\s+games?\b",
+    r"\b(?P<top>most|highest|best|career[- ]high|record)\b.*\b(?:(?P<in_a>in an?)\b.*\b(?P<game>game)|(?P<single>single[- ]game|career[- ]high))\b"
+    r"|\b(?P<high>career[- ]high)\b|\b(?P<scoring>(?:best|highest)\s+scoring\s+games?)\b",
     re.IGNORECASE,
 )
 """One game's top figure: "most points in a game" ("in an nba game" too), a
 "single-game", a "career high" or the best scoring games ("highest scoring
 games of 76ers players", never a ranking of the 76ers' points per game)
-- a ranking of single games, never of season lines.
+- a ranking of single games, never of season lines. Its words are its
+named groups: what stands in a gap between them is no word it read.
 
 .. versionadded:: 6.0.0
 

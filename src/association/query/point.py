@@ -2393,8 +2393,13 @@ def _window_order(asked: PointShape | None, read: WindowCandidates, order: str |
             return read.single[0], read.single[1], True
         if order is None and len(read.order_words) == 1:
             order, claim = read.order_words[0]
-        if order is not None and asked in _WINDOW_ORDER_IS_ONE_GAME and read.single is None and not read.order_words:
-            return None, None, False
+        if order is not None and asked in _WINDOW_ORDER_IS_ONE_GAME and not read.order_words:
+            if read.single is None:
+                return None, None, False
+            # The end stands because the words name ONE game at it as the
+            # subject's own ("curry's last regular season game"): the
+            # possessive is what it was read by.
+            claim = read.single[1]
         return order, claim, False
     # On any other key the end stands as the grammar read it, whatever word
     # follows the count, and the planner refuses it by name where the key's
@@ -2475,10 +2480,13 @@ def span_under(asked: PointShape | None, read: SpanCandidates) -> SpanRead:
     since = read.since if read.relative is None or asked in LIMIT_COUNTS_SEASONS else read.relative
     season, career = read.season, read.career
     implied = tuple(sorted(rule for rule in read.implied if asked is not None and asked in _SPAN_IMPLIED[rule])) if not career and season is None else ()
+    claims = read.claims
     if implied:
         career = True
+        # The words each career that stands was read by.
+        claims = claimed([*claims, *(claim for name, claim in read.implied_claims if name in implied)])
     both = read.both or (asked is not None and asked.relation in _STRETCH_RELATIONS and asked not in _STRETCH_UNREAD and read.both_on_log)
-    return SpanRead(Span(season=season, season_type=read.season_type, both=both, career=career, since=since, until=read.until), read.claims, implied)
+    return SpanRead(Span(season=season, season_type=read.season_type, both=both, career=career, since=since, until=read.until), claims, implied)
 
 
 def measure_under(asked: PointShape | None, words: MeasureWords, context: MeasureContext) -> MeasureRead:
@@ -2500,7 +2508,7 @@ def measure_under(asked: PointShape | None, words: MeasureWords, context: Measur
     if words.worded is not None:
         key = words.worded[0]
         claims.append(words.worded[1])
-    key = _measure_key_by_ask(asked, words, context, key, from_words=words.worded is not None)
+    key = _measure_key_by_ask(asked, words, context, key, claims, from_words=words.worded is not None)
     key = _measure_key_by_words(asked, words, context, key, claims)
     key, listed_beside = _measure_whole_line(asked, words, context, key, claims)
     key, unit = _measure_rate(asked, words, key, claims)
@@ -2517,7 +2525,10 @@ def measure_under(asked: PointShape | None, words: MeasureWords, context: Measur
     # words ("ts%" is the grammar's key and the advanced metric's word).
     distinct = tuple(dict.fromkeys(claim for claim in claims if claim.end > claim.start))
     if key is None and unit is None and how is None and of_wins is None and side is None and shot_value is None and not beside:
-        return MeasureRead(None, distinct)
+        # No measure stands: a stat word a rule read on the way and a later
+        # one dropped ("compare luka and sga in netpts", whose comparison
+        # reads the whole line) is a stat the reading did not use, unread.
+        return MeasureRead(None, ())
     catalog_key, whose, keyed_side, keyed_how, category = key_of(key)
     whose, distinct = _measure_whose(asked, words, catalog_key, whose, distinct)
     measure = Measure(
@@ -2648,7 +2659,11 @@ def _measure_how(asked: PointShape | None, words: MeasureWords, key: str | None,
         # "avg 3 point distance" is the shot's distance, no game's figure.)
         claims.append(Claim(words.ranked_per_game.start(), words.ranked_per_game.end(), "measure"))
         return "per_game"
-    if asked == PERIOD_LOG and (words.log or (words.period_games and key is None)):
+    if asked == PERIOD_LOG and (words.log is not None or (words.period_games is not None and key is None)):
+        # The words that asked it game by game are what it was read by.
+        found = words.log or words.period_games
+        if found is not None:
+            claims.append(Claim(found.start(), found.end(), "measure"))
         return "per_game"
     return None
 
@@ -2669,14 +2684,16 @@ def _measure_whose(asked: PointShape | None, words: MeasureWords, key: str | Non
     return whose, claims
 
 
-def _measure_key_by_ask(asked: PointShape | None, words: MeasureWords, context: MeasureContext, key: str | None, *, from_words: bool) -> str | None:
+def _measure_key_by_ask(asked: PointShape | None, words: MeasureWords, context: MeasureContext, key: str | None, claims: list[Claim], *, from_words: bool) -> str | None:
     """The key the key's own reading writes or drops: fouling out is the
     count's own stat; a games count on a line's reader is no measure; a
     quarter's or a half's stat is kept only where the words name one (the
     model fills the required key whether or not they do); a comparison's,
     a line's, a team's and a run's likewise. The drop is the MODEL's key's
     alone (``from_words`` False): a measure the words named stands
-    ("grayson allen 3s made last season", ISSUES.md, closed)."""
+    ("grayson allen 3s made last season", ISSUES.md, closed). Where the
+    model's key is kept because the words name a stat, the stat word that
+    kept it is claimed ("compare sga and embiid on rebounding")."""
     if words.fouled and asked == GAMES_COUNTED:
         key = "fouls"
     if asked == PLAYER_LOG and key in ("games", "game"):
@@ -2688,12 +2705,24 @@ def _measure_key_by_ask(asked: PointShape | None, words: MeasureWords, context: 
         # reader refuses a named one outright - the words' key too.
         key = None
     if not from_words:
-        if asked in (PERIOD_LOG, PERIOD_RANKING, PLAYER_LINE, LINE_RUNS) and not words.names_a_stat:
-            key = None
-        if asked == TEAM_LINE and not (words.names_a_stat or words.team_stat):
-            key = None
+        key = _measure_key_of_the_model(asked, words, key, claims)
     if words.td3:
         key = "triple_double"
+    return key
+
+
+def _measure_key_of_the_model(asked: PointShape | None, words: MeasureWords, key: str | None, claims: list[Claim]) -> str | None:
+    """The model's key on a reader that keeps it only where the words name
+    a stat (a quarter's or half's stat, a player's line, a run, a team's
+    line), and the stat word that kept it claimed - here, and on a
+    comparison (:func:`_measure_key_by_ask`'s step for the model's key)."""
+    if asked in (PERIOD_LOG, PERIOD_RANKING, PLAYER_LINE, LINE_RUNS) and not words.names_a_stat:
+        key = None
+    if asked == TEAM_LINE and not (words.names_a_stat or words.team_stat):
+        key = None
+    kept_by_stat_word = asked in (PLAYER_COMPARISON, PERIOD_LOG, PERIOD_RANKING, PLAYER_LINE, LINE_RUNS, TEAM_LINE) and words.names_a_stat
+    if key is not None and kept_by_stat_word and words.stat_word is not None:
+        claims.append(Claim(words.stat_word.start(), words.stat_word.end(), "measure"))
     return key
 
 
@@ -2717,16 +2746,34 @@ def _measure_key_by_words(asked: PointShape | None, words: MeasureWords, context
         key = _measure_key_ranked(words, key, claims)
     if asked in (PLAYER_RANKING, SEASON_HISTORY):
         key = _measure_key_abbreviated(words, key, claims)
-    if key in MADE_TO_ATTEMPTED and words.attempted is not None and not words.made:
-        key = MADE_TO_ATTEMPTED[key]
-        claims.append(Claim(words.attempted.start(), words.attempted.end(), "measure"))
+    key = _measure_key_attempted(words, key, claims)
     if asked in (TEAM_LINE, TEAM_RANKING) and words.team_alias is not None:
-        key = words.team_alias[0]
-        claims.append(words.team_alias[1])
+        key, alias = words.team_alias
+        # The alias is the measure, over a stat the words named before it
+        # ("ts% and efg% and turnover percentage" reads turnovers): the
+        # words it replaced are no longer what the measure was read by, and
+        # stay unread for a refusal to name.
+        claims[:] = [claim for claim in claims if claim.start < alias.end and alias.start < claim.end]
+        claims.append(alias)
     if asked == LINE_RECORD and not context.keyed_line and words.games_won is not None:
         return "losses" if words.games_won.group(1).lower().startswith("los") else "wins"
     if context.line_stat is not None:
         key = context.line_stat
+    return key
+
+
+def _measure_key_attempted(words: MeasureWords, key: str | None, claims: list[Claim]) -> str | None:
+    """A make named with the attempts beside it: the attempts where no make
+    is named ("who attempted the most three pointers"), the made line where
+    both are ("3pt attempts and 3pts mad", which reports both), each read by
+    the words it turned on (:func:`_measure_key_by_words`'s step)."""
+    if key not in MADE_TO_ATTEMPTED or words.attempted is None:
+        return key
+    if words.made is None:
+        key = MADE_TO_ATTEMPTED[key]
+    else:
+        claims.append(Claim(words.made.start(), words.made.end(), "measure"))
+    claims.append(Claim(words.attempted.start(), words.attempted.end(), "measure"))
     return key
 
 
@@ -2791,7 +2838,9 @@ def _measure_rate(asked: PointShape | None, words: MeasureWords, key: str | None
                 unit = words.rate.group(0).casefold()
     if asked == TEAM_LINE and unit is None and words.team_total is not None and not words.per_game:
         unit = "total"
-        claims.append(Claim(words.team_total.start(), words.team_total.end(), "measure"))
+        # The pattern's own words, never what stands in a gap between them.
+        groups: list[str | int] = [name for name, value in words.team_total.groupdict().items() if value is not None] or [0]
+        claims.extend(Claim(words.team_total.start(name), words.team_total.end(name), "measure") for name in groups)
     return key, unit
 
 

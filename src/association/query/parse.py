@@ -76,13 +76,12 @@ from association.query.reading import (
     PointRefused,
     PointShape,
     Reading,
-    Span,
     Window,
     key_path,
 )
 from association.query.reading import Subject as ReadSubject
 from association.query.season_text import season_label
-from association.query.span import SpanContext, SpanRead, needed, read_by, read_span
+from association.query.span import SpanContext, SpanRead, read_by, read_span
 from association.query.span import claimed as claimed_once
 from association.query.split import OWN_READ_ROLES, read_split, role_phrases
 from association.query.subject import (
@@ -721,7 +720,6 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
             settled_ask,
             read.conditions,
             lines=period_lines,
-            model_stat=stat or None,
             minimum=(stated_minimum, unblanked),
             phrases=read.companion_phrases,
             inactive=_inactive(index, settled_ask.subject.players),
@@ -872,7 +870,6 @@ def _tagged(
     companions: tuple[Companion, ...],
     *,
     lines: tuple[Line, ...] = (),
-    model_stat: Any = None,
     side: str | None = None,
     shot_value: int | None = None,
     fields: tuple[str, ...] = (),
@@ -893,9 +890,7 @@ def _tagged(
     keep a pair inside a reached companion's phrase off the subject's
     lines, :func:`_reached_spans`);
     ``lines`` the lines read before the rules (a line in a quarter, whose
-    words the parser blanks), which join the tagger's; ``model_stat`` the
-    model's stat key (the measure tagger's claims are cut against it, the
-    words' key read again from each probe); ``side``,
+    words the parser blanks), which join the tagger's; ``side``,
     ``shot_value`` and ``fields`` a test's model-era context for the measure
     (the normalizer files none). A ranking's stated qualifier
     (:func:`~association.query.window.read_minimum`) is read first and its
@@ -903,10 +898,15 @@ def _tagged(
     attempts" is no season, its "attempts" no measure); ``minimum`` is that
     reading and the question as typed where the parser read it already,
     before the grammar (:func:`read_route`). Returns the typed scope and
-    each tagger's claims, cut to the words its reading depends on
-    (:func:`~association.query.span.needed`).
+    each tagger's claims: what its patterns matched and the words its rules
+    read beside them, each rule claiming where it reads (Phase 7, step 2;
+    no word-deletion probe cuts or extends them).
 
     .. versionadded:: 6.0.0
+
+    .. versionchanged:: 7.0.0
+       A tagger's claims are what it matched, no longer cut by
+       :func:`~association.query.span.needed`.
     """
     asked = settled.asked
     stated, typed = minimum if minimum is not None else (read_minimum(question), question)
@@ -935,35 +935,41 @@ def _tagged(
     scope = Reading(
         who=settled.subject, split=split.split, lines=(*lines, *read.lines), measure=measure.measure, period=period.period, cuts=cuts.cuts, window=window.window, span=span.span, minimum=kept.minimum
     )
-    # Each family's claims cut to the words it could not do without, asked
-    # of the tagger and the key's reading together (span.needed), with the
-    # context its own words give it read again from the same words (the
-    # measure the words name, an order word, the span's guard words); and
-    # every other word its reading turns on claimed beside them, under the
-    # family's name - the possessive of "curry's last game", the "record"
-    # of a matchup's career.
+    # Each family's claims as its tagger and the key's reading made them:
+    # what the patterns matched, and the words a rule read beside its match
+    # claimed by that rule (the possessive of "curry's last game", the
+    # "stats" an inactive player's career is read by).
     claims = (
-        *needed(question, split.claims, lambda q: read_split(q, companions).split, outside="split", gives_up=True),
-        *needed(question, period.claims, lambda q: period_under(asked, read_period(q)).period, outside="period", gives_up=True),
-        *needed(question, cuts.claims, lambda q: _tagged_cuts(cuts_under(asked, read_cuts(q, cuts_context), split=split.split)), outside="cuts", gives_up=True),
-        *needed(question, window.claims, lambda q: window_under(asked, read_window(_tagged_window_words(q, asked, cuts_context, split.split), window_context)).window, outside="window", gives_up=True),
+        *split.claims,
+        *period.claims,
+        *cuts.claims,
+        *window.claims,
         # The qualifier's over the question as typed, its words blanked in the rest.
-        *needed(typed, kept.claims, lambda q: minimum_under(asked, read_minimum(q)).minimum, outside="minimum", gives_up=True),
-        *needed(question, read.claims, lambda q: _tagged_lines(lines_under(asked, read_lines(q), beside_line=beside_line, reached=reached)), outside="line", gives_up=True),
-        *needed(
-            question,
-            measure.claims,
-            lambda q: (
-                measure_under(
-                    asked, read_measure(q), _tagged_measure_context(replace(settled, stat=_tagged_worded_key(q, model_stat)), q, read, side=side, shot_value=shot_value, fields=fields)
-                ).measure
-            ),
-            outside="measure",
-            gives_up=True,
-        ),
-        *needed(question, span.claims, lambda q: _tagged_span(asked, q, settled, window=window.window, cuts=cuts, implied=implied), outside="span", gives_up=True),
+        *kept.claims,
+        *read.claims,
+        *measure.claims,
+        *span.claims,
     )
-    return scope, claims, _tagged_decisions(span, question, scope)
+    return scope, _tagged_whole_words(claims, lexicon.tokens(typed)), _tagged_decisions(span, question, scope)
+
+
+def _tagged_whole_words(claims: tuple[Claim, ...], words: tuple[lexicon.Token, ...]) -> tuple[Claim, ...]:
+    """Each tagger's claim widened over the punctuation of the tokens it
+    touches: a pattern matches characters ("in march" of "in march,"), and
+    the grammar's claims are whole tokens - so a claim that stopped short of
+    a token's comma reads as overlapping theirs where it is the same word.
+    Only punctuation: a token the claim holds part of a word of
+    ("lakers(2022-2023)") keeps the claim to the characters it read."""
+    widened: list[Claim] = []
+    for claim in claims:
+        start, end = claim.start, claim.end
+        for token in words:
+            if token.start < start < token.end and not any(char.isalnum() for char in token.text[: start - token.start]):
+                start = token.start
+            if token.start < end < token.end and not any(char.isalnum() for char in token.text[end - token.start :]):
+                end = token.end
+        widened.append(Claim(start, end, claim.what) if (start, end) != (claim.start, claim.end) else claim)
+    return tuple(widened)
 
 
 def _tagged_decisions(span: SpanRead, question: str, scope: Reading) -> tuple[Decision, ...]:
@@ -990,25 +996,6 @@ def _tagged_window_words(question: str, asked: PointShape | None, context: CutsC
     return _blanked(question, cuts_under(asked, read_cuts(question, context), split=split).unread_situation())
 
 
-def _tagged_worded_key(question: str, model_key: Any) -> Any:
-    """The measure key the taggers read beside the words: the one the words
-    name (:func:`~association.query.measure.named`), else the model's."""
-    worded = named(question)
-    return worded[0] if worded is not None else model_key
-
-
-def _tagged_cuts(read: CutsRead) -> tuple[Cuts, int | None, int | None, bool]:
-    """What the cuts tagger writes into the reading: the cuts, and the
-    seasons a dated range opens and ends at, which the span tagger reads."""
-    return read.cuts, read.dated_since, read.dated_until, read.dated_both
-
-
-def _tagged_lines(read: LinesRead) -> tuple[tuple[Line, ...], str | None]:
-    """What the lines tagger writes into the reading: the lines, and the
-    stat it read beside a threshold, which the measure tagger reads."""
-    return read.lines, read.stat
-
-
 def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, side: str | None, shot_value: int | None, fields: tuple[str, ...]) -> MeasureContext:
     """What the measure tagger reads beside the words
     (:class:`~association.query.measure.MeasureContext`): the settled key,
@@ -1027,17 +1014,6 @@ def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, s
         keyed_line=any(line.keyed for line in read.lines),
         order_named=any(pattern.search(question) for pattern in lexicon.ORDER_WORDS.values()),
     )
-
-
-def _tagged_span(asked: PointShape | None, question: str, settled: Asked, *, window: Window, cuts: CutsRead, implied: _SpanImplied) -> tuple[Span, bool]:
-    """What the span tagger writes into the reading, under the key: its
-    span (:func:`~association.query.point.span_under`) and whether the
-    words implied the career, which the parser's decision records - so a
-    career word a career the words also imply stands beside is still the
-    word the span was read by ("demar derozan points career vs
-    clippers")."""
-    read = span_under(asked, read_span(question, _tagged_span_context(settled, question, window=window, cuts=cuts, implied=implied)))
-    return read.span, bool(read.implied)
 
 
 @dataclass(frozen=True)

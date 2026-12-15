@@ -229,16 +229,24 @@ def read_lines(question: str) -> LineCandidates:
     # A pair inside a stated line ("40 points" of "more than 40 points") is
     # that line's number and stat, not a line of its own at or over it.
     pairs = [match for match in lexicon.threshold_pairs(question) if not any(candidate.claim.start <= match.start() and match.end() <= candidate.claim.end for candidate in stated)]
-    at_least = [m.span(1) for m in lexicon.AT_LEAST_PAIR.finditer(question)]
+    # Where each "at least N stat" / "min N stat" lead starts, by its number.
+    at_least = {m.span(1): m.start() for m in lexicon.AT_LEAST_PAIR.finditer(question)}
     for match in pairs:
-        how: Literal["plus", "at_least", "bare"] = (
-            "plus" if lexicon.THRESHOLD_PAIR.fullmatch(match.group(0)) is not None else "at_least" if (match.start(), match.start() + len(match.group(1))) in at_least else "bare"
-        )
+        lead_start = at_least.get((match.start(), match.start() + len(match.group(1))))
+        how: Literal["plus", "at_least", "bare"] = "plus" if lexicon.THRESHOLD_PAIR.fullmatch(match.group(0)) is not None else "at_least" if lead_start is not None else "bare"
         line = Line(measure=lexicon.THRESHOLD_WORDS[match.group(2).casefold()], value=int(match.group(1)), as_typed=match.group(0).casefold())
         # The number with its plus ("20+", "20 or more"): up to the stat word, its separator aside.
         number_end = len(question[: match.start(2)].rstrip(" \t-")) if how == "plus" else match.end(1)
-        games = lexicon.LINE_ON_GAMES_BEFORE.search(question, 0, match.start()) is not None or lexicon.LINE_ON_GAMES_AFTER.match(question, match.end()) is not None
-        found.append(LineCandidate(line, match.start(), Claim(match.start(), match.end(), "line"), how, (match.start(1), number_end, how), (match.start(2), match.end(2)), games=games))
+        before, after = lexicon.LINE_ON_GAMES_BEFORE.search(question, 0, match.start()), lexicon.LINE_ON_GAMES_AFTER.match(question, match.end())
+        # The claim is every word the line was read by: the lead that states
+        # it at least ("at least", "min"), and the words after it that set
+        # it on the games ("in games"), which decide how it narrows. The
+        # "games" before one ("most games with 15+ assists") is the
+        # grammar's to claim, a count's own word, as a count's "score" is.
+        start = lead_start if lead_start is not None else match.start()
+        end = after.end() if after is not None else match.end()
+        claim = Claim(start, end, "line")
+        found.append(LineCandidate(line, match.start(), claim, how, (match.start(1), number_end, how), (match.start(2), match.end(2)), games=before is not None or after is not None))
     if not pairs:
         scored = lexicon.scored_threshold(question)
         if scored is not None:

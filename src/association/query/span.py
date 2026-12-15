@@ -20,11 +20,14 @@ from __future__ import annotations
 import itertools
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields, is_dataclass
-from typing import overload
+from typing import TYPE_CHECKING, overload
 
 from association.nba.season import current_season
 from association.query import lexicon
 from association.query.reading import Claim, SeasonType, Span
+
+if TYPE_CHECKING:
+    import re
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -164,6 +167,12 @@ class SpanCandidates:
     #: series game and no day: a stretch of games reads both types there,
     #: whatever else is set (decision D14).
     both_on_log: bool
+    #: The words each implied career in :attr:`implied` was read by, by its
+    #: name - claimed where the key lets it stand
+    #: (:func:`~association.query.point.span_under`): an inactive player's
+    #: "stats", the single game's "most ... in a game", a postseason's
+    #: "playoffs", a log's "last".
+    implied_claims: tuple[tuple[str, Claim], ...] = ()
 
 
 def read_span(question: str, context: SpanContext) -> SpanCandidates:
@@ -217,8 +226,9 @@ def read_span(question: str, context: SpanContext) -> SpanCandidates:
         until=until,
         relative=relative,
         claims=claimed([*claims, *_implied_guard_claims(question, context, career), *([] if career else _his_line_guard(question, context))]),
-        implied=_implied_career(question, context, career, ranged=ranged),
+        implied=(implied := _implied_career(question, context, career, ranged=ranged)),
         both_on_log=_reads_both_types(question, context),
+        implied_claims=_implied_words(question, implied),
     )
 
 
@@ -580,6 +590,35 @@ def _implied_career(question: str, context: SpanContext, career: bool, *, ranged
     if not (career or ranged):
         held.update(_implied_careers_d13(question, context))
     return frozenset(held)
+
+
+#: The words each implied career's rule reads (:data:`IMPLIED_CAREERS`,
+#: and a log's meetings), by its name: the first match of each is what the
+#: career was read by. A rule that reads only the facts beside the words (an
+#: opponent, a pair, a companion, a holiday) has none here.
+_IMPLIED_WORDS: dict[str, tuple[re.Pattern[str], ...]] = {
+    "inactive": (lexicon.HIS_LINE_ASKED, lexicon.STAT_WORDS),
+    "in_a_game": (lexicon.TOP_IN_A_GAME,),
+    "playoff_window": (lexicon.PLAYOFF_WORDS,),
+    "with": (lexicon.PLAYOFF_WORDS,),
+    "log": (lexicon.LAST_WORD, lexicon.BOTH_SEASON_TYPES_WORDS),
+}
+
+
+def _implied_words(question: str, implied: frozenset[str]) -> tuple[tuple[str, Claim], ...]:
+    """The words each implied career the words hold was read by
+    (:data:`_IMPLIED_WORDS`), by its name: the first of its patterns that
+    matches - its named groups where it has them, never what stands in a
+    gap between them ("most fga with 0 fgm single game" reads "most" and
+    "single game", and its "0" stays unread)."""
+    found: list[tuple[str, Claim]] = []
+    for name in sorted(implied):
+        match = next((m for pattern in _IMPLIED_WORDS.get(name, ()) if (m := pattern.search(question)) is not None), None)
+        if match is None:
+            continue
+        groups: list[str | int] = [group for group, value in match.groupdict().items() if value is not None] or [0]
+        found.extend((name, Claim(match.start(group), match.end(group), "span")) for group in groups)
+    return tuple(found)
 
 
 def _implied_careers_d13(question: str, context: SpanContext) -> set[str]:

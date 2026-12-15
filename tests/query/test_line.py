@@ -201,8 +201,29 @@ def test_the_tagger_claims_the_characters_of_each_line_once() -> None:
     question = "most 20+ point 5+ assist games with under 14 fta"
     read = lines_under(GAMES_COUNTED, read_lines(question))
     assert len(read.claims) == len(read.lines) == 3
-    assert all(claim.what == "line" and question[claim.start : claim.end].casefold() == line.as_typed for claim, line in zip(read.claims, read.lines, strict=True))
+    # Each claim holds its line's words, and the "games" a pair sets the line on.
+    assert [question[claim.start : claim.end] for claim in read.claims] == ["20+ point", "5+ assist games", "under 14 fta"]
+    assert all(claim.what == "line" and line.as_typed in question[claim.start : claim.end].casefold() for claim, line in zip(read.claims, read.lines, strict=True))
     assert [c.start for c in read.claims] == sorted(c.start for c in read.claims)
+
+
+@pytest.mark.parametrize(
+    ("question", "claimed"),
+    [
+        # The lead that states the line at least is read, so it is claimed.
+        ("nikola jokic log with at least 50 points", "at least 50 points"),
+        ("centers min 2 threes v bos gamelog 2024", "min 2 threes"),
+        # The words after a line that set it on the games decide how it narrows.
+        ("2 threes in games Jamal Murray played including playoffs", "2 threes in games"),
+        # The "games" before one is the grammar's, a count's own word.
+        ("Most games with 15+ assists in 2024?", "15+ assists"),
+    ],
+)
+def test_a_pairs_claim_holds_the_words_it_was_read_by(question: str, claimed: str) -> None:
+    """A line's claim is what the tagger matched and read it by (Phase 7,
+    step 2): no deletion probe adds a word it consulted from outside."""
+    read = read_lines(question)
+    assert [question[c.claim.start : c.claim.end] for c in read.found] == [claimed]
 
 
 @pytest.mark.parametrize(
