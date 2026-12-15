@@ -2382,6 +2382,24 @@ with nothing to read fills the silence from its own weights), and more data
     and refused. No reader reads the four team and component tables. Filed:
     #556 (a date fetched before its games are on disk lands on the night
     before's game). The populations baseline on this warehouse is entry 72.
+72. **The baseline on the warehouse through 2026-12-14 (2026-12-15,
+    `00bd1101`; research `e108253`).** The 629 recorded normalizer replies
+    asked again through the production normalizer: 0 moved (ollama 0.35.0,
+    `qwen2.5:3b` 357c53fb659c, both unchanged since 2026-10-02). The corpus
+    (628) and the feed (2,070) run on the tip and stored as the baselines.
+    The live run `live_parser34`: **164 of 175 questions, 153 of 166
+    families, parser33's score**, median 0.54 s. 39 of 277 answers moved
+    against parser33 with no reader code between them: 38 with the reading
+    and the planned query identical (the warehouse grew: careers and
+    all-time reads gaining 2026-27 games, NetPoints figures ESPN
+    recomputed), their grades standing; and one by its reading, F153
+    ("Centers stats game log vs kings", career -> the 2026 season, because
+    a second player near the word "Centers" joined the players table; held
+    partial, filed P3). Found with it and filed P4: the harnesses' pinned
+    date (2026-09-30) is now behind the warehouse, so an open-ended span
+    reads 2027's games ("the past two seasons" reads three) and the key's
+    figures are September's - Jeff's call between a frozen warehouse for
+    the keyed populations and re-running the key's SQL.
 
 
 

@@ -1960,6 +1960,14 @@ those were found.
 
 ## P3: refusal or gap
 
+### A position group's log against a team reads the career or the current season by whether the model's position word is near one player's surname
+- **Found:** 2026-12-15, the lead, `live_parser34` against `live_parser33` (no reader code between them)
+- **Evidence:** "Centers stats game log vs kings" (F153) read the career at parser33 and the 2026 season at parser34, the model's reply the same (`names=['Centers']`). `parse.classify_span` filed "Centers" as a player while it was one edit from exactly one surname (Alec Peters); the 2026-27 pull added Lamar Peters, two near spellings are nobody's, and the span is dropped before `subject._filler_names` sees it. The career of decision D13 stood only while the span was among the model's players (`Subject.filler`), so the span of a question with no player in it turns on the players table.
+- **User sees:** every center against Sacramento in the 2026 regular season, the scope stated and "of all time" offered, where the same wording read the career a week before; any position word near a surname can move the same way with a new season's rookies.
+- **Next step:** read D13's implied career for a position group from the typed subject and the opponent, never from whether a model span survived classification; a reader case each way.
+- **Priority:** P3.
+- **Source:** ours.
+
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
 - **Found:** 2026-10-23, lane p6-stats
 - **Evidence:** "rip" is Richard Hamilton's nickname given name; the surname read (lane p6-stats' namesake rule) lists every Hamilton.
@@ -3016,6 +3024,14 @@ those were found.
 - **GitHub:** #469
 
 ## P4: tooling, docs, low impact
+
+### The harnesses' pinned date is behind the warehouse: "the past two seasons" reads three, and the key's figures are September's
+- **Found:** 2026-12-15, the lead, the first live run on a warehouse holding 2026-27 (`live_parser34`)
+- **Evidence:** every harness pins `ASSOCIATION_TODAY=2026-09-30`, so "this season" is 2026 while the warehouse holds 381 games of 2027. An open-ended span reads them: "how many 20+ point games did SGA have in the past two seasons?" (F037) is "since 2025" and counts 2025-2027 (144 -> 167), "show maxey's games against boston in the past two seasons" (F034) lists a 2026-11-10 game, and "zach collins first quarter stats last 5 games as a starter log" (F050) went from his last five of 2025 to "No 2026 regular season games found". Production, where today is today, reads 2026-2027 and is right. 38 of the 277 yardstick answers moved with the reading and the planned query identical (careers and all-time records gaining 2026-27 games, 14 NetPoints figures ESPN recomputed); their grades stand in `blind/reviewed.json`, but their figures are no longer the key's.
+- **User sees:** nothing; a keyed score that compares a grown warehouse with a September key, and three answers the pin makes wrong that production gets right.
+- **Next step:** Jeff's call between a frozen warehouse for the keyed populations (the yardstick, the feed sample) and moving the pin with the key's recorded SQL run again on today's warehouse; the tree-against-tree populations need neither.
+- **Priority:** P4.
+- **Source:** ours.
 
 ### A NetPoints date fetched before its games are on disk is written onto the night before's game
 - **Found:** 2026-12-15, the lead, refetching every NetPoints date with only 2025-26 named
