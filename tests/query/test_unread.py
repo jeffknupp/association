@@ -11,8 +11,8 @@ import pytest
 
 from association.query.entities import names_of
 from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
-from association.query.parse import read_route
-from association.query.reading import PLAYER_LOG, Reading
+from association.query.parse import grammar_text, read_route
+from association.query.reading import PLAYER_LOG, Reading, SubjectKind
 
 
 @pytest.fixture
@@ -150,19 +150,33 @@ def test_a_word_whose_presence_makes_the_rule_read_less_is_not_claimed() -> None
     assert needed(question, (), reads, outside="span", gives_up=True) == ()
 
 
-def test_a_grammar_over_the_whole_question_claims_the_words_its_decision_turned_on() -> None:
-    """``read_by``: a row written as lookaheads reads the words it wants and
-    the words that rule it out anywhere in the question - "compare" keeps a
-    pair off the matchup row, and is read."""
-    from association.query.parse import parent_asked
-    from association.query.reading import PLAYER_COMPARISON
-    from association.query.span import read_by
+@pytest.mark.parametrize(
+    ("question", "kind", "words"),
+    [
+        # A row's own words.
+        ("show sga fingerprint for this season", "player", ["fingerprint"]),
+        # The words that rule an earlier row out: "compare" keeps a pair off the matchup row.
+        ("compare curry and lebron vs the celtics", "pair", ["compare"]),
+        # A negative lookahead's words: "player" keeps the league's wins off the teams' ranking.
+        ("most wins by player nba 1990s", "everyone", ["player"]),
+        # No wildcard's words: "plot" and "threes" are read, never what stands between them.
+        ("plot every one of curry's threes", "player", ["plot", "threes"]),
+        # Each lookahead's words, none crossed by another's wildcard.
+        ("most games played for the knicks in the 2010s", "team", ["most", "games played"]),
+        # A row ruled in by a word's absence read nothing.
+        ("jokic averages this season", "player", []),
+    ],
+)
+def test_the_parent_grammar_claims_what_its_row_read(question: str, kind: str, words: list[str]) -> None:
+    """The row that names the parent claims what its patterns read
+    (:func:`~association.query.parse.parent_read`), to the character: its
+    words and the words that ruled an earlier row out, never a wildcard's
+    (Phase 7, step 3)."""
+    from association.query.lexicon import claimed_words
+    from association.query.parse import parent_read
 
-    question = "compare curry and lebron vs the celtics"
-    assert parent_asked(question, "pair") == PLAYER_COMPARISON
-    assert [question[c.start : c.end] for c in read_by(question, "asked", lambda q: parent_asked(q, "pair"))] == ["compare"]
-    question = "show sga fingerprint for this season"
-    assert [question[c.start : c.end] for c in read_by(question, "asked", lambda q: parent_asked(q, "player"))] == ["fingerprint"]
+    text = grammar_text(question)
+    assert [question[start:end] for start, end in claimed_words(text, parent_read(text, kind)[1])] == words
 
 
 def test_the_reading_claims_what_the_grammar_its_rules_and_the_point_read(con: duckdb.DuckDBPyConnection) -> None:
@@ -252,3 +266,53 @@ def test_a_stat_a_comparison_reads_past_stays_unread(con: duckdb.DuckDBPyConnect
     reading = _read(con, "compare embiid and maxey in netpts", ["embiid", "maxey"], "netpoints")
     assert reading.measure is None
     assert "netpts" in reading.unread
+
+
+@pytest.mark.parametrize(
+    ("question", "asked", "who", "words"),
+    [
+        # A rule that acts claims what its pattern matched where it acted.
+        ("luka ft log", "player_line", ("player", "luka"), ["log"]),
+        ("Diabate career high assists", "player_line", ("player", "Diabate"), ["career high"]),
+        ("compare fingerprints for embiid vs jokic", "player_comparison", ("pair", "embiid", "jokic"), ["fingerprints"]),
+        ("head coach of the lakers", "team_line", ("team", "lakers"), ["head coach"]),
+        # A rule that does not act claims nothing.
+        ("luka ft average", "player_line", ("player", "luka"), []),
+    ],
+)
+def test_the_grammars_rules_claim_what_the_rule_that_acted_read(question: str, asked: str, who: tuple[str, ...], words: list[str]) -> None:
+    """Each of the grammar's rules claims the words its pattern matched,
+    where it acted (``grammar._read``, Phase 7, step 3)."""
+    from association.query import reading
+    from association.query.grammar import settle as settle_rules
+    from association.query.line import lines_named
+
+    key = {"player_line": reading.PLAYER_LINE, "player_comparison": reading.PLAYER_COMPARISON, "team_line": reading.TEAM_LINE}[asked]
+    kind, *names = who
+    subject = reading.Subject(kind="team", teams=tuple(names)) if kind == "team" else reading.Subject(kind="pair" if kind == "pair" else "player", players=tuple(names))
+    settled = settle_rules(lines_named(question).numbered(question), key, subject=subject)
+    assert [question[c.start : c.end] for c in settled.claims if c.what == "asked"] == words
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "parent", "words"),
+    [
+        # The ask's words, none of what its wildcards crossed ("playoff", "has embiid").
+        ("how many playoff games has embiid won", "player", "player_line", ["how many", "games", "won"]),
+        ("who had the highest total netpoint game this season?", "everyone", "player_ranking", ["highest", "game"]),
+    ],
+)
+def test_a_child_grammar_claims_what_its_ask_read(question: str, kind: SubjectKind, parent: str, words: list[str]) -> None:
+    """The child grammar that names a child claims its ask's words, never a
+    wildcard's (:func:`~association.query.subject.child_read`)."""
+    from association.query import reading
+    from association.query.lexicon import claimed_words
+    from association.query.line import lines_named
+    from association.query.subject import Subject as Read
+    from association.query.subject import child_read
+
+    key = {"player_line": reading.PLAYER_LINE, "player_ranking": reading.PLAYER_RANKING}[parent]
+    marked = lines_named(question).marked(question)
+    named, spans = child_read(Read(kind), key, marked, original=question)
+    assert named is not None
+    assert [question[start:end] for start, end in claimed_words(marked, spans)] == words

@@ -103,11 +103,10 @@ def caused(reading: Reading) -> bool:
 @contextmanager
 def typed_families() -> Iterator[Callable[[], set[str]]]:
     """While open, records the families typed in the grammar's text at the
-    parser's FIRST parent-grammar call of each question (the later calls
-    are the claims' probes, each with a word deleted); the function handed
-    back returns and clears them."""
+    parser's FIRST parent-grammar call of each question; the function
+    handed back returns and clears them."""
     seen: list[set[str]] = []
-    original = parse.parent_asked
+    original = parse.parent_read
 
     def recording(question: Any, kind: str, companions: bool = False) -> Any:
         if not seen:
@@ -120,11 +119,11 @@ def typed_families() -> Iterator[Callable[[], set[str]]]:
         seen.clear()
         return families
 
-    parse.parent_asked = recording
+    parse.parent_read = recording
     try:
         yield taken
     finally:
-        parse.parent_asked = original
+        parse.parent_read = original
 
 
 def live_drop(reading: Reading, families: set[str]) -> set[str]:

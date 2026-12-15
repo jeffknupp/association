@@ -88,7 +88,7 @@ from association.query.subject import (
     Subject,
     _edit_distance,
     apply_subject,
-    child_named,
+    child_read,
     compared_but_unmatched,
     is_team_name,
     nicknames_in,
@@ -268,11 +268,29 @@ def parent_asked(question: str | lexicon.GrammarText, kind: str, companions: boo
        Takes the grammar's text (:class:`~association.query.lexicon.GrammarText`)
        as well as a plain question (Phase 4, step 6).
     """
+    return parent_read(question, kind, companions)[0]
+
+
+def parent_read(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> tuple[PointShape | None, lexicon.Spans]:
+    """The parent :func:`parent_asked` names, with what the row that named
+    it read (:meth:`~association.query.lexicon.Words.matched`): its words,
+    never a wildcard's, a typed value's or a word whose absence ruled the
+    row in - and the words that ruled an earlier row out
+    (:meth:`~association.query.lexicon.AllOf.blocked`).
+
+    .. versionadded:: 7.0.0
+    """
     text = lexicon.GrammarText.of(question)
+    blocked: list[tuple[int, int]] = []
     for kinds, predicate, parent in PARENT_GRAMMAR:
-        if (kind in kinds or (companions and f"{kind}+companions" in kinds)) and predicate.holds(text):
-            return parent
-    return None
+        if kind in kinds or (companions and f"{kind}+companions" in kinds):
+            found = predicate.matched(text)
+            if found is not None:
+                return parent, (*blocked, *found)
+            # A row passed over for the words that rule it out read them:
+            # "compare" keeps a pair off the matchup row.
+            blocked.extend(predicate.blocked(text) or ())
+    return None, tuple(blocked)
 
 
 def classify_span(index: names.NameIndex, text: str) -> str | None:
@@ -458,12 +476,33 @@ def _two_teams(subject: Subject, question: str | lexicon.GrammarText, slots: dic
     typed them."""
     if subject.kind != "team" or subject.players or not subject.teams:
         return subject
-    other = subject.opponent or (slots.get("opponent") if isinstance(slots.get("opponent"), str) else None)
-    text = lexicon.GrammarText.of(question)
-    one_teams_games = lexicon.TWO_TEAMS_LOG_WORDS.search(text.text) or (lexicon.LOG_OR_WINDOW_WORDS.holds(text) and not lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text))
-    if not other or other == subject.teams[0] or not lexicon.MEETING_WORDS.holds(text) or one_teams_games:
+    other = _two_teams_other(subject, slots)
+    if other is None or _two_teams_read(subject, question, slots) is None:
         return subject
     return replace(subject, kind="teams", teams=(subject.teams[0], other), opponent=None)
+
+
+def _two_teams_other(subject: Subject, slots: dict[str, Any]) -> str | None:
+    """The second team a team subject is set against, or None."""
+    other = subject.opponent or (slots.get("opponent") if isinstance(slots.get("opponent"), str) else None)
+    return other if other and other != subject.teams[0] else None
+
+
+def _two_teams_read(subject: Subject, question: str | lexicon.GrammarText, slots: dict[str, Any]) -> lexicon.Spans | None:
+    """The meeting word that sets two teams meeting (:func:`_two_teams`) -
+    what the kind read, nothing where the meeting is a typed opponent's
+    versus word - or None where they do not meet."""
+    if subject.kind != "team" or subject.players or not subject.teams or _two_teams_other(subject, slots) is None:
+        return None
+    text = lexicon.GrammarText.of(question)
+    one_teams_games = lexicon.TWO_TEAMS_LOG_WORDS.search(text.text) or (lexicon.LOG_OR_WINDOW_WORDS.holds(text) and not lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text))
+    meeting = lexicon.MEETING_WORDS.matched(text)
+    if meeting is None or one_teams_games:
+        return None
+    # A record word over a window keeps the two teams' meetings ("lakers
+    # vs mavs record last 10 home games"): it read that much.
+    record = lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text) if lexicon.LOG_OR_WINDOW_WORDS.holds(text) else None
+    return (*meeting, *(((record.start(), record.end()),) if record is not None else ()))
 
 
 def _read_route_names(subject: Subject, slots: dict[str, Any]) -> tuple[ReadSubject, str | None]:
@@ -701,14 +740,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
         opponent=opponent,
         conditions=read.conditions,
     )
-    parent = parent_asked(prepared, subject.kind, beside)
-    # What the grammar read: the words whose deletion names another parent
-    # (span.read_by) - a row's own words ("fingerprint", "record"), a word
-    # that rules an earlier row out ("compare" keeps a pair off the matchup
-    # row), the meeting word that makes two teams the kind it reads ("how
-    # many times did the 76ers play boston"); not the "game" of "game log",
-    # which "log" names alone.
-    parent_claims = read_by(prepared, "asked", lambda probed: parent_asked(probed, _two_teams(read, probed, slots).kind, beside))
+    parent, parent_claims = _read_route_parent(prepared, read, subject, slots, beside)
     # The rules are handed what the phrases typed, never their words: a
     # record "when <someone> scored N" is a reached companion led by "when".
     reached_when = any(predicate == "reached" and question[start:end].lower().startswith("when") for start, end, predicate in read.companion_phrases)
@@ -733,8 +765,34 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     settled = settle_subject(read, final, parent=parent, words=words)
     # The companions' phrases are the subject reading's claims, the line in
     # a quarter the parser's; the rules' and the taggers' read first.
-    claims = claimed_once([*claimed_once([*settled_ask.claims, *tagger_claims]), *child_claims, *period_claims, *read.claims, *parent_claims])
+    # What the grammars and the rules read yields to what a tagger or the
+    # subject reading claims of the same words (_asked_yields).
+    others = [c for c in settled_ask.claims if c.what != "asked"]
+    asked_claims = _asked_yields(question, [c for c in (*settled_ask.claims, *child_claims, *parent_claims) if c.what == "asked"], [*others, *tagger_claims, *period_claims, *read.claims])
+    claims = claimed_once([*claimed_once([*others, *tagger_claims]), *period_claims, *read.claims, *asked_claims])
     return _reading(index, asked, final, scope, settled, tokens=tokens, decisions=decisions, claims=claims, model_names=given, model_stat=stat)
+
+
+def _read_route_parent(prepared: lexicon.GrammarText, read: Subject, subject: Subject, slots: dict[str, Any], beside: bool) -> tuple[PointShape | None, tuple[Claim, ...]]:
+    """The parent the grammar names (:func:`parent_read`) and what it read,
+    claimed as ``asked``: the row's own words ("fingerprint", "record"), and
+    the meeting word that made two teams the kind it reads ("how many times
+    did the 76ers play boston", :func:`_two_teams_read`)."""
+    parent, spans = parent_read(prepared, subject.kind, beside)
+    kind_spans = (_two_teams_read(read, prepared, slots) or ()) if subject.kind == "teams" else ()
+    return parent, tuple(Claim(start, end, "asked") for start, end in lexicon.claimed_words(prepared, (*spans, *kind_spans)))
+
+
+def _asked_yields(text: str, asked: list[Claim], others: list[Claim]) -> tuple[Claim, ...]:
+    """The ``asked`` claims - what the grammars and the rules read - less
+    the characters another claim holds: "in a single game" names a single
+    game's high and "a single game this season" is the span's, so the
+    grammar keeps "in" and the span the rest, and no word stands in two
+    readings' claims (``span.claimed`` would join them, which the claims
+    ledger fails as a word two readings both claim)."""
+    held = [(c.start, c.end) for c in others]
+    spans = tuple((at, at + 1) for c in asked for at in range(c.start, c.end) if not any(start <= at < end for start, end in held))
+    return tuple(Claim(start, end, "asked") for start, end in lexicon.claimed_words(text, spans))
 
 
 def _inactive(index: names.NameIndex, players: tuple[str, ...]) -> bool:
@@ -832,14 +890,12 @@ def _read_route_staged(
     question's own, where they stand."""
     lines = lines if lines is not None else lines_named(question)
     marked, numbered = lines.marked(question), lines.numbered(question)
-    named = child_named(read, parent, marked, original=question)
+    named, child_spans = child_read(read, parent, marked, original=question)
     companions = read.conditions
     decisions: list[Decision] = []
-    # The words the child grammars read, whether a child stands or the
-    # rules decline it (the decision records them either way): the words
-    # whose deletion names another child, or its words otherwise (a child's
-    # words are said in its reason) - span.read_by.
-    child_claims = read_by(marked, "asked", lambda probed: child_named(read, parent, probed))
+    # The words the child grammar read, whether the child stands or the
+    # rules decline it (the decision records them either way).
+    child_claims = tuple(Claim(start, end, "asked") for start, end in lexicon.claimed_words(marked, child_spans))
     if named is not None:
         child, words = named
         staged = settle(numbered, child, subject=who, opponent=opponent, companions=companions, stat=stat, lines=lines, reached_when=reached_when)

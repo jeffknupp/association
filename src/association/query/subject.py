@@ -1730,18 +1730,29 @@ def child_named(subject: Subject, parent: PointShape | None, question: str | lex
        :class:`~association.query.lexicon.Ask` that reads a typed line where
        it stands (Phase 4, step 6).
     """
+    return child_read(subject, parent, question, original=original)[0]
+
+
+def child_read(subject: Subject, parent: PointShape | None, question: str | lexicon.GrammarText, *, original: str | None = None) -> tuple[tuple[PointShape, str | None] | None, lexicon.Spans]:
+    """The child :func:`child_named` names, with what its grammar read
+    (:meth:`~association.query.lexicon.Ask.matched`: the ask's words, never
+    a wildcard's) - nothing where no child stands, or where the child is
+    named by a companion's line rather than by words.
+
+    .. versionadded:: 7.0.0
+    """
     if subject.kind in ("team", "team_players") and parent in _RECORD_WHEN_PARENTS and any(c.predicate == "reached" for c in subject.conditions):
-        return LINE_RECORD, None
+        return (LINE_RECORD, None), ()
     if parent in KIND_ASSIGNED_ASKS:
-        return None
+        return None, ()
     for child, words, kinds, parents in _CHILD_GRAMMARS:
         match = words.search(question)
         if match is not None and parent in parents and subject.kind in kinds:
             # The words that named it, as the question holds them - or, with
-            # no question beside the grammar's text (a probe of it), the
-            # text as the ask read it, each value spelled by its kind.
-            return child, (original if original is not None else match.string)[match.start() : match.end()]
-    return None
+            # no question beside the grammar's text, the text as the ask
+            # read it, each value spelled by its kind.
+            return (child, (original if original is not None else match.string)[match.start() : match.end()]), words.matched(match)
+    return None, ()
 
 
 def _named_before(question: str, players: tuple[str, ...], at: int) -> bool:
@@ -2304,27 +2315,31 @@ def subject_named_in(question: str | lexicon.GrammarText) -> str | None:
        Takes the grammar's text as well as a plain question (Phase 4, step
        6): "had <N>" reads a line's number where the lines tagger typed one.
     """
-    for match in lexicon.SUBJECT_OF_HIGH.finditer(question):
-        lead, word = match.group(1), match.group(2)
-        # The richer list for the word itself too: "Total points scored by the
-        # toronto raptors" read "points", "least points scored by the wizards"
-        # the same - a stat's own noun read as a person. Measured over the
-        # 261-question corpus, this loses no real name and drops three pieces
-        # of junk.
-        if word.casefold() in lexicon.NOT_A_SUBJECT:
-            continue
-        if lead is not None and lead.casefold() not in lexicon.NOT_A_SUBJECT:
-            return f"{lead} {word}"
-        return word
-    for pattern in (lexicon.SUBJECT_OF_COUNT, lexicon.SUBJECT_OF_HAVE):
-        for match in pattern.finditer(question):
+    return subject_named_read(question)[0]
+
+
+def subject_named_read(question: str | lexicon.GrammarText) -> tuple[str | None, lexicon.Spans]:
+    """The subject :func:`subject_named_in` reads, with what its grammar
+    matched (:meth:`~association.query.lexicon.Ask.matched`: the name and
+    the verb, the possessive or the "games" it was read beside) - nothing
+    where it reads none.
+
+    .. versionadded:: 7.0.0
+    """
+    # The richer list for the word itself too: "Total points scored by the
+    # toronto raptors" read "points", "least points scored by the wizards"
+    # the same - a stat's own noun read as a person. Measured over the
+    # 261-question corpus, this loses no real name and drops three pieces
+    # of junk.
+    for ask in (lexicon.SUBJECT_OF_HIGH, lexicon.SUBJECT_OF_COUNT, lexicon.SUBJECT_OF_HAVE):
+        for match in ask.finditer(question):
             lead, word = match.group(1), match.group(2)
             if word.casefold() in lexicon.NOT_A_SUBJECT:
                 continue
             if lead is not None and lead.casefold() not in lexicon.NOT_A_SUBJECT:
-                return f"{lead} {word}"
-            return word
-    return None
+                return f"{lead} {word}", ask.matched(match)
+            return word, ask.matched(match)
+    return None, ()
 
 
 def team_words_in(question: str) -> tuple[str, ...]:

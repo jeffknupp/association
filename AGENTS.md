@@ -809,9 +809,15 @@ by its `PointShape` key. The populations record the typed Reading
   the word it ends in (`parse._tagged_whole_words`). A word whose
   presence made a rule read LESS ("2024 and 2025" read as no season), or
   that moved a reading only by shifting another pattern's match, stays
-  unclaimed and the ledger holds it. The grammars, the grammar's rules and
-  the point reader claim the words their decisions turned on, cut by the
-  probe (`span.needed`, `span.read_by`). The
+  unclaimed and the ledger holds it. The grammars and the grammar's rules
+  claim what the row or rule that decided read (`lexicon.Words.matched`,
+  `Ask.matched`, `parse.parent_read`, `subject.child_read`, the rules'
+  `grammar._read`), named `asked`: a row's or rule's words, the words that
+  ruled an earlier row out (`AllOf.blocked`, a negative lookahead's), never a
+  wildcard's (`lexicon.matched_spans`), a typed value's, or a word whose
+  absence decided; and they yield to a tagger's claim on the same characters
+  (`parse._asked_yields`). The point reader claims the words its decisions
+  turned on, cut by the probe (`span.read_by`). The
   subject reading is read once and never probed: it declares its claims
   where it reads (`subject.subject_claims`). A claim inside another's
   characters folds into it; two that overlap without one holding the other
