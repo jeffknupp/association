@@ -3213,10 +3213,12 @@ MADE = re.compile(r"\b(?:made|mad|makes?|hit|hits)\b", re.IGNORECASE)
 
 # Which shots a distance or a chart is about, from the question's own words:
 # "avg 3pt shot distance" reads its 3 here. Exactly one value named counts;
-# "twos and threes" is neither.
+# "twos and threes" is neither. "3 point shots" is read whole: its "shots"
+# is what makes the words a kind of shot rather than a stat (MEASURE_GRAMMAR's
+# three-point rule stands aside before it), so the shots' value claims it.
 SHOT_VALUE_WORDS: tuple[tuple[int, re.Pattern[str]], ...] = (
-    (3, re.compile(r"\b(?:3|three)[- ]?(?:pt|pts|point(?:er)?s?)\b|\bthrees\b|\b3s\b", re.IGNORECASE)),
-    (2, re.compile(r"\b(?:2|two)[- ]?(?:pt|pts|point(?:er)?s?)\b|\btwos\b", re.IGNORECASE)),
+    (3, re.compile(r"\b(?:3|three)[- ]?(?:pt|pts|point(?:er)?s?)(?:\s+shots?)?\b|\bthrees\b|\b3s\b", re.IGNORECASE)),
+    (2, re.compile(r"\b(?:2|two)[- ]?(?:pt|pts|point(?:er)?s?)(?:\s+shots?)?\b|\btwos\b", re.IGNORECASE)),
     (1, re.compile(r"\bfree[- ]throws?\b|\bfts?\b", re.IGNORECASE)),
 )
 """``(value, pattern)`` - a shot value named.
@@ -3311,8 +3313,13 @@ PER_90 = re.compile(r"\bper\s+90\b|/\s*90\b", re.IGNORECASE)
 #: the 2001 playoffs", ISSUES.md #347): what a team did over a span is a
 #: count. Not after "do"/"does" ("how many points do the celtics score"),
 #: which asks what it does in a game.
-TEAM_TOTAL = re.compile(r"\bhow\s+many\b.{0,60}\b(?:made|scored|have|has|had|hit|grabbed|dished)\b|\bhow\s+many\b.{0,60}\bdid\b.{0,40}\b(?:make|score|grab|dish)\b|\btotal\b", re.IGNORECASE)
-"""A season total asked of a team's own stat.
+TEAM_TOTAL = re.compile(
+    r"\b(?P<lead>how\s+many)\b.{0,60}\b(?P<verb>made|scored|have|has|had|hit|grabbed|dished)\b|\b(?P<did_lead>how\s+many)\b.{0,60}\bdid\b.{0,40}\b(?P<did_verb>make|score|grab|dish)\b|\btotal\b",
+    re.IGNORECASE,
+)
+"""A season total asked of a team's own stat. Its words are its named
+groups (or "total" whole): what stands in a gap between them is no word it
+read ("how many points has curry scored" reads "how many" and "scored").
 
 .. versionadded:: 6.0.0
 """

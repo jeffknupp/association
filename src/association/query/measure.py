@@ -664,7 +664,7 @@ class MeasureWords:
     two_point: re.Match[str] | None
     shot_distance: re.Match[str] | None
     attempted: re.Match[str] | None
-    made: bool
+    made: re.Match[str] | None
     team_alias: tuple[str, Claim] | None
     games_won: re.Match[str] | None
     sides: tuple[tuple[str, re.Match[str]], ...]
@@ -676,8 +676,8 @@ class MeasureWords:
     team_total: re.Match[str] | None
     per_game: bool
     ranked_per_game: re.Match[str] | None
-    log: bool
-    period_games: bool
+    log: re.Match[str] | None
+    period_games: re.Match[str] | None
     losing: re.Match[str] | None
     shot_values: tuple[tuple[int, re.Match[str]], ...]
     beside: tuple[tuple[str, ...], tuple[Claim, ...]]
@@ -686,6 +686,9 @@ class MeasureWords:
     stats: tuple[tuple[str, Claim], ...] = ()
     #: A player's wins named, the count a ranking of players reads.
     wins: re.Match[str] | None = None
+    #: The first stat word the words hold (:func:`names_a_stat`'s), what
+    #: keeps the model's key on a reader that drops it where none is named.
+    stat_word: re.Match[str] | None = None
     #: "total" named, the season ranking's total asked for outright.
     total: re.Match[str] | None = None
     #: A sum of counting stats named (:func:`sum_named`): its key, its parts
@@ -784,6 +787,7 @@ def read_measure(question: str) -> MeasureWords:
         fouled=lexicon.FOULED_OUT.search(question) is not None,
         how_many=lexicon.HOW_MANY_GAMES.search(question) is not None,
         names_a_stat=names_a_stat(question),
+        stat_word=lexicon.STAT_WORDS.search(question),
         team_stat=lexicon.TEAM_STAT_WORDS.search(question) is not None,
         td3=lexicon.TRIPLE_DOUBLE_ABBREVIATION.search(question) is not None,
         advanced=advanced,
@@ -792,7 +796,7 @@ def read_measure(question: str) -> MeasureWords:
         two_point=lexicon.TWO_POINT_PCT.search(question),
         shot_distance=lexicon.SHOT_DISTANCE_RANKED.search(question),
         attempted=lexicon.ATTEMPTED.search(question),
-        made=lexicon.MADE.search(question) is not None,
+        made=lexicon.MADE.search(question),
         team_alias=team_metric_named(question),
         games_won=lexicon.GAMES_WON.search(question),
         sides=tuple((name, found) for name, pattern in lexicon.SIDE_WORDS.items() if (found := pattern.search(question)) is not None),
@@ -804,8 +808,8 @@ def read_measure(question: str) -> MeasureWords:
         team_total=lexicon.TEAM_TOTAL.search(question),
         per_game=lexicon.PER_GAME_WORDS.search(question) is not None,
         ranked_per_game=lexicon.RANKED_PER_GAME.search(question),
-        log=lexicon.LOG_WORDS.search(question) is not None,
-        period_games=lexicon.PERIOD_GAMES_WORDS.search(question) is not None,
+        log=lexicon.LOG_WORDS.search(question),
+        period_games=lexicon.PERIOD_GAMES_WORDS.search(question),
         losing=lexicon.LOSING_STREAK.search(question),
         shot_values=tuple((value, found) for value, pattern in lexicon.SHOT_VALUE_WORDS if (found := pattern.search(question)) is not None),
         beside=_beside_words(question),

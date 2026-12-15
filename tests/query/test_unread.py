@@ -169,3 +169,47 @@ def test_the_reading_claims_what_the_grammar_its_rules_and_the_point_read(con: d
     assert _read(con, "luka ft log", names=["luka"], stat="freeThrowsMade").unread == ()
     reading = _read(con, "how many points does embiid average", names=["embiid"], stat="points")
     assert reading.unread == ("average",)
+
+
+#: A word a rule reads beside what it matched, claimed by that rule where it
+#: reads it (Phase 7, step 2: a tagger's claim is what it matched, with no
+#: deletion probe to add a word it consulted from outside), each with the
+#: family that claims it.
+CONTEXT_CLAIMS = [
+    ("embiid stats when starting vs coming off the bench", ["embiid"], "", "bench", "split"),
+    ("embiid log with at least 50 points", ["embiid"], "points", "least", "line"),
+    ("2 threes in games joel embiid played including playoffs", ["joel embiid"], "", "games", "line"),
+    ("embiid 1st quarter stats each game vs boston", ["embiid", "boston"], "", "each", "measure"),
+    ("embiid first half games this season", ["embiid"], "", "games", "measure"),
+    ("embiid 2nd half game log vs boston", ["embiid", "boston"], "", "log", "measure"),
+    ("show a shot chart of steph curry's 2025 season for 3 point shots", ["steph curry"], "points", "shots", "measure"),
+    ("show embiid's 3pt attempts and 3pts mad for his career", ["embiid"], "threePointFieldGoalsAttempted", "mad", "measure"),
+    ("compare maxey and embiid on rebounding", ["maxey", "embiid"], "rebounds", "rebounding", "measure"),
+    ("how many points have the celtics scored this season", ["celtics"], "points", "scored", "measure"),
+]
+
+
+@pytest.mark.parametrize(("question", "names", "stat", "word", "family"), CONTEXT_CLAIMS)
+def test_a_word_a_rule_reads_beside_its_match_is_claimed_by_that_rule(con: duckdb.DuckDBPyConnection, question: str, names: list[str], stat: str, word: str, family: str) -> None:
+    reading = _read(con, question, names, stat)
+    at = next(token for token in tokens(question) if token.word == word)
+    assert [claim.what for claim in reading.claims if claim.start < at.end and at.start < claim.end] == [family]
+    assert word not in reading.unread
+
+
+def test_a_stat_a_team_metrics_alias_replaced_stays_unread(con: duckdb.DuckDBPyConnection) -> None:
+    """The alias is the measure over a stat named before it: the words it
+    replaced are not what the measure was read by, so they stay unread for
+    the refusal to name ("'ts%' and 'efg%' names ...")."""
+    reading = _read(con, "which team had the best record including ts% and efg% and turnover percentage this season")
+    assert reading.measure is not None and reading.measure.key == "turnovers"
+    assert reading.defaulted is not None and reading.defaulted.kind == "unread_stat"
+    assert reading.defaulted.facts["words"] == ("ts%", "efg%")
+
+
+def test_a_patterns_gap_is_no_word_it_read(con: duckdb.DuckDBPyConnection) -> None:
+    """A team's total asked "how many ... scored" claims its own words, never
+    a word standing in the gap between them: a name nobody resolved stays
+    unread."""
+    reading = _read(con, "how many points has zzyzx scored for the celtics this season", ["celtics"], "points")
+    assert "zzyzx" in reading.unread

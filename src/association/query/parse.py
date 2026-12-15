@@ -721,7 +721,6 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
             settled_ask,
             read.conditions,
             lines=period_lines,
-            model_stat=stat or None,
             minimum=(stated_minimum, unblanked),
             phrases=read.companion_phrases,
             inactive=_inactive(index, settled_ask.subject.players),
@@ -872,7 +871,6 @@ def _tagged(
     companions: tuple[Companion, ...],
     *,
     lines: tuple[Line, ...] = (),
-    model_stat: Any = None,
     side: str | None = None,
     shot_value: int | None = None,
     fields: tuple[str, ...] = (),
@@ -893,9 +891,7 @@ def _tagged(
     keep a pair inside a reached companion's phrase off the subject's
     lines, :func:`_reached_spans`);
     ``lines`` the lines read before the rules (a line in a quarter, whose
-    words the parser blanks), which join the tagger's; ``model_stat`` the
-    model's stat key (the measure tagger's claims are cut against it, the
-    words' key read again from each probe); ``side``,
+    words the parser blanks), which join the tagger's; ``side``,
     ``shot_value`` and ``fields`` a test's model-era context for the measure
     (the normalizer files none). A ranking's stated qualifier
     (:func:`~association.query.window.read_minimum`) is read first and its
@@ -950,17 +946,7 @@ def _tagged(
         # The qualifier's over the question as typed, its words blanked in the rest.
         *needed(typed, kept.claims, lambda q: minimum_under(asked, read_minimum(q)).minimum, outside="minimum", gives_up=True),
         *read.claims,
-        *needed(
-            question,
-            measure.claims,
-            lambda q: (
-                measure_under(
-                    asked, read_measure(q), _tagged_measure_context(replace(settled, stat=_tagged_worded_key(q, model_stat)), q, read, side=side, shot_value=shot_value, fields=fields)
-                ).measure
-            ),
-            outside="measure",
-            gives_up=True,
-        ),
+        *measure.claims,
         *needed(question, span.claims, lambda q: _tagged_span(asked, q, settled, window=window.window, cuts=cuts, implied=implied), outside="span", gives_up=True),
     )
     return scope, claims, _tagged_decisions(span, question, scope)
@@ -988,13 +974,6 @@ def _tagged_window_words(question: str, asked: PointShape | None, context: CutsC
     is no other family's value, so its words are blanked ("vs top 3 teams"
     is no window of the last 3 games, ISSUES.md #400)."""
     return _blanked(question, cuts_under(asked, read_cuts(question, context), split=split).unread_situation())
-
-
-def _tagged_worded_key(question: str, model_key: Any) -> Any:
-    """The measure key the taggers read beside the words: the one the words
-    name (:func:`~association.query.measure.named`), else the model's."""
-    worded = named(question)
-    return worded[0] if worded is not None else model_key
 
 
 def _tagged_cuts(read: CutsRead) -> tuple[Cuts, int | None, int | None, bool]:
