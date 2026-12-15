@@ -1967,6 +1967,7 @@ those were found.
 - **Next step:** read D13's implied career for a position group from the typed subject and the opponent, never from whether a model span survived classification; a reader case each way.
 - **Priority:** P3.
 - **Source:** ours.
+- **GitHub:** #557
 
 ### A nickname given name is not read: "rip hamilton" and "tus jones" ask which of many namesakes
 - **Found:** 2026-10-23, lane p6-stats
@@ -3032,6 +3033,7 @@ those were found.
 - **Next step:** Jeff's call between a frozen warehouse for the keyed populations (the yardstick, the feed sample) and moving the pin with the key's recorded SQL run again on today's warehouse; the tree-against-tree populations need neither.
 - **Priority:** P4.
 - **Source:** ours.
+- **GitHub:** #558
 
 ### A NetPoints date fetched before its games are on disk is written onto the night before's game
 - **Found:** 2026-12-15, the lead, refetching every NetPoints date with only 2025-26 named
