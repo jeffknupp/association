@@ -2401,6 +2401,44 @@ with nothing to read fills the silence from its own weights), and more data
     figures are September's - Jeff's call between a frozen warehouse for
     the keyed populations and re-running the key's SQL.
 
+73. **The frozen warehouse (2026-12-15, `c4576c09`; research `a65cbd1`).**
+    Jeff's call on entry 72's question: every harness that pins the date
+    reads `nba-2026-09-30.duckdb`, built by `scripts/freeze_warehouse.py`
+    from the tree through season 2026 with the ordinary loader (43,504
+    games, 3,101 players, September's counts), its NetPoints tables an
+    overlay of the files as they stood before ESPN rewrote them (equal row
+    for row to the 2026-09-24 warehouse on four tables; the fingerprint
+    table is September's own). Proved against `live_parser33`'s stages on
+    the 277 wordings: 269 identical in all four stages, 8 by the order of
+    rows no statement orders (seven shot distances in the 14th digit, one
+    chart's file name; filed P4, #559). The live run asked again on it is
+    `live_parser34`: **164 of 175, 153 of 166, every answer parser33's**,
+    median 0.54 s, p90 0.73 s; the run on the live warehouse is kept as
+    `live_parser34_live_warehouse.jsonl`, the record of what a new season
+    moved. Entry 72's P4 is closed by this (#558); its P3 (#557) stands,
+    unseen by the harnesses now. Not run on the frozen file: the readings
+    population and the three meaning harnesses.
+
+74. **D21, the constrained-AST experiment (2026-12-15; research
+    `d21-ast/RESULT.md`).** `qwen2.5:3b` and `qwen2.5:7b`, each held by
+    ollama's JSON-schema `format` to a small compositional tree (subject,
+    ask, stats, a list of 16 filter node types, each copying its words
+    first), over the feed sample's 423 wordings; the 810 distinct trees
+    graded blind against the sample's readings by Opus agents (two graders
+    agreed on right-or-not for 145 of 150). **The 7B's tree right on 181
+    (42.8%), the 3B's on 78 (18.4%)**; with the commonest fault (a stat
+    list where the words say only "stats") forgiven wholesale, 240 (56.7%)
+    and 151 (35.7%). Production answers 279 of the same 423 right END TO
+    END (66.0%), which bounds its reading accuracy from below, where a
+    tree is a reading only. Median 4.70 s and 4.78 s a question against
+    0.54 s. The 7B repeated on 149 of 149 asked in the other order; the 3B
+    did not on 6 of 423, and on 6 it never ended its reply (cut at 600
+    tokens; uncapped, one wording generated for 15 minutes). The token
+    check passes 287 of the 7B's trees, 137 of them wrong: copying only the
+    question's words does not make the ask or the subject right. By D21's
+    rule the deterministic reader stays. One prompt and one schema, by the
+    experiment's size.
+
 
 
 ## AGENTS.md's provenance, folded 2026-10-14
