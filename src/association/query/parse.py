@@ -602,7 +602,7 @@ def too_short(question: str) -> Cause | None:
        The parser's, returning the cause: it was ``refusals.too_short``,
        which returned the sentence.
     """
-    if len(question.split()) >= MIN_QUESTION_WORDS:
+    if len(lexicon.tokens(question)) >= MIN_QUESTION_WORDS:
         return None
     return Cause(kind="too_short", facts={"asked": question.strip()})
 
@@ -648,6 +648,9 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     # words (Reading.unread, by the claims ledger's rule).
     given = tuple(names or ())
     asked = question
+    # THE words of the question (lexicon.tokens), read once, as asked: what
+    # the parser's last step counts the unread words over.
+    tokens = lexicon.tokens(asked)
     question = _read_route_folded(question)
     names = [_read_route_folded(name) for name in names or []]
     slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat)
@@ -733,7 +736,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     # The companions' phrases are the subject reading's claims, the line in
     # a quarter the parser's; the rules' and the taggers' read first.
     claims = claimed_once([*claimed_once([*settled_ask.claims, *tagger_claims]), *child_claims, *period_claims, *read.claims, *parent_claims])
-    return _reading(index, asked, final, scope, settled, decisions=decisions, claims=claims, model_names=given, model_stat=stat)
+    return _reading(index, asked, final, scope, settled, tokens=tokens, decisions=decisions, claims=claims, model_names=given, model_stat=stat)
 
 
 def _inactive(index: names.NameIndex, players: tuple[str, ...]) -> bool:
@@ -1123,6 +1126,7 @@ def _reading(
     scope: Filtered,
     subject: Subject,
     *,
+    tokens: tuple[lexicon.Token, ...],
     decisions: tuple[Decision, ...] = (),
     claims: tuple[Claim, ...] = (),
     model_names: tuple[str, ...] = (),
@@ -1131,8 +1135,9 @@ def _reading(
     """The parser's last step, over what the words were read as: the key
     they ask, the typed scope the taggers wrote, the subject reading
     settled under that key, the parser's decisions and the claims of every
-    rule that read them, and the model's reply (its names and stat, which no
-    unread word counts) - written into the Reading through the subject's one
+    rule that read them, the question's tokens (``tokens``,
+    :func:`~association.query.lexicon.tokens`), and the model's reply (its
+    names and stat, which no unread word counts) - written into the Reading through the subject's one
     writer (:func:`~association.query.subject.apply_subject`), with the
     point read and what the words name that nothing reads. A test that
     hands the answer side a reading of its own words builds it here
@@ -1154,7 +1159,7 @@ def _reading(
         claims=claimed_once(found),
     )
     pointed, high_claims = _reading_high_by_points(
-        question, reading, with_point(question, reading), found, (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked)), model_stat
+        question, tokens, reading, with_point(question, reading), found, (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked)), model_stat
     )
     found += high_claims
     # What the words name that nothing reads, read once, here: a refusal
@@ -1181,7 +1186,7 @@ def _reading(
     # (so the ledger reads them, and the deletion probe agrees: without the
     # word there is no refusal).
     read_by_model = (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked))
-    defaulted, defaulted_claims = _reading_from_route_defaulted(asked, pointed, [(c.start, c.end) for c in found], read_by_model, model_stat)
+    defaulted, defaulted_claims = _reading_from_route_defaulted(tokens, pointed, [(c.start, c.end) for c in found], read_by_model, model_stat)
     if refused is None and not unsupported and defaulted is not None and defaulted.kind == "ranking_needs_stat":
         # Where the words asked no ranking, nobody read (or a roster) is the cause, said
         # before any reader runs (ISSUES.md #448); where a ranking word
@@ -1214,7 +1219,7 @@ def _reading(
         claims=tuple(found),
         # The words nothing claimed, by the claims ledger's rule, over the
         # question as it was asked (the fold keeps every position).
-        unread=lexicon.unread_words(asked, [(c.start, c.end) for c in found], read_by_model, model_stat),
+        unread=lexicon.unread_words(tokens, [(c.start, c.end) for c in found], read_by_model, model_stat),
     )
 
 
@@ -1356,7 +1361,7 @@ def _alternative_worded(question: str, stated: str) -> str:
     return f"{body[: len(body) - len(closing)]} {stated}{closing}"
 
 
-def _reading_high_by_points(question: str, reading: Reading, pointed: Reading, found: list[Claim], names: tuple[str, ...], stat: str) -> tuple[Reading, list[Claim]]:
+def _reading_high_by_points(question: str, tokens: tuple[lexicon.Token, ...], reading: Reading, pointed: Reading, found: list[Claim], names: tuple[str, ...], stat: str) -> tuple[Reading, list[Claim]]:
     """A single game's high whose words name no stat at all, read by points
     and said so (the feed sample's FS362, FS379, FS219): "gilbert arenas
     career high vs kobe" and "bryce mcgowens career high vs dallas" were
@@ -1370,14 +1375,16 @@ def _reading_high_by_points(question: str, reading: Reading, pointed: Reading, f
     high" - a "best game" by what is the question's to say). A word no
     reader reads may be the stat misspelled ("brice sensabaugh career high
     asistss"): the refusal names it as the stat it cannot rank by
-    (``unknown_stat``) and claims it, since the refusal turns on it."""
+    (``unknown_stat``) and claims it, since the refusal turns on it - the
+    question's own unread words (``tokens``), each as the Reading's unread
+    words say it, quotes of either kind dropped."""
     refusal = pointed.point_verdict
     if not isinstance(refusal, Cause) or refusal.kind != "needs_stat" or refusal.facts.get("shape") != GAME_HIGHS or reading.measure is not None or not lexicon.CAREER_HIGH.search(question):
         return pointed, []
-    unread = [(start, end, word) for start, end, word in lexicon.content_words(question, names, stat) if not any(c.start < end and c.end > start for c in found)]
+    unread = [token for token in lexicon.content_words(tokens, names, stat) if not any(c.start < token.end and c.end > token.start for c in found)]
     if unread:
-        named_as = " ".join(word for _, _, word in unread)
-        return replace(pointed, point_verdict=Cause(kind="unknown_stat", facts={"shape": GAME_HIGHS, "stat": named_as})), [Claim(start, end, "refused") for start, end, _ in unread]
+        named_as = " ".join(token.word for token in unread)
+        return replace(pointed, point_verdict=Cause(kind="unknown_stat", facts={"shape": GAME_HIGHS, "stat": named_as})), [Claim(token.start, token.end, "refused") for token in unread]
     decided = Decision("parser", "measure", None, "points", "a single game's high names no stat, so points are read")
     return with_point(question, replace(reading, measure=Measure(key="points", as_typed="points"), decisions=(*reading.decisions, decided))), []
 
@@ -1744,8 +1751,8 @@ loss - "last 5 games" read as the season), then a stat, a window word, a
 date."""
 
 
-def _reading_from_route_defaulted(question: str, reading: Reading, claimed: list[tuple[int, int]], names: tuple[str, ...], stat: str) -> tuple[Cause | None, list[Claim]]:
-    """A word of ``question`` that carries a meaning the reading defaulted
+def _reading_from_route_defaulted(tokens: tuple[lexicon.Token, ...], reading: Reading, claimed: list[tuple[int, int]], names: tuple[str, ...], stat: str) -> tuple[Cause | None, list[Claim]]:
+    """A word of the question (its ``tokens``) that carries a meaning the reading defaulted
     past (:attr:`~association.query.reading.Reading.defaulted`):
     among the content words nothing ``claimed`` (the ledger's own rule,
     :func:`~association.query.lexicon.content_words`), a number that is no
@@ -1761,27 +1768,30 @@ def _reading_from_route_defaulted(question: str, reading: Reading, claimed: list
     class and stays unread. Measured on the populations
     (``~/association-research/stages/unread_meaning.py``): no question
     answered through a reader carries one."""
-    unread = [(start, end, word) for start, end, word in lexicon.content_words(question, names, stat) if not any(first < end and last > start for first, last in claimed)]
+    at = {token.start: n for n, token in enumerate(tokens)}
+    unread = [token for token in lexicon.content_words(tokens, names, stat) if not any(first < token.end and last > token.start for first, last in claimed)]
     context = _DefaultedContext.of(reading)
     classes: dict[str, list[str]] = {}
     claims: list[Claim] = []
     names_read: dict[str, str] = {}
-    for start, end, word in unread:
-        lower = word.lower()
-        before = question[:start].split()[-1].lower() if question[:start].split() else ""
-        rest = question[end:]
-        after = rest.split()[0].lower().strip("?,.!") if rest.split() else ""
-        which = _defaulted_class(lower, before, after, context, names_read)
+    for token in unread:
+        n = at[token.start]
+        # The words either side, without their punctuation, as the word
+        # itself is read: "recent games)" is "recent games", "sept. 11th"
+        # a day after a month.
+        before = tokens[n - 1].word if n > 0 else ""
+        following = tokens[n + 1] if n + 1 < len(tokens) else None
+        after = following.word if following is not None else ""
+        which = _defaulted_class(token.word.lower(), before, after, context, names_read)
         if which is None:
             continue
-        classes.setdefault(which, []).append(word)
-        claims.append(Claim(start, end, "defaulted"))
-        if which == "window" and after:
+        classes.setdefault(which, []).append(token.word)
+        claims.append(Claim(token.start, token.end, "defaulted"))
+        if which == "window" and following is not None and after:
             # The word that made it a stretch ("games" of "recent games") is
             # read too: without it there is no refusal, and the ledger's
             # deletion probe reads what the refusal depends on.
-            offset = end + len(rest) - len(rest.lstrip())
-            claims.append(Claim(offset, offset + len(rest.split()[0].rstrip("?,.!")), "defaulted"))
+            claims.append(Claim(following.start, following.start + len(following.text.rstrip("?,.!")), "defaulted"))
     cause = _defaulted_cause(reading, classes, names_read, context.key)
     if cause is None:
         return _defaulted_ranking(reading), []

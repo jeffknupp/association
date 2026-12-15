@@ -10,7 +10,7 @@ import duckdb
 import pytest
 
 from association.query.entities import names_of
-from association.query.lexicon import content_tokens, content_words, read_by_the_model, unread_words, without_possessive
+from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
 from association.query.parse import read_route
 from association.query.reading import PLAYER_LOG, SHOT_CHART, Reading
 
@@ -32,24 +32,24 @@ def _read(con: duckdb.DuckDBPyConnection, question: str, names: list[str] | None
 
 def test_a_word_is_the_text_between_spaces_lowercased_without_its_edge_punctuation() -> None:
     question = 'How many 30+ points did "Curry\'s" team score, this season?'
-    assert [word for _, _, word in content_tokens(question)] == ["how", "many", "30+", "points", "did", "curry's", "team", "score", "this", "season"]
+    assert [token.word for token in tokens(question)] == ["how", "many", "30+", "points", "did", "curry's", "team", "score", "this", "season"]
     # The positions are the whole word's, punctuation and all: what a claim is held against.
-    assert [question[start:end] for start, end, _ in content_tokens(question)][5] == '"Curry\'s"'
+    assert [question[token.start : token.end] for token in tokens(question)][5] == '"Curry\'s"'
     assert without_possessive("curry\u2019s") == "curry" and without_possessive("curry's") == "curry"
 
 
 def test_a_content_word_is_no_function_word_and_nothing_the_model_read() -> None:
     question = "how many points does embiid's team average this season"
-    assert [word for _, _, word in content_words(question, [], "")] == ["points", "embiid's", "team", "average", "season"]
+    assert [token.word for token in content_words(tokens(question), [], "")] == ["points", "embiid's", "team", "average", "season"]
     # A word of a name the model copied (possessive or not) and a word of the stat it picked are the model's.
     assert read_by_the_model("embiid's", ["Joel Embiid"], "") and read_by_the_model("points", [], "points") and read_by_the_model("ppg", [], "points")
     assert not read_by_the_model("average", ["Joel Embiid"], "points")
-    assert [word for _, _, word in content_words(question, ["Joel Embiid"], "points")] == ["team", "average", "season"]
+    assert [token.word for token in content_words(tokens(question), ["Joel Embiid"], "points")] == ["team", "average", "season"]
 
 
 def test_a_question_is_cut_into_words_without_their_punctuation() -> None:
-    assert [word for _, _, word in content_tokens("How far was Curry's average three-pointer, (2026)?")] == ["how", "far", "was", "curry's", "average", "three-pointer", "2026"]
-    assert [word for _, _, word in content_tokens("20+ points, 45% from 3")] == ["20+", "points", "45%", "from", "3"]
+    assert [token.word for token in tokens("How far was Curry's average three-pointer, (2026)?")] == ["how", "far", "was", "curry's", "average", "three-pointer", "2026"]
+    assert [token.word for token in tokens("20+ points, 45% from 3")] == ["20+", "points", "45%", "from", "3"]
 
 
 def test_a_word_the_models_reply_accounts_for_is_not_the_readers_to_read() -> None:
@@ -62,7 +62,7 @@ def test_a_word_the_models_reply_accounts_for_is_not_the_readers_to_read() -> No
 
 
 def test_content_words_leave_out_function_words_and_the_models_words() -> None:
-    words = [word for _, _, word in content_words("How many threes did Steph Curry's team make against the Celtics in the playoffs?", ["Steph Curry", "Celtics"], "threePointFieldGoalsMade")]
+    words = [token.word for token in content_words(tokens("How many threes did Steph Curry's team make against the Celtics in the playoffs?"), ["Steph Curry", "Celtics"], "threePointFieldGoalsMade")]
     # "make" is the stat's own word (three-pointers MADE), so the model's.
     assert words == ["team", "against", "playoffs"]
 
@@ -70,12 +70,12 @@ def test_content_words_leave_out_function_words_and_the_models_words() -> None:
 def test_the_unread_words_are_the_content_words_no_claim_touches() -> None:
     question = "how many points does embiid average"
     # A claim touching any character of a word reads it; one beside it does not.
-    assert unread_words(question, [(9, 15)], [], "") == ("embiid", "average")
-    assert unread_words(question, [(9, 15), (21, 27)], [], "") == ("average",)
-    assert unread_words(question, [(9, 15), (21, 27), (27, 28)], [], "") == ("average",)
-    assert unread_words(question, [(9, 15), (25, 30)], [], "") == ()
+    assert unread_words(tokens(question), [(9, 15)], [], "") == ("embiid", "average")
+    assert unread_words(tokens(question), [(9, 15), (21, 27)], [], "") == ("average",)
+    assert unread_words(tokens(question), [(9, 15), (21, 27), (27, 28)], [], "") == ("average",)
+    assert unread_words(tokens(question), [(9, 15), (25, 30)], [], "") == ()
     # A zero-width claim touches nothing.
-    assert unread_words(question, [(0, 0)], ["Joel Embiid"], "points") == ("average",)
+    assert unread_words(tokens(question), [(0, 0)], ["Joel Embiid"], "points") == ("average",)
 
 
 def test_the_reading_states_the_words_nothing_claimed(con: duckdb.DuckDBPyConnection) -> None:

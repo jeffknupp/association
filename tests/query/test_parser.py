@@ -1374,6 +1374,9 @@ def test_game_score_is_ranked_by_game_score_not_by_points(con: duckdb.DuckDBPyCo
         ("last time chris paul dropped 20 assists in a game", ["Chris Paul"], "assists", "unread_window", ("last",)),
         ("scottie barnes last triple double", ["Scottie Barnes"], "points", "unread_window", ("last",)),
         ("tyler herro last week", ["Tyler Herro"], "points", "unread_window", ("last",)),
+        # The word beside a window word is read without its punctuation, as the word is: a closing parenthesis
+        # made "last week)" no stretch, and the season line answered past it.
+        ("tyler herro (last week)", ["Tyler Herro"], "points", "unread_window", ("last",)),
         ("Tyrese maxey last first quarter game stats", ["Tyrese Maxey"], "points", "unread_window", ("last",)),
         ("curry stats november", ["Stephen Curry"], "points", "unread_date", ("november",)),
         # A second stat on a line or a history that says one stat, where its whole line does not show both (#454).
@@ -1575,6 +1578,18 @@ def test_nobody_read_is_said_beside_the_opponent_a_versus_word_read() -> None:
     said = refusal_phrase("subject_not_read", {"opponent": "Houston Rockets"})
     assert said.startswith("The words set someone against the Houston Rockets, but no player or team is read")
     assert "ranking" in refusal_phrase("subject_not_read", {"opponent": None})
+
+
+@pytest.mark.parametrize("quoted", ["\u2018asistss\u2019", "\u201casistss\u201d"])
+def test_the_stat_a_high_cannot_rank_by_is_named_without_its_quotes(con: duckdb.DuckDBPyConnection, quoted: str) -> None:
+    """The misspelled stat a high is refused by is the word the Reading's
+    unread words count - the question's tokens as asked, where a
+    typographic quote at a word's edge is punctuation: it was read over the
+    question with its typographic apostrophes folded to straight ones, which
+    a word keeps, and named "'asistss'"."""
+    reading = _read(con, f"tyrese maxey career high {quoted}")
+    assert isinstance(reading.point_verdict, Cause) and reading.point_verdict.kind == "unknown_stat"
+    assert reading.point_verdict.facts["stat"] == "asistss"
 
 
 @pytest.mark.parametrize(

@@ -716,7 +716,7 @@ def needed[P: (str, lexicon.GrammarText)](question: P, claims: Iterable[Claim], 
     if not claims and outside is None:
         return ()
     held = reads(question)
-    tokens = lexicon.content_tokens(lexicon.words_of(question))
+    tokens = [(token.start, token.end, token.word) for token in lexicon.tokens(lexicon.words_of(question))]
     verdicts: dict[tuple[int, int], bool | None] = {}
 
     def verdict(start: int, end: int, word: str) -> bool | None:

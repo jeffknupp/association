@@ -36,7 +36,7 @@ from unittest import mock
 
 import duckdb
 
-from association.query import compose, grammar, parse
+from association.query import compose, grammar, lexicon, parse
 from association.query.agent import Agent
 from association.query.answer import Answer, AnswerContext, Artifact
 from association.query.compose.core import Query
@@ -100,7 +100,9 @@ def reading_of(con: duckdb.DuckDBPyConnection | NameIndex, question: str, route:
     to carry who the question is about (:func:`with_subject`)."""
     if route.subject is None:
         raise ValueError("reading_of needs the reading's subject - who the question is about, as read_route reads it")
-    return parse._reading(_index(con), question, route.asked, route.scope, route.subject, decisions=route.decisions, claims=route.claims, model_names=(), model_stat="")
+    return parse._reading(
+        _index(con), question, route.asked, route.scope, route.subject, tokens=lexicon.tokens(question), decisions=route.decisions, claims=route.claims, model_names=(), model_stat=""
+    )
 
 
 def ask_routed(agent: Agent, question: str, route: Routed, *, label: str = "") -> Answer:
