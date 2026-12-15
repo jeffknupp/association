@@ -1368,7 +1368,9 @@ relation's statements):
 ## Working on the fetch path
 
 `data pull` is checkpoint-driven and must stay cheap to re-run: a pull over
-seasons already on disk makes no request and rebuilds nothing. Three
+seasons already on disk rebuilds nothing and makes no request of ESPN's API
+(the NetPoints files, which ESPN rewrites, are asked about by version: a
+round trip each and no download). Three
 things keep that true, each easy to break:
 
 - **Write through `Pipeline._write_rows`, never `storage.write_rows`.** It
@@ -1383,26 +1385,37 @@ things keep that true, each easy to break:
   2026's file (that rewrite once made an "everything is complete" run
   rebuild the whole warehouse).
 
-**A marker written before the source had the data is a gap for good, so a
-recent date's is not believed.** ESPN publishes a date's per-game NetPoints
-the morning after, and a date's rows resolve only against games already on
-disk: an afternoon pull marked that night's date done with nothing written
-(six games, 2026-12-13). `fetch_net_points_daily` asks again for every date
-within `NET_POINTS_DAILY_SETTLE_DAYS` of today, done or not. A new
-checkpoint over something the source fills in later takes the same rule.
-Team season NetPoints come from ESPN Analytics' own endpoint, a request per
-season, not from the bucket's file, which holds one season and goes stale
-for months (`DATA.md`); the one response is three tables
-(`pipeline.NET_POINTS_TEAM_DATA_TABLES`), and a finished season is asked
-again while any of them is missing from disk. A date's daily file is two
-halves under two markers (its box rows; a team's offense by action type,
-`net_points_team_game_fingerprint`), and ESPN rewrites a date's file after
-publishing it (`DATA.md`): a table read later from the same file can
-disagree with one read earlier, and `data pull --refetch-net-points-daily`
-asks every date again (both objects, nothing else) to bring them level. A
-per-game row whose name two players share takes the one in that game's box
-score (`Pipeline._resolve_by_game`): ESPN adds namesakes over time, so a
-name that resolved at the first fetch may not at the next.
+**NetPoints files are rewritten at the source, so each is asked for on
+every pull by the version held, never skipped as "done".** ESPN recomputes
+its model and re-uploads past seasons in place (every per-game file of
+2018-19 to 2022-23 in October 2025, 2023-24 to 2025-26 in October 2026; the
+season files with them), and in season touches a date's file up to six
+weeks later: rows fetched once went stale with no error (`DATA.md`). What
+keeps them current:
+
+- **A marker holds the file's version** (its `ETag`:
+  `storage.mark_complete(marker, version)`, `completed_version`), and the
+  fetch hands it back (`ESPNClient.get_json_if_changed`,
+  `NetPointsDailyClient.get_daily`): the source answers 304 and nothing is
+  downloaded where the file stands. Both NetPoints buckets answer a
+  conditional request; the per-game one refuses a listing, so each object
+  is asked by name. A marker with no version is a file to fetch whole.
+- **A refetch writes only what changed** (`Pipeline._write_rows_if_changed`):
+  a file re-uploaded with the same rows, or a league-wide file one season
+  of which moved, rewrites and reloads nothing else. The flat player file's
+  version is kept per season, since a pull writes only the seasons asked.
+- **ESPN Analytics' team endpoint has no version** (no `ETag`, no answer to
+  a header-only request): each wanted season is asked on every pull, one
+  request, and its three tables go through the same writer.
+- **A recent date is still read whole** (`NET_POINTS_DAILY_SETTLE_DAYS`):
+  its rows resolve only against games already on disk, which the object's
+  version says nothing about. A new checkpoint over something the source
+  fills in or rewrites later takes these rules, not a bare marker.
+- **A name several players share is settled by who played**: in that game's
+  box score for a per-game row (`Pipeline._resolve_by_game`), in that
+  season's box scores for a season file (`_names_for_season`). ESPN adds
+  namesakes over time, so a name that resolved at the first fetch may not
+  at the next - a refetch without this LOSES ids.
 
 **The preseason is fetched only when asked for and never loaded.**
 `--season-types 1` writes exhibition games to the tree; `warehouse.build`

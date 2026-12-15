@@ -15,6 +15,7 @@ from curl_cffi import requests as cf_requests
 
 import association.fetch.pipeline as pipeline_module
 from association.fetch import storage
+from association.fetch.client import Fetched
 from association.fetch.pipeline import Pipeline
 
 TEAMS_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams"
@@ -33,6 +34,21 @@ class FakeClient:
     def __init__(self, responses: dict) -> None:
         self.responses = responses
         self.calls: list[tuple[str, dict | None]] = []
+        # The version (ETag) each URL's file is served as; a test moves one to
+        # say the source rewrote the file. `downloads` are the conditional
+        # requests that were answered with a body.
+        self.versions: dict[str, str] = {}
+        self.downloads: list[str] = []
+
+    def get_json_if_changed(self, url: str, version: str | None) -> Fetched | None:
+        self.calls.append((url, None))
+        current = self.versions.get(url, "v1")
+        if version == current:
+            return None
+        resp = self.responses.get(url)
+        data = resp(None) if callable(resp) else resp
+        self.downloads.append(url)
+        return Fetched(data, current if data is not None else None)
 
     def get_json(self, url: str, params: dict | None = None) -> Any:
         self.calls.append((url, params))
@@ -632,7 +648,7 @@ def test_fetch_net_points_force_overwrites(tmp_path: Path) -> None:
     assert (tmp_path / "net_points_player" / "season=2024" / "regular_season.parquet").exists()
 
 
-def test_fetch_net_points_refetches_current_season_but_not_a_past_one(tmp_path: Path, monkeypatch: Any) -> None:
+def test_a_season_of_the_flat_file_is_rewritten_only_when_its_rows_changed(tmp_path: Path, monkeypatch: Any) -> None:
     """NetPoints values shift daily while a season is in progress, so the
     season file, once written, is not frozen for the rest of that season
     without --force - same reasoning as fetch_standings/fetch_power_index
@@ -658,8 +674,24 @@ def test_fetch_net_points_refetches_current_season_but_not_a_past_one(tmp_path: 
 
     time.sleep(0.01)  # guarantee a distinguishable mtime if the file IS rewritten
     pipeline.fetch_net_points([2023, 2024])
-    assert past_file.stat().st_mtime_ns == past_written_at  # past season - untouched
-    assert current_file.stat().st_mtime_ns > current_written_at  # current season - refreshed
+    assert (past_file.stat().st_mtime_ns, current_file.stat().st_mtime_ns) == (past_written_at, current_written_at)  # the files stand at the source
+
+    # ESPN re-uploads the flat file with one season's figure moved: that
+    # season is rewritten, the other, whose rows are the same, is not.
+    client.versions[NET_POINTS_PLAYER_URL] = "v2"
+    responses[NET_POINTS_PLAYER_URL][1]["overall"] = 2.5
+    pipeline.fetch_net_points([2023, 2024])
+    assert past_file.stat().st_mtime_ns == past_written_at
+    assert current_file.stat().st_mtime_ns > current_written_at
+    assert pq.read_table(current_file).to_pylist()[0]["overall"] == 2.5
+
+    # A season pulled alone later is still compared with the file as it is now:
+    # the version is kept per season, not for the file.
+    responses[NET_POINTS_PLAYER_URL][0]["overall"] = 1.5
+    client.versions[NET_POINTS_PLAYER_URL] = "v3"
+    pipeline.fetch_net_points([2024])
+    pipeline.fetch_net_points([2023])
+    assert pq.read_table(past_file).to_pylist()[0]["overall"] == 1.5
 
 
 # ---------------- NetPoints fingerprint ----------------
@@ -705,8 +737,12 @@ def test_fetch_net_points_fingerprint_treats_403_as_no_data(tmp_path: Path) -> N
     assert not (tmp_path / "net_points_player_fingerprint" / "season=2027").exists()
 
 
-def test_fetch_net_points_fingerprint_refetches_current_season_but_not_a_past_one(tmp_path: Path, monkeypatch: Any) -> None:
-    monkeypatch.setattr("association.fetch.pipeline.current_season", lambda: 2024)
+def test_a_fingerprint_file_is_downloaded_again_only_when_the_source_rewrote_it(tmp_path: Path) -> None:
+    """ESPN re-uploaded every season's fingerprint file on 2026-10-21, and
+    2024-25's then differed from the rows on disk for every player: a finished
+    season skipped for good was stale for good. Each pull asks for the file by
+    the version held - nothing is downloaded or rewritten while it stands,
+    finished season or not, and a rewritten file replaces the rows."""
     _write_players_fixture(tmp_path, [{"athlete_id": "1966", "display_name": "LeBron James"}])
     responses: dict[str, Any] = {
         TEAMS_URL: _teams_response(1),
@@ -716,40 +752,63 @@ def test_fetch_net_points_fingerprint_refetches_current_season_but_not_a_past_on
     client = FakeClient(responses)
     pipeline = Pipeline(client, tmp_path)
     pipeline.fetch_teams()
-    pipeline.fetch_net_points_fingerprint(2023)  # past season
-    pipeline.fetch_net_points_fingerprint(2024)  # "current" season
-
-    past_file = tmp_path / "net_points_player_fingerprint" / "season=2023" / "fingerprint.parquet"
-    current_file = tmp_path / "net_points_player_fingerprint" / "season=2024" / "fingerprint.parquet"
-    past_written_at = past_file.stat().st_mtime_ns
-    current_written_at = current_file.stat().st_mtime_ns
-
-    time.sleep(0.01)
     pipeline.fetch_net_points_fingerprint(2023)
     pipeline.fetch_net_points_fingerprint(2024)
-    assert past_file.stat().st_mtime_ns == past_written_at  # past season - untouched
-    assert current_file.stat().st_mtime_ns > current_written_at  # current season - refreshed
+    past_file = tmp_path / "net_points_player_fingerprint" / "season=2023" / "fingerprint.parquet"
+    current_file = tmp_path / "net_points_player_fingerprint" / "season=2024" / "fingerprint.parquet"
+    written_at = (past_file.stat().st_mtime_ns, current_file.stat().st_mtime_ns)
+
+    time.sleep(0.01)  # guarantee a distinguishable mtime if a file IS rewritten
+    client.downloads.clear()
+    pipeline.written.clear()
+    pipeline.fetch_net_points_fingerprint(2023)
+    pipeline.fetch_net_points_fingerprint(2024)
+    assert client.downloads == []  # both asked, both unchanged
+    assert (past_file.stat().st_mtime_ns, current_file.stat().st_mtime_ns) == written_at
+    assert pipeline.written == set()
+
+    client.versions[_fingerprint_url(2022)] = "v2"
+    responses[_fingerprint_url(2022)] = {"2544": {"season": 2022, "displayName": "LeBron James", "2pt_oNetPts": 5.0}}
+    pipeline.fetch_net_points_fingerprint(2023)
+    pipeline.fetch_net_points_fingerprint(2024)
+    assert client.downloads == [_fingerprint_url(2022)]
+    assert pq.read_table(past_file).to_pylist()[0]["two_pt_o_net_pts"] == 5.0
+    assert current_file.stat().st_mtime_ns == written_at[1]
 
 
 # ---------------- NetPoints daily (per-game) ----------------
 
 
 class FakeDailyClient:
-    """Stand-in for NetPointsDailyClient - no Cognito/S3, canned responses by date."""
+    """Stand-in for NetPointsDailyClient - no Cognito/S3, canned responses by date.
+
+    Every date's objects are served as `version`; a test moves it to say ESPN
+    rewrote them. `calls` are the dates asked, `downloads` the ones answered
+    with a body rather than "unchanged"."""
 
     def __init__(self, responses: dict[str, Any], skills: dict[str, Any] | None = None) -> None:
         self.responses = responses
         self.skills = skills or {}
+        self.version = "v1"
         self.calls: list[str] = []
         self.skill_calls: list[str] = []
+        self.downloads: list[str] = []
 
-    def get_daily(self, date: str, season_folder: int) -> Any:
+    def _serve(self, data: Any, date: str, version: str | None) -> Fetched | None:
+        if data is None:
+            return Fetched(None, None)
+        if version == self.version:
+            return None
+        self.downloads.append(date)
+        return Fetched(data, self.version)
+
+    def get_daily(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
         self.calls.append(date)
-        return self.responses.get(date)
+        return self._serve(self.responses.get(date), date, version)
 
-    def get_daily_players(self, date: str, season_folder: int) -> Any:
+    def get_daily_players(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
         self.skill_calls.append(date)
-        return self.skills.get(date)
+        return self._serve(self.skills.get(date), date, version)
 
 
 class ThreadRecordingDailyClient(FakeDailyClient):
@@ -761,17 +820,17 @@ class ThreadRecordingDailyClient(FakeDailyClient):
         self.threads: set[str] = set()
         self._lock = threading.Lock()
 
-    def get_daily(self, date: str, season_folder: int) -> Any:
+    def get_daily(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
         time.sleep(0.02)
         with self._lock:
             self.threads.add(threading.current_thread().name)
             self.calls.append(date)
-        return None
+        return Fetched(None, None)
 
-    def get_daily_players(self, date: str, season_folder: int) -> Any:
+    def get_daily_players(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
         with self._lock:
             self.skill_calls.append(date)
-        return None
+        return Fetched(None, None)
 
 
 def _write_games_fixture(data_dir: Path, rows: list[dict]) -> None:
@@ -954,11 +1013,12 @@ def test_fetch_net_points_daily_writes_resolved_rows(tmp_path: Path) -> None:
     assert storage.exists(player_file)
 
 
-def test_fetch_net_points_daily_marks_done_even_with_zero_resolved_rows(tmp_path: Path) -> None:
-    """storage.write_rows([]) is a no-op, so a date whose rows all fail to
-    resolve must not look "incomplete" forever and get re-fetched every run -
-    the same rule as for preseason team-stats and postponed games elsewhere
-    in this pipeline."""
+def test_a_date_with_no_file_is_asked_again_and_one_whose_rows_resolve_to_nothing_is_not_downloaded_again(tmp_path: Path) -> None:
+    """A date ESPN has published nothing for holds no version, so every run
+    asks for it again (a file published late is then found). A date whose
+    file is there but whose rows all fail to resolve writes no parquet
+    (storage.write_rows([]) is a no-op) and still keeps the version it read:
+    asked again, answered "unchanged", never downloaded twice."""
     _write_games_fixture(
         tmp_path,
         [{"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"}],
@@ -967,15 +1027,19 @@ def test_fetch_net_points_daily_marks_done_even_with_zero_resolved_rows(tmp_path
     client = FakeClient({TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}})
     pipeline = Pipeline(client, tmp_path)
     pipeline.fetch_teams()
-    fake_daily = FakeDailyClient({"2026-04-11": None, "2026-04-12": None})  # no data published for either date
+    unresolved = {"player_box": [{"tmName": "ZZZ", "displayName": "Nobody"}], "team_box": [{"tmName": "ZZZ"}]}
+    fake_daily = FakeDailyClient({"2026-04-11": None, "2026-04-12": unresolved})  # nothing published for the 11th
     pipeline._net_points_daily_client = fake_daily
 
     pipeline.fetch_net_points_daily()
     assert fake_daily.calls == ["2026-04-11", "2026-04-12"]
     assert fake_daily.skill_calls == ["2026-04-11", "2026-04-12"]
+    assert fake_daily.downloads == ["2026-04-12"]
+    assert pipeline.written == {"teams"}
 
     pipeline.fetch_net_points_daily()
-    assert fake_daily.calls == ["2026-04-11", "2026-04-12"]  # not called again - markers made both skip
+    assert fake_daily.calls == ["2026-04-11", "2026-04-12"] * 2
+    assert fake_daily.downloads == ["2026-04-12"]  # the 12th stands at the source
 
 
 def test_fetch_net_points_daily_runs_dates_through_the_pool(tmp_path: Path) -> None:
@@ -1136,6 +1200,7 @@ def _net_points_pipeline(tmp_path: Path, **kwargs: Any) -> tuple[Pipeline, FakeC
     responses: dict[str, Any] = {
         TEAMS_URL: _teams_response(1),
         NET_POINTS_PLAYER_URL: [{"dot_com_id": 10, "tm": "T1", "min_season": 2023, "seasonType": "Regular Season", "net_pts_games": 50, "overall": 1.0}],
+        NET_POINTS_PLAYER_100_URL: [{"dot_com_id": 10, "min_season": 2023, "seasonType": "Regular Season", "tNet100": 2.0}],
         NET_POINTS_TEAM_URL: TEAM_DATA_2024,
     }
     client = FakeClient(responses)
@@ -1144,19 +1209,23 @@ def _net_points_pipeline(tmp_path: Path, **kwargs: Any) -> tuple[Pipeline, FakeC
     return pipeline, client
 
 
-def test_net_points_is_not_downloaded_again_for_a_season_already_on_disk(tmp_path: Path, monkeypatch: Any) -> None:
+def test_net_points_is_not_downloaded_again_while_the_source_holds_the_same_files(tmp_path: Path, monkeypatch: Any) -> None:
     """The flat files are one league-wide download, so the old code fetched and
     parsed all of them on every run - a pull of one finished season paid for it
     every time, and the rewrite of the CURRENT season's file that followed made
-    the warehouse rebuild non-empty, which is where the minute went."""
+    the warehouse rebuild non-empty, which is where the minute went. A season
+    on disk is asked about by the versions its rows were read from: no
+    download, no write."""
     monkeypatch.setattr("association.fetch.pipeline.current_season", lambda: 2026)
     pipeline, client = _net_points_pipeline(tmp_path)
     pipeline.fetch_net_points([2024])
     assert (tmp_path / "net_points_player" / "season=2024" / "regular_season.parquet").exists()
 
-    before = len(client.calls)
+    client.downloads.clear()
+    pipeline.written.clear()
     pipeline.fetch_net_points([2024])
-    assert client.calls[before:] == []  # not one request, not just no writes
+    assert client.downloads == []  # asked, and answered "unchanged"
+    assert pipeline.written == set()
 
 
 def test_net_points_is_still_downloaded_for_a_season_with_no_file_yet(tmp_path: Path, monkeypatch: Any) -> None:
@@ -1456,12 +1525,13 @@ def _team_net_points(params: dict | None) -> dict:
     }
 
 
-def test_team_net_points_are_asked_one_season_at_a_time_and_a_finished_one_once(tmp_path: Path, monkeypatch: Any) -> None:
+def test_team_net_points_are_asked_one_season_at_a_time_and_written_only_where_they_changed(tmp_path: Path, monkeypatch: Any) -> None:
     """The bucket's team file held one season and went stale for months (still
     2025-26 in December 2026). ESPN Analytics' own endpoint serves a season per
-    request, back to 2019-20: each wanted season is asked by its START year, a
-    finished season on disk is not asked again, the current one always is, and
-    nothing is asked for 2018-19, which the endpoint refuses."""
+    request, back to 2019-20: each wanted season is asked by its START year,
+    on every pull (ESPN recomputes past seasons), a table is rewritten only
+    where its rows changed, and nothing is asked for 2018-19, which the
+    endpoint refuses."""
     monkeypatch.setattr("association.fetch.pipeline.current_season", lambda: 2027)
     client = FakeClient({TEAMS_URL: _teams_response(1), NET_POINTS_PLAYER_URL: [], NET_POINTS_TEAM_URL: _team_net_points})
     pipeline = Pipeline(client, tmp_path)
@@ -1487,23 +1557,25 @@ def test_team_net_points_are_asked_one_season_at_a_time_and_a_finished_one_once(
     assert not (tmp_path / "net_points_team" / "season=2019").exists()
     assert {"net_points_team", "net_points_team_rates", "net_points_player_components"} <= pipeline.written
 
+    # The endpoint has no version to ask it by, so a finished season is asked
+    # again - and what came back the same is not written again.
     client.calls.clear()
+    pipeline.written.clear()
     pipeline.fetch_net_points([2019, 2020, 2027])
-    assert asked() == [{"league": "nba", "season": 2026}]
+    assert asked() == [{"league": "nba", "season": 2019}, {"league": "nba", "season": 2026}]
+    assert pipeline.written == set()
 
-    # A finished season missing one of the three tables is asked for again:
-    # a tree pulled before the other two blocks were read holds the first alone.
+    # A table missing from disk is written from the same answer, alone.
     (tmp_path / "net_points_player_components" / "season=2020" / "net_points_player_components.parquet").unlink()
-    client.calls.clear()
     pipeline.fetch_net_points([2020])
-    assert asked() == [{"league": "nba", "season": 2019}]
+    assert pipeline.written == {"net_points_player_components"}
 
 
 def test_a_dates_team_rows_by_action_type_are_backfilled_beside_box_rows_left_alone(tmp_path: Path) -> None:
     """The daily file's ``four_factors`` block (a team's offense by action
     type) was read long after its box rows were. A date whose box half is on
-    disk is asked once more, writes the new table alone and is not asked a
-    third time; a fresh date writes both from one request."""
+    disk is downloaded once more, writes the new table alone and is not
+    downloaded a third time; a fresh date writes both from one request."""
     _write_games_fixture(
         tmp_path,
         [{"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"}],
@@ -1540,55 +1612,61 @@ def test_a_dates_team_rows_by_action_type_are_backfilled_beside_box_rows_left_al
         marker.unlink()
     box_written = box_file.stat().st_mtime_ns
     pipeline.written.clear()
-    fake_daily.calls.clear()
+    fake_daily.downloads.clear()
     pipeline.fetch_net_points_daily()
-    assert fake_daily.calls == ["2026-04-11", "2026-04-12"]
-    assert fake_daily.skill_calls == ["2026-04-11", "2026-04-12"]  # the play-type file was not asked again
+    assert fake_daily.downloads == ["2026-04-12"]  # the box object, whole; the play-type one stands
     assert action_file.exists()
     assert box_file.stat().st_mtime_ns == box_written
     assert pipeline.written == {"net_points_team_game_fingerprint"}
 
-    fake_daily.calls.clear()
+    fake_daily.downloads.clear()
     pipeline.fetch_net_points_daily()
-    assert fake_daily.calls == []
+    assert fake_daily.downloads == []
 
 
-def test_a_refetch_asks_every_date_again_and_rewrites_what_espn_rewrote(tmp_path: Path) -> None:
+def test_a_date_is_downloaded_again_only_when_espn_rewrote_its_file(tmp_path: Path) -> None:
     """ESPN rewrites a date's file after publishing it: the team rows of
     2024-25 fetched as the season was played no longer matched the file two
-    years on, and a game the first fetch did not find was in it. With
-    ``refetch_net_points_daily`` a date long marked done is asked again, both
-    objects, and its tables hold the file as it is now; without it the
-    markers stand."""
+    years on, and a game the first fetch did not find was in it. Every run
+    asks for both of a date's objects by the version held: while they stand
+    nothing is downloaded or written, and a rewritten object replaces its
+    tables' rows."""
     _write_games_fixture(
         tmp_path,
         [{"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"}],
     )
     _write_players_fixture(tmp_path, [{"athlete_id": "9", "display_name": "Test Player"}])
-    teams = {TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}}
+    client = FakeClient({TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}})
+    pipeline = Pipeline(client, tmp_path)
+    pipeline.fetch_teams()
 
-    def pull(two_pointers: float, refetch: bool) -> FakeDailyClient:
-        pipeline = Pipeline(FakeClient(dict(teams)), tmp_path, refetch_net_points_daily=refetch)
-        pipeline.fetch_teams()
+    def published(two_pointers: float) -> FakeDailyClient:
         box = {"player_box": [{"tmName": "NYK", "displayName": "Test Player", "tNetPts": 3.0}], "team_box": [{"tmName": "NYK", "netPts2s": two_pointers}]}
-        fake_daily = FakeDailyClient({"2026-04-12": box}, {"2026-04-12": [{"deanAbbrev": "NYK", "displayName": "Test Player", "actionType": "2pt", "oNetPts": two_pointers}]})
-        pipeline._net_points_daily_client = fake_daily
-        pipeline.fetch_net_points_daily()
-        return fake_daily
+        return FakeDailyClient({"2026-04-12": box}, {"2026-04-12": [{"deanAbbrev": "NYK", "displayName": "Test Player", "actionType": "2pt", "oNetPts": two_pointers}]})
 
     def stored() -> tuple[float, float]:
         team = pq.read_table(tmp_path / "net_points_team_game" / "season=2026" / "date=2026-04-12.parquet").to_pylist()
         skill = pq.read_table(tmp_path / "net_points_player_game_fingerprint" / "season=2026" / "date=2026-04-12.parquet").to_pylist()
         return team[0]["net_pts_2pt"], skill[0]["o_net_pts"]
 
-    pull(1.2657, refetch=False)
+    pipeline._net_points_daily_client = published(1.2657)
+    pipeline.fetch_net_points_daily()
     assert stored() == (1.2657, 1.2657)
-    unasked = pull(2.3565, refetch=False)
-    assert (unasked.calls, unasked.skill_calls) == ([], [])
-    assert stored() == (1.2657, 1.2657)
-    asked = pull(2.3565, refetch=True)
-    assert asked.calls == asked.skill_calls == ["2026-04-11", "2026-04-12"]
+
+    pipeline._net_points_daily_client = standing = published(1.2657)
+    pipeline.written.clear()
+    pipeline.fetch_net_points_daily()
+    assert standing.calls == standing.skill_calls == ["2026-04-11", "2026-04-12"]  # asked,
+    assert standing.downloads == []  # and unchanged
+    assert pipeline.written == set()
+
+    pipeline._net_points_daily_client = rewritten = published(2.3565)
+    rewritten.version = "v2"
+    pipeline.fetch_net_points_daily()
+    assert rewritten.downloads == ["2026-04-12", "2026-04-12"]  # both objects
     assert stored() == (2.3565, 2.3565)
+    # The player-game rows came back the same in the rewritten file: not rewritten.
+    assert pipeline.written == {"net_points_team_game", "net_points_player_game_fingerprint"}
 
 
 def test_a_name_two_players_share_is_settled_by_who_played_in_the_game(tmp_path: Path) -> None:
@@ -1625,6 +1703,30 @@ def test_a_name_two_players_share_is_settled_by_who_played_in_the_game(tmp_path:
     assert athlete("net_points_player_game", "2026-04-14") is None
 
 
+def test_a_shared_name_in_a_season_file_is_settled_by_who_played_that_season(tmp_path: Path) -> None:
+    """A season file names a player and no game. Of two players sharing the
+    name, the one with a box score in that season is the one the file means;
+    a season both played, or neither, leaves the row out as before."""
+    _write_players_fixture(tmp_path, [{"athlete_id": "4432823", "display_name": "Jaylin Williams"}, {"athlete_id": "4431776", "display_name": "Jaylin Williams"}])
+    for season, athletes in ((2024, ["4432823"]), (2025, ["4432823", "4431776"])):
+        storage.write_rows(
+            tmp_path / "player_box_stats" / f"season={season}" / "season_type=2" / "event_1.parquet",
+            [{"event_id": str(season), "team_id": str(index), "athlete_id": athlete, "minutes": 20.0} for index, athlete in enumerate(athletes)],
+        )
+    responses: dict[str, Any] = {TEAMS_URL: _teams_response(1)}
+    for start_year in (2023, 2024, 2025):
+        responses[_fingerprint_url(start_year)] = {"1631119": {"season": start_year, "displayName": "Jaylin Williams", "2pt_oNetPts": 1.0}}
+    pipeline = Pipeline(FakeClient(responses), tmp_path)
+    pipeline.fetch_teams()
+    for season in (2024, 2025, 2026):
+        pipeline.fetch_net_points_fingerprint(season)
+
+    settled = pq.read_table(tmp_path / "net_points_player_fingerprint" / "season=2024" / "fingerprint.parquet").to_pylist()
+    assert [row["athlete_id"] for row in settled] == ["4432823"]
+    assert not (tmp_path / "net_points_player_fingerprint" / "season=2025").exists()  # both played
+    assert not (tmp_path / "net_points_player_fingerprint" / "season=2026").exists()  # neither did
+
+
 def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path) -> None:
     """ESPN publishes a date's NetPoints the morning after. A pull run the
     afternoon of 2026-12-13 found nothing for that night's games, marked the
@@ -1652,5 +1754,14 @@ def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path
     fake_daily = FakeDailyClient({"2026-09-29": published})
     pipeline._net_points_daily_client = fake_daily
     pipeline.fetch_net_points_daily()
-    assert fake_daily.calls == ["2026-09-28", "2026-09-29"]  # the April dates' markers stand
+    assert fake_daily.downloads == ["2026-09-29"]
     assert recent_file.exists()
+
+    # The same object, unchanged, is still read whole while the date is
+    # recent: games that reach the disk days late find their rows. An older
+    # date's stands on its version.
+    old = FakeDailyClient({"2026-04-12": published, "2026-09-29": published})
+    pipeline._net_points_daily_client = old
+    pipeline.fetch_net_points_daily()
+    pipeline.fetch_net_points_daily()
+    assert old.downloads == ["2026-04-12", "2026-09-29", "2026-09-29"]

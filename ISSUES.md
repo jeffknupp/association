@@ -3019,7 +3019,7 @@ those were found.
 
 ### A NetPoints date fetched before its games are on disk is written onto the night before's game
 - **Found:** 2026-12-15, the lead, refetching every NetPoints date with only 2025-26 named
-- **Evidence:** `data pull --seasons 2026 --refetch-net-points-daily` read 2026-12-14's file while that night's games were not yet on disk: New Orleans's rows resolved to its game of the night before (401910103) through `NetPointsGameIndex`'s UTC-window fallback - three team rows for one game, ten player-games duplicated. The next `data pull --seasons 2027` fetched the games and rewrote the date (it was inside `NET_POINTS_DAILY_SETTLE_DAYS`): 0 duplicates after.
+- **Evidence:** a pull naming only 2025-26 (the daily fetch covers every date on disk, whatever seasons are named) read 2026-12-14's file while that night's games were not yet on disk: New Orleans's rows resolved to its game of the night before (401910103) through `NetPointsGameIndex`'s UTC-window fallback - three team rows for one game, ten player-games duplicated. The next `data pull --seasons 2027` fetched the games and rewrote the date (it was inside `NET_POINTS_DAILY_SETTLE_DAYS`): 0 duplicates after.
 - **User sees:** nothing after the next current-season pull; a doubled single-game NetPoints row until then, and for good if the games arrive more than three days late.
 - **Next step:** have the fallback refuse a game already claimed by its own Eastern date, or skip a date none of whose games are on disk.
 - **Priority:** P4.

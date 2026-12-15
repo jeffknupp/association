@@ -25,6 +25,7 @@ from tqdm import tqdm
 from association.nba.season import current_season, today
 
 from . import endpoints, parse, storage
+from .client import Fetched
 from .netpoints_client import NetPointsDailyClient
 
 log: logging.Logger = logging.getLogger("association.fetch.pipeline")
@@ -48,13 +49,14 @@ files at all.
 """
 
 NET_POINTS_DAILY_SETTLE_DAYS = 3
-"""How many days back a date's per-game NetPoints are asked for again, done or not.
+"""How many days back a date's per-game NetPoints are read whole, whatever version is held.
 
-ESPN publishes a date's files the morning after its games, and a date's rows
-resolve only against games already on disk. A pull run before either wrote
-nothing and still marked the date done, for good: the pull of the afternoon
-of 2026-12-13 left that night's six games with no per-game NetPoints. A
-recent date's marker is therefore not believed.
+A date's rows resolve only against games already on disk, and the object's
+version says nothing about those: a pull that read a date before its games
+were fetched wrote nothing for them (the afternoon of 2026-12-13, that
+night's six games) and would find the object unchanged ever after. A recent
+date is therefore read again in full, so games that arrive within these days
+get their rows.
 
 .. versionadded:: 7.0.0
 """
@@ -64,14 +66,6 @@ NET_POINTS_TEAM_FIRST_SEASON = 2020
 
 Its team endpoint answers 400 for the season before, where the player file
 holds 2018-19: a request below this cannot succeed.
-
-.. versionadded:: 7.0.0
-"""
-
-NET_POINTS_TEAM_DATA_TABLES = ("net_points_team", "net_points_team_rates", "net_points_player_components")
-"""The tables one response of ESPN Analytics' team endpoint is written as.
-
-A finished season is asked for again while any of them is missing from disk.
 
 .. versionadded:: 7.0.0
 """
@@ -94,16 +88,20 @@ class JsonFetcher(Protocol):
         """Every item of a paged collection, not just its first page."""
         ...
 
+    def get_json_if_changed(self, url: str, version: str | None) -> Fetched | None:
+        """One JSON document with the version served, or None where ``version`` is still current."""
+        ...
+
 
 class DailyNetPointsFetcher(Protocol):
     """What the pipeline needs from the per-game NetPoints client."""
 
-    def get_daily(self, date: str, season_folder: int) -> dict[str, Any] | None:
-        """One date's NetPoints, or None when that date has no file."""
+    def get_daily(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
+        """One date's NetPoints with the version served, or None where ``version`` is still current."""
         ...
 
-    def get_daily_players(self, date: str, season_folder: int) -> list[dict[str, Any]] | None:
-        """One date's per-player, per-action-type NetPoints, or None."""
+    def get_daily_players(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
+        """One date's per-player, per-action-type NetPoints, as :meth:`get_daily` returns its file."""
         ...
 
 
@@ -159,7 +157,6 @@ class Pipeline:
         include_net_points_daily: bool = False,
         force: bool = False,
         workers: int = 1,
-        refetch_net_points_daily: bool = False,
     ):
         # client may be None for local-only use (e.g. `data check --offline`,
         # which never calls a network-touching method like event_ids_for).
@@ -168,10 +165,6 @@ class Pipeline:
         self.include_pbp = include_pbp
         self.include_net_points_daily = include_net_points_daily
         self.force = force
-        # ESPN rewrites a date's NetPoints file after publishing it (DATA.md),
-        # so a marker says "fetched", never "final": this asks every date
-        # again and nothing else, where ``force`` refetches every game too.
-        self.refetch_net_points_daily = refetch_net_points_daily
         self.workers: int = max(1, workers)
         self.glossary: dict[str, dict[str, Any]] = {}
         self._net_points_daily_client: DailyNetPointsFetcher | None = None
@@ -220,6 +213,23 @@ class Pipeline:
         storage.write_rows(path, rows)
         with self._state_lock:
             self.written.add(path.relative_to(self.root).parts[0])
+
+    def _write_rows_if_changed(self, path: Path, rows: list[dict[str, Any]]) -> None:
+        """Write rows unless the file already holds exactly them.
+
+        For a source asked again because it may have rewritten what it
+        published (the NetPoints files): a refetch that found the same rows
+        writes nothing and records nothing in ``written``, so it reloads
+        nothing.
+        """
+        if not storage.holds_rows(path, rows):
+            self._write_rows(path, rows)
+
+    @staticmethod
+    def _held_version(*markers: Path) -> str | None:
+        """The one source version every marker was completed with, or None where they differ or one holds none."""
+        versions = {storage.completed_version(marker) for marker in markers}
+        return versions.pop() if len(versions) == 1 else None
 
     def _write_row(self, path: Path, row: dict[str, Any]) -> None:
         """One-record counterpart to :meth:`_write_rows`."""
@@ -610,85 +620,88 @@ class Pipeline:
         """The requested seasons NetPoints could have data for at all."""
         return {season for season in seasons if season >= NET_POINTS_FIRST_SEASON}
 
-    def _net_points_needed(self, seasons: list[int]) -> bool:
-        """Whether the NetPoints flat files are worth downloading this run.
-
-        They are single league-wide downloads covering every season at once, so
-        there is no per-season request to skip - the choice is to fetch all of
-        it or none. Previously it was always fetched, which meant a pull of one
-        finished season still spent a download, a parse of every season's rows,
-        and a rewrite of the CURRENT season's files - and that rewrite then
-        made the warehouse rebuild non-empty, turning an "everything is already
-        complete" run into a multi-minute one.
-
-        Fetch when any requested season is the current one (values shift daily
-        while it is in progress) or has no player file yet. A finished season
-        already on disk needs nothing.
-        """
-        wanted = self._net_points_wanted(seasons)
-        if not wanted:
-            return False
-        if self.force:
-            return True
-        # The player files alone: the team figures are one request per season,
-        # skipped season by season in _fetch_net_points_team.
-        return any(season >= current_season() or not any(self._p("net_points_player", f"season={season}").glob("*.parquet")) for season in wanted)
-
     def fetch_net_points(self, seasons: list[int]) -> None:
         """Season-level NetPoints for the requested seasons.
 
-        Both files are single flat downloads (not parameterized by season or
-        team), so there's no per-unit network call to skip the way there is for
-        games/player-stats. What IS skippable is the whole download - see
-        :meth:`_net_points_needed` - and everything outside the seasons the run
-        was asked for: a pull of 2024 has no business rewriting 2026's file.
+        The two player files are single flat downloads covering every season,
+        and ESPN rewrites them: daily while a season is in progress, and past
+        seasons with them when it recomputes its model (the rows of 2023-24 to
+        2025-26 fetched as those seasons were played differed from the files
+        of 2026-12-15 for nearly every player, by up to 52 NetPoints). So a
+        season on disk is not "done": each wanted season keeps the versions
+        (``ETag``) of the files its rows were last read from, and the files
+        are asked for only if they are no longer those versions - a 304 and
+        no download where nothing changed.
 
-        Within the requested seasons, a file is only overwritten if it is
-        missing or still the current season (values shift daily while a season
-        is in progress - same reasoning as fetch_standings/fetch_power_index
-        above; respects --force same as everywhere else).
+        Everything outside the seasons the run was asked for is left alone (a
+        pull of 2024 has no business rewriting 2026's file), and a wanted
+        season whose rows did not change is not rewritten, so one season's
+        new game does not reload the others.
 
         .. versionchanged:: 1.5.0
            Takes the seasons being pulled, and writes only those. Previously it
            fetched and wrote every season the source carried, on every run.
+
+        .. versionchanged:: 7.0.0
+           A finished season on disk is checked against the source's current
+           files by version instead of being skipped for good.
         """
         wanted = self._net_points_wanted(seasons)
         self._fetch_net_points_team(wanted)
-        if not self._net_points_needed(seasons):
-            log.info("NetPoints already on disk for %s - skipping", ", ".join(str(s) for s in sorted(wanted)) or "the requested seasons")
+        if not wanted:
             return
-        team_abbr_to_id = self.team_abbr_to_id()
-
-        player_data = self._live_client.get_json(endpoints.net_points_player_url())
-        rate_data = self._live_client.get_json(endpoints.net_points_player_100_url())
-        player_rows = parse.parse_net_points_player(player_data, team_abbr_to_id, rate_data)
+        markers = {season: self._p("_net_points_done", f"season={season}.marker") for season in wanted}
+        held = None if self.force else self._held_version(*markers.values())
+        files = self._net_points_player_files(held)
+        if files is None:
+            log.info("NetPoints unchanged at the source for %s - skipping", ", ".join(str(s) for s in sorted(wanted)))
+            return
+        player, rate = files
         by_season_type: dict[tuple[int, str], list[dict]] = {}
-        for row in player_rows:
+        for row in parse.parse_net_points_player(player.data, self.team_abbr_to_id(), rate.data):
             season, season_type = row["season"], row["net_points_season_type"]
-            if season not in wanted:
-                continue
-            by_season_type.setdefault((season, season_type), []).append(row)
+            if season in wanted:
+                by_season_type.setdefault((season, season_type), []).append(row)
         for (season, season_type), rows in by_season_type.items():
             slug = season_type.lower().replace(" ", "_")
-            path = self._p("net_points_player", f"season={season}", f"{slug}.parquet")
-            if storage.exists(path) and not self.force and season < current_season():
-                continue
-            self._write_rows(path, rows)
+            self._write_rows_if_changed(self._p("net_points_player", f"season={season}", f"{slug}.parquet"), rows)
+        if player.version and rate.version:
+            for marker in markers.values():
+                storage.mark_complete(marker, f"{player.version} {rate.version}")
+
+    def _net_points_player_files(self, held: str | None) -> tuple[Fetched, Fetched] | None:
+        """The player totals file and the per-100 file, or None where both are still the versions ``held``.
+
+        ``held`` is the pair of versions as a season's marker keeps it. The
+        two are parsed together, so one that changed brings the other with it.
+        """
+        versions = held.split() if held else []
+        totals_held, rate_held = versions if len(versions) == 2 else (None, None)
+        totals = self._live_client.get_json_if_changed(endpoints.net_points_player_url(), totals_held)
+        rate = self._live_client.get_json_if_changed(endpoints.net_points_player_100_url(), rate_held)
+        if totals is None and rate is None:
+            return None
+        if totals is None:
+            totals = self._live_client.get_json_if_changed(endpoints.net_points_player_url(), None)
+        if rate is None:
+            rate = self._live_client.get_json_if_changed(endpoints.net_points_player_100_url(), None)
+        assert totals is not None and rate is not None  # an unconditional request is never answered "unchanged"
+        return totals, rate
 
     def _fetch_net_points_team(self, wanted: set[int]) -> None:
         """Each wanted season of ESPN Analytics' team data, one request per season.
 
-        The endpoint serves a season per request, so a finished season whose
-        tables are all on disk costs no request; the current one is asked
-        again every run, its values moving with each game. One response holds
-        three tables: the teams' NetPoints by side (``net_points_team``, only
-        the rows the response names for the season asked), the teams' rates
+        The endpoint serves a season per request and no version to ask it by
+        (no ``ETag``, no answer to a header-only request), so every wanted
+        season is asked, finished or not, and a table is written only where
+        its rows changed. One response holds three tables: the teams'
+        NetPoints by side (``net_points_team``, only the rows the response
+        names for the season asked), the teams' rates
         (``net_points_team_rates``) and each player's NetPoints per game by
         component (``net_points_player_components``).
         """
         for season in sorted(wanted):
-            paths = {table: self._p(table, f"season={season}", f"{table}.parquet") for table in NET_POINTS_TEAM_DATA_TABLES}
-            if season < NET_POINTS_TEAM_FIRST_SEASON or (all(storage.exists(path) for path in paths.values()) and not self.force and season < current_season()):
+            if season < NET_POINTS_TEAM_FIRST_SEASON:
                 continue
             # NetPoints labels a season by the year it starts.
             data = self._live_client.get_json(endpoints.net_points_team_url(), params=endpoints.net_points_team_params(season - 1))
@@ -696,39 +709,50 @@ class Pipeline:
             parsed = {
                 "net_points_team": [row for row in parse.parse_net_points_team(data, teams) if row["season"] == season],
                 "net_points_team_rates": parse.parse_net_points_team_rates(data, season, teams),
-                "net_points_player_components": parse.parse_net_points_player_components(data, season, teams, self._name_to_athlete_id()),
+                "net_points_player_components": parse.parse_net_points_player_components(data, season, teams, self._names_for_season(season)),
             }
             for table, rows in parsed.items():
                 if not rows:
                     log.warning("team NetPoints: no %s rows for season %d", table, season)
                     continue
-                self._write_rows(paths[table], rows)
+                self._write_rows_if_changed(self._p(table, f"season={season}", f"{table}.parquet"), rows)
 
     def fetch_net_points_fingerprint(self, season: int) -> None:
         """espnanalytics.com's "Net Pts Fingerprint" page - a per-player
         breakdown by shot/play type (2pt, 3pt, driving, fastbreak, rebound,
         turnover, ...), each split into offense/defense/total NetPoints. One
         file per season, same public bucket as fetch_net_points above but
-        parameterized by season this time. Same in-season-refresh reasoning
-        as fetch_standings/fetch_power_index. A season with no file yet
-        (hasn't started, or older than NetPoints' 2018-19 floor) returns 403
-        from this bucket - confirmed live, unlike every espn.com endpoint's
-        404/400 - so that's caught here and treated as no data rather than
-        left to raise."""
+        parameterized by season this time.
+
+        ESPN rewrites a finished season's file (all nine were re-uploaded on
+        2026-10-21, and 2024-25's then differed from the rows on disk for
+        every player), so the file is asked for on every pull of its season,
+        by the version held: unchanged costs a 304 and no download.
+
+        A season with no file yet (hasn't started, or older than NetPoints'
+        2018-19 floor) returns 403 from this bucket - confirmed live, unlike
+        every espn.com endpoint's 404/400 - so that's caught here and treated
+        as no data rather than left to raise.
+
+        .. versionchanged:: 7.0.0
+           A finished season on disk is checked against the source's current
+           file by version instead of being skipped for good.
+        """
         path = self._p("net_points_player_fingerprint", f"season={season}", "fingerprint.parquet")
-        if storage.exists(path) and not self.force and season < current_season():
-            return
+        marker = self._p("_net_points_fingerprint_done", f"season={season}.marker")
+        held = storage.completed_version(marker) if storage.exists(path) and not self.force else None
         try:
-            data = self._live_client.get_json(endpoints.net_points_fingerprint_url(season - 1))
+            fetched = self._live_client.get_json_if_changed(endpoints.net_points_fingerprint_url(season - 1), held)
         except cf_requests.exceptions.HTTPError as exc:
             if exc.response is not None and exc.response.status_code == 403:
                 return
             raise
-        if not data:
+        if fetched is None or not fetched.data:
             return
-        rows = parse.parse_net_points_fingerprint(data, self.team_abbr_to_id(), self._name_to_athlete_id())
+        rows = parse.parse_net_points_fingerprint(fetched.data, self.team_abbr_to_id(), self._names_for_season(season))
         if rows:
-            self._write_rows(path, rows)
+            self._write_rows_if_changed(path, rows)
+            storage.mark_complete(marker, fetched.version)
 
     def _net_points_game_index(self) -> parse.NetPointsGameIndex:
         """The index NetPoints' per-date rows resolve their event_id through,
@@ -812,6 +836,32 @@ class Pipeline:
             if name:
                 by_name[name].add(str(athlete_id))
         return {name: ids for name, ids in by_name.items() if len(ids) > 1}
+
+    def _names_for_season(self, season: int) -> dict[str, str]:
+        """:meth:`_name_to_athlete_id`, with a name several players share settled by who played that season.
+
+        A season file names a player and no game, so the tie is broken a level
+        up from :meth:`_resolve_by_game`: of the athletes sharing a name, the
+        one with a regular-season or postseason box score in ``season`` is
+        the player. None of them, or two, leaves the name out - the same
+        elimination, never a choice. Without it the six names ESPN gave a
+        second holder (Jaylin Williams among them) lost eleven player-seasons
+        from the season fingerprint when its files were fetched again.
+        """
+        names = self._name_to_athlete_id()
+        unsettled = {name: ids for name, ids in self._shared_names().items() if name not in names}
+        if not unsettled:
+            return names
+        played: set[str] = set()
+        for season_type in (2, 3):
+            path = self._p("player_box_stats", f"season={season}", f"season_type={season_type}")
+            if path.exists():
+                played.update(str(athlete) for athlete in ds.dataset(str(path), format="parquet").to_table(columns=["athlete_id"]).column("athlete_id").to_pylist())
+        for name, ids in unsettled.items():
+            found = ids & played
+            if len(found) == 1:
+                names[name] = next(iter(found))
+        return names
 
     def _resolve_by_game(self, rows: list[dict[str, Any]], shared: dict[str, set[str]]) -> None:
         """Settle a per-game row whose name several players share by who played in that game.
@@ -937,14 +987,12 @@ class Pipeline:
         Needs a different, signed-request client than the rest of this
         pipeline - see netpoints_client.py for why.
 
-        TWO objects per date, checkpointed separately (and the first under
-        two markers, its box rows and its team rows by action type, for the
-        same reason). They are published
-        together, so one marker would be simpler - but the play-type file was
-        added to this pipeline long after the first, and a shared marker would
-        have made every date already on disk look complete and skip it forever.
-        Separate markers mean a pull that has the box-score half backfills only
-        the half it is missing, at one request per date instead of two.
+        TWO objects per date, each asked for on EVERY run by the version held
+        of it (its ``ETag``, kept in the date's markers): ESPN rewrites a
+        date's files after publishing them - days later in season, and whole
+        past seasons each October - so a date fetched once is not current.
+        An unchanged object answers 304 with no body; a changed one is
+        downloaded and its tables rewritten where their rows differ.
 
         Runs ``--workers`` dates at once, like the rest of the pipeline: these
         are S3 round trips, so the loop was latency-bound and spent its time
@@ -961,9 +1009,8 @@ class Pipeline:
 
         .. versionchanged:: 7.0.0
            Also writes the first object's team rows by action type,
-           ``net_points_team_game_fingerprint``. With
-           ``refetch_net_points_daily`` every date is asked again, done or
-           not.
+           ``net_points_team_game_fingerprint``, and asks for every date's
+           objects on every run, by version, instead of once.
         """
         if self._net_points_daily_client is None:
             self._net_points_daily_client = NetPointsDailyClient()
@@ -976,52 +1023,42 @@ class Pipeline:
 
         client = self._net_points_daily_client
 
-        # ISO dates compare as text. A date not yet settled is fetched whatever
-        # its markers say (NET_POINTS_DAILY_SETTLE_DAYS).
+        # ISO dates compare as text. A date not yet settled is fetched whole
+        # whatever version is held (NET_POINTS_DAILY_SETTLE_DAYS).
         settled_before = (today() - _timedelta(days=NET_POINTS_DAILY_SETTLE_DAYS)).isoformat()
 
         def one_date(date: str) -> None:
-            """One date's two objects, each behind its own marker - the unit
-            of work a worker takes, and the unit a re-run skips."""
+            """One date's two objects, each asked for by the version held - the
+            unit of work a worker takes, and the unit a re-run finds unchanged."""
             season = dates_and_seasons[date]
-            again = self.force or self.refetch_net_points_daily or date >= settled_before
-            # A date whose rows all fail to resolve writes no parquet at all
-            # (write_rows([]) is a no-op), so a MARKER rather than file
-            # existence is what stops it being re-fetched forever - the same
-            # fix already applied to preseason team-stats and postponed games.
-            box_marker = self._p("_net_points_daily_done", f"date={date}.marker")
-            # The same file's team rows by action type, read long after the
-            # box rows were: its own marker, so a date whose box half is on
-            # disk is asked once more for this half and leaves the box rows
-            # as they are.
-            team_marker = self._p("_net_points_daily_teams_done", f"date={date}.marker")
-            box_due = again or not storage.is_complete(box_marker)
-            team_due = again or not storage.is_complete(team_marker)
-            if box_due or team_due:
-                data = client.get_daily(date, season_folder=season - 1)
-                if box_due:
-                    player_rows, team_rows = parse.parse_net_points_daily(data, date, team_abbr_to_id, game_index, name_to_athlete_id)
-                    self._resolve_by_game(player_rows, shared_names)
-                    self._write_rows(self._p("net_points_player_game", f"season={season}", f"date={date}.parquet"), player_rows)
-                    self._write_rows(self._p("net_points_team_game", f"season={season}", f"date={date}.parquet"), team_rows)
-                    storage.mark_complete(box_marker)
-                if team_due:
-                    action_rows = parse.parse_net_points_daily_teams(data, date, team_abbr_to_id, game_index)
-                    self._write_rows(self._p("net_points_team_game_fingerprint", f"season={season}", f"date={date}.parquet"), action_rows)
-                    storage.mark_complete(team_marker)
+            whole = self.force or date >= settled_before
+            # The markers hold the object's version (its ETag) as of the fetch
+            # its rows were written from. A date with no object holds none and
+            # is asked again every run; a date whose rows all fail to resolve
+            # writes no parquet (write_rows([]) is a no-op) and still holds
+            # its version, which is what stops it being downloaded forever.
+            # The box object is two markers, its team rows by action type
+            # having been read long after its box rows were: a tree holding
+            # one of them asks for the object whole, once.
+            box_markers = (self._p("_net_points_daily_done", f"date={date}.marker"), self._p("_net_points_daily_teams_done", f"date={date}.marker"))
+            box = client.get_daily(date, season - 1, None if whole else self._held_version(*box_markers))
+            if box is not None:
+                player_rows, team_rows = parse.parse_net_points_daily(box.data, date, team_abbr_to_id, game_index, name_to_athlete_id)
+                self._resolve_by_game(player_rows, shared_names)
+                action_rows = parse.parse_net_points_daily_teams(box.data, date, team_abbr_to_id, game_index)
+                self._write_rows_if_changed(self._p("net_points_player_game", f"season={season}", f"date={date}.parquet"), player_rows)
+                self._write_rows_if_changed(self._p("net_points_team_game", f"season={season}", f"date={date}.parquet"), team_rows)
+                self._write_rows_if_changed(self._p("net_points_team_game_fingerprint", f"season={season}", f"date={date}.parquet"), action_rows)
+                for marker in box_markers:
+                    storage.mark_complete(marker, box.version)
 
             skill_marker = self._p("_net_points_daily_skills_done", f"date={date}.marker")
-            if again or not storage.is_complete(skill_marker):
-                skill_rows = parse.parse_net_points_daily_players(
-                    client.get_daily_players(date, season_folder=season - 1),
-                    date,
-                    team_abbr_to_id,
-                    game_index,
-                    name_to_athlete_id,
-                )
+            skills = client.get_daily_players(date, season - 1, None if whole else self._held_version(skill_marker))
+            if skills is not None:
+                skill_rows = parse.parse_net_points_daily_players(skills.data, date, team_abbr_to_id, game_index, name_to_athlete_id)
                 self._resolve_by_game(skill_rows, shared_names)
-                self._write_rows(self._p("net_points_player_game_fingerprint", f"season={season}", f"date={date}.parquet"), skill_rows)
-                storage.mark_complete(skill_marker)
+                self._write_rows_if_changed(self._p("net_points_player_game_fingerprint", f"season={season}", f"date={date}.parquet"), skill_rows)
+                storage.mark_complete(skill_marker, skills.version)
 
         self._map(one_date, sorted(dates_and_seasons), desc="NetPoints daily")
 

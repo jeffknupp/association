@@ -1,6 +1,7 @@
 """Tests for the ESPN HTTP client."""
 
 import itertools
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -423,3 +424,88 @@ def test_a_403_from_the_fallback_host_too_is_raised_not_read_as_no_data(monkeypa
     with pytest.raises(cf_requests.exceptions.HTTPError):
         client.get_json("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams")
     assert len(session.asked) == 2
+
+
+class _VersionedSession:
+    """A session serving one file under an ETag: 304 and no body to a request naming it, 404 for another path."""
+
+    def __init__(self, etag: str) -> None:
+        self.etag = etag
+        self.sent: list[dict | None] = []
+
+    def get(self, url: str, params: dict | None = None, timeout: float | None = None, headers: dict | None = None) -> Any:
+        self.sent.append(headers)
+        etag = self.etag
+        missing = url.endswith("/missing.json")
+        unchanged = (headers or {}).get("If-None-Match") == etag
+
+        class Resp:
+            status_code = 404 if missing else 304 if unchanged else 200
+            content = b"" if unchanged else b'{"ok": true}'
+            headers = MappingProxyType({"etag": etag})
+
+            def json(self) -> dict:
+                return {"ok": True}
+
+            def raise_for_status(self) -> None:
+                return None
+
+        return Resp()
+
+
+def test_a_file_is_fetched_only_if_the_source_no_longer_holds_the_version_held(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ESPN rewrites its NetPoints files in place, so "fetched once" is not
+    "current" - and its buckets answer a conditional request. With no version
+    held the file comes whole, with its ETag; handed that ETag back, the
+    source says 304 and nothing is downloaded; a new ETag at the source is a
+    new file; a file the source lacks is no data and no version."""
+    client = ESPNClient(rate_limit=0)
+    session = _VersionedSession('"v1"')
+    monkeypatch.setattr(ESPNClient, "session", property(lambda self: session))
+    url = "https://nfl-player-metrics.s3.amazonaws.com/net-pts/nba_net_pts_data.json"
+
+    first = client.get_json_if_changed(url, None)
+    assert first == ({"ok": True}, '"v1"')
+    assert session.sent == [None]  # an unconditional request carries no extra header
+    assert client.get_json_if_changed(url, '"v1"') is None
+    assert session.sent[-1] == {"If-None-Match": '"v1"'}
+    session.etag = '"v2"'
+    assert client.get_json_if_changed(url, '"v1"') == ({"ok": True}, '"v2"')
+    assert client.get_json_if_changed("https://nfl-player-metrics.s3.amazonaws.com/net-pts/missing.json", '"v1"') == (None, None)
+
+
+class _FakeS3:
+    """The bucket's ``get_object``: one object under an ETag, a 304 raised as botocore raises it."""
+
+    def __init__(self) -> None:
+        self.asked: list[dict] = []
+
+    def get_object(self, **kwargs: Any) -> dict:
+        from io import BytesIO
+
+        from botocore.exceptions import ClientError
+
+        self.asked.append(kwargs)
+        if kwargs["Key"].endswith("2026-04-11.json"):
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        if kwargs.get("IfNoneMatch") == '"v1"':
+            raise ClientError({"Error": {"Code": "304", "Message": "Not Modified"}}, "GetObject")
+        return {"Body": BytesIO(b'{"team_box": []}'), "ETag": '"v1"'}
+
+
+def test_a_dates_object_is_asked_for_by_the_version_held() -> None:
+    """The per-game bucket refuses a listing and answers a conditional
+    request: an object still at the ETag held is "unchanged" (None), one with
+    no ETag held comes whole with its own, and a date with no object is no
+    data and no version."""
+    from association.fetch.netpoints_client import NetPointsDailyClient
+
+    client = NetPointsDailyClient()
+    client._s3 = s3 = _FakeS3()
+    assert client.get_daily("2026-04-12", 2025) == ({"team_box": []}, '"v1"')
+    assert "IfNoneMatch" not in s3.asked[-1]
+    assert client.get_daily("2026-04-12", 2025, '"v1"') is None
+    assert s3.asked[-1] == {"Bucket": "espnsportsanalytics.com", "Key": "NBA/netpts/2025/2026-04-12.json", "IfNoneMatch": '"v1"'}
+    assert client.get_daily_players("2026-04-12", 2025, '"v0"') == ({"team_box": []}, '"v1"')
+    assert s3.asked[-1]["Key"] == "NBA/netpts/2025/2026-04-12_player.json"
+    assert client.get_daily("2026-04-11", 2025, '"v1"') == (None, None)

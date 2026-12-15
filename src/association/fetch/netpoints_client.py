@@ -22,11 +22,15 @@ from typing import Any
 import boto3
 from botocore.exceptions import ClientError
 
+from .client import Fetched
+
 log: logging.Logger = logging.getLogger("association.fetch.netpoints_client")
 
 REGION = "us-east-1"
 IDENTITY_POOL_ID = "us-east-1:7b073343-561b-4a8f-bf2a-765958c3aaaa"
 BUCKET = "espnsportsanalytics.com"
+# botocore raises a conditional request the bucket answers 304 as an error of this code.
+NOT_MODIFIED = "304"
 
 
 class NetPointsDailyClient:
@@ -63,32 +67,22 @@ class NetPointsDailyClient:
                 )
         return self._s3
 
-    def get_daily(self, date: str, season_folder: int) -> dict[str, Any] | None:
-        """date: 'YYYY-MM-DD'. season_folder: the NetPoints (start-year)
-        season this date falls in - the bucket is keyed by both. Returns None
-        if nothing was published for that date (no games, or before NetPoints'
-        2018-10-16 data floor)."""
-        key = f"NBA/netpts/{season_folder}/{date}.json"
-        try:
-            obj = self._client().get_object(Bucket=BUCKET, Key=key)
-        except ClientError as exc:
-            code = exc.response.get("Error", {}).get("Code")
-            if code in ("NoSuchKey", "AccessDenied"):
-                # AccessDenied (not just NoSuchKey) is what a missing key
-                # actually returns here - this identity has GetObject but not
-                # ListBucket, and S3 reports that combination as AccessDenied
-                # for a key that doesn't exist rather than 404 (confirmed live).
-                return None
-            raise
-        body = obj["Body"].read()
-        if not body:
-            return None
-        result: dict[str, Any] = json.loads(body)
-        return result
+    def get_daily(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
+        """One date's box file, unless the bucket still holds ``version``.
 
-    def get_daily_players(self, date: str, season_folder: int) -> list[dict[str, Any]] | None:
-        """One date's per-player, per-action-type NetPoints, or None when that
-        date has no file.
+        date: 'YYYY-MM-DD'. season_folder: the NetPoints (start-year) season
+        this date falls in - the bucket is keyed by both. ``Fetched(None,
+        None)`` where nothing is published for that date (no games, not yet,
+        or before NetPoints' 2018-10-16 data floor); None where the object's
+        ``ETag`` is still ``version``.
+
+        .. versionchanged:: 7.0.0
+           Takes the version held and returns the version served with the data.
+        """
+        return self._get(f"NBA/netpts/{season_folder}/{date}.json", version)
+
+    def get_daily_players(self, date: str, season_folder: int, version: str | None = None) -> Fetched | None:
+        """One date's per-player, per-action-type NetPoints, as :meth:`get_daily` returns its file.
 
         A SECOND object for the same date, beside the one :meth:`get_daily`
         reads, and the only place the play-type split exists per game: the
@@ -103,16 +97,28 @@ class NetPointsDailyClient:
         corner 3s) for a single game.
 
         .. versionadded:: 2.1.0
+
+        .. versionchanged:: 7.0.0
+           Takes the version held and returns the version served with the data.
         """
-        key = f"NBA/netpts/{season_folder}/{date}_player.json"
+        return self._get(f"NBA/netpts/{season_folder}/{date}_player.json", version)
+
+    def _get(self, key: str, version: str | None) -> Fetched | None:
+        """One object of the bucket: asked for only if it is no longer ``version``.
+
+        The bucket answers a header-only or conditional request (measured
+        2026-12-15: 3,882 objects asked in 14 seconds) and refuses a listing,
+        so each object is asked for by name with the ``ETag`` held.
+        """
+        conditional = {"IfNoneMatch": version} if version else {}
         try:
-            obj = self._client().get_object(Bucket=BUCKET, Key=key)
+            obj = self._client().get_object(Bucket=BUCKET, Key=key, **conditional)
         except ClientError as exc:
-            if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "AccessDenied"):
+            code = exc.response.get("Error", {}).get("Code")
+            if code == NOT_MODIFIED:
                 return None
+            if code in ("NoSuchKey", "AccessDenied"):
+                return Fetched(None, None)
             raise
         body = obj["Body"].read()
-        if not body:
-            return None
-        rows: list[dict[str, Any]] = json.loads(body)
-        return rows
+        return Fetched(json.loads(body) if body else None, obj.get("ETag"))

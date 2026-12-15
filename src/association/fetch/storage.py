@@ -105,13 +105,47 @@ def write_rows(path: Path, rows: list[dict[str, Any]]) -> None:
         raise
 
 
-def mark_complete(path: Path) -> None:
-    """Write an empty sentinel marking a scope (e.g. one season+season_type)
-    as fully, verifiably fetched. Atomic like write_rows, for the same reason."""
+def mark_complete(path: Path, version: str | None = None) -> None:
+    """Write a sentinel marking a scope (e.g. one season+season_type) as
+    fully, verifiably fetched. Atomic like write_rows, for the same reason.
+
+    ``version`` is the source's own validator for what was fetched (an
+    ``ETag``), kept in the sentinel so the next fetch can ask the source
+    whether it still holds that version: :func:`completed_version` reads it
+    back. An empty sentinel says "fetched", never "current".
+
+    .. versionchanged:: 7.0.0
+       Takes the version fetched.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = _tmp_name(path)
-    tmp_path.touch()
+    tmp_path.write_text(version or "")
     os.replace(tmp_path, path)
+
+
+def completed_version(path: Path) -> str | None:
+    """The version a sentinel was marked complete with; None where there is no sentinel or it holds none.
+
+    .. versionadded:: 7.0.0
+    """
+    try:
+        return path.read_text() or None
+    except FileNotFoundError:
+        return None
+
+
+def holds_rows(path: Path, rows: list[dict[str, Any]]) -> bool:
+    """Whether the file at ``path`` already holds exactly ``rows`` as :func:`write_rows` would write them.
+
+    What lets a refetch of a file the source re-uploaded unchanged, or of a
+    league-wide file only one season of which moved, rewrite nothing: an
+    unwritten table is a table the warehouse does not reload.
+
+    .. versionadded:: 7.0.0
+    """
+    if not rows or not path.exists():
+        return False
+    return bool(pq.read_table(path).equals(pa.Table.from_pylist(_aligned(rows))))
 
 
 def is_complete(path: Path) -> bool:

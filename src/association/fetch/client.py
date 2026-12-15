@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit, urlunsplit
 
 from curl_cffi import requests as cf_requests
@@ -53,6 +53,7 @@ IMPERSONATE = "chrome124"
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 NOT_FOUND_STATUS = {400, 404}
 REFUSED_STATUS = 403
+NOT_MODIFIED_STATUS = 304
 
 #: The host a request is sent to instead once its own host has refused this client.
 #:
@@ -74,6 +75,21 @@ def _on_host(url: str, host: str) -> str:
     """``url`` with its host replaced by ``host``, everything else as it stood."""
     parts = urlsplit(url)
     return urlunsplit(parts._replace(netloc=host))
+
+
+class Fetched(NamedTuple):
+    """What a source served, with the version it served it as.
+
+    ``version`` is the source's own validator for the file (an ``ETag``),
+    kept beside what was written from it and handed back on the next fetch,
+    so an unchanged file is not downloaded again; ``data`` is None for a file
+    the source does not have.
+
+    .. versionadded:: 7.0.0
+    """
+
+    data: Any | None
+    version: str | None
 
 
 class ESPNClient:
@@ -249,13 +265,45 @@ class ESPNClient:
             log.warning("%s refused this client (403) - sending its requests to %s for the rest of this run", host, FALLBACK_HOSTS[host])
         return _on_host(url, FALLBACK_HOSTS[host])
 
+    def get_json_if_changed(self, url: str, version: str | None) -> Fetched | None:
+        """GET ``url`` unless the source still holds ``version``; None when it does.
+
+        ``version`` is the ``ETag`` an earlier fetch came with, sent back as
+        ``If-None-Match``: the source answers 304 with no body where the file
+        is the one already held, so a file that did not change costs a
+        round trip and no download. With no version held the file is fetched
+        whole. A file the source does not have is ``Fetched(None, None)``.
+
+        For a file the source rewrites in place (the NetPoints buckets: ESPN
+        recomputes past seasons and re-uploads them), where "fetched once" is
+        not "current". No fallback host: no host that serves such a file has one.
+
+        .. versionadded:: 7.0.0
+        """
+        resp = self._attempt(url, headers={"If-None-Match": version} if version else None)
+        if resp is None:
+            return Fetched(None, None)
+        if resp.status_code == NOT_MODIFIED_STATUS:
+            return None
+        return Fetched(resp.json() if resp.content else None, resp.headers.get("etag"))
+
     def _attempt_json(self, url: str, params: dict[str, Any] | None = None) -> Any | None:
-        """One GET of exactly ``url``, throttled and retried."""
+        """One GET of exactly ``url``, throttled and retried, decoded."""
+        resp = self._attempt(url, params)
+        if resp is None or not resp.content:
+            return None
+        return resp.json()
+
+    def _attempt(self, url: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None) -> cf_requests.Response | None:
+        """One GET of exactly ``url``, throttled and retried: the response, or None for a missing resource."""
+        # Headers are passed only where there are some, so the common request
+        # is the one this client has always sent.
+        extra: dict[str, Any] = {"headers": headers} if headers else {}
         last_exc = None
         for attempt in range(self.max_retries + 1):
             self._throttle()
             try:
-                resp = self.session.get(url, params=params, timeout=self.timeout)
+                resp = self.session.get(url, params=params, timeout=self.timeout, **extra)
             except Exception as exc:  # noqa: BLE001 - connection errors and timeouts, whose types vary by transport; retried
                 last_exc = exc
                 log.warning("request error (attempt %d) %s: %s", attempt + 1, url, exc)
@@ -268,11 +316,11 @@ class ESPNClient:
                 log.warning("status %d (attempt %d) %s", resp.status_code, attempt + 1, url)
                 self._sleep_backoff(attempt)
                 continue
+            if resp.status_code == NOT_MODIFIED_STATUS:
+                return resp
 
             resp.raise_for_status()
-            if not resp.content:
-                return None
-            return resp.json()
+            return resp
 
         if last_exc:
             raise last_exc

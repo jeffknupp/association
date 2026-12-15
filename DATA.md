@@ -297,6 +297,38 @@ likewise.
     resolve to nobody (Jaylin Williams and Brandon Williams, each a name two
     players share, are 6 of them) and are kept with a null `athlete_id`.
 
+### NetPoints season files are rewritten in place, past seasons included
+
+- **What:** the season-level NetPoints files are not final for a finished
+  season. Read again on 2026-12-15, the player totals and per-100 files and
+  the season fingerprints no longer held the figures fetched as 2023-24,
+  2024-25 and 2025-26 were played.
+- **Evidence:** against the rows on disk, the flat player file differed on
+  888 of 897 player-season rows of 2024, 900 of 905 of 2025 and 920 of 921
+  of 2026 (a median 1.7 to 2.2 NetPoints over the season, more than 5 on
+  721 rows, at most 52.1), and on none of 2019-2023 or 2027; the season
+  fingerprint differed for every matched player of 2024, 2025 and 2026 and
+  none before. The bucket's own headers: all nine fingerprint files last
+  modified 2026-10-21 within twenty seconds of each other (2026-27's on
+  2026-11-13, a month stale on 2026-12-15); the two flat player files
+  modified daily.
+- **How to tell without downloading:** both buckets answer a header-only
+  request and a conditional one (`If-None-Match` with the `ETag` held: 304
+  and no body). The per-game bucket's 3,882 objects were asked in 14
+  seconds; it refuses a listing. Their last-modified times: every per-game
+  file of 2018-19 to 2022-23 in October 2025, nearly every one of 2023-24
+  to 2025-26 in October 2026, and of 2026-27's 56 dates, 34 within four
+  days of the games and the rest up to 41 days after. A date's two objects
+  were modified within a minute of each other on all 1,700 dates holding
+  both. ESPN Analytics' team endpoint (`api/team-data`) serves no `ETag`
+  and answers a header-only request 404.
+- **How we handle it:** every NetPoints file is asked for on every pull by
+  the version held of it (`AGENTS.md`, "Working on the fetch path"), and
+  the team endpoint asked outright; a table is rewritten only where its
+  rows changed. Run on 2026-12-15 over 2019-2027: the three seasons above
+  rewritten, every other table unchanged, and a second pull downloaded and
+  wrote nothing.
+
 ### Per-game NetPoints: ESPN rewrites a date's file after it is published
 
 - **What:** a date's daily file is not final. Read again on 2026-12-14, the
@@ -315,8 +347,8 @@ likewise.
   Sacramento and Golden State in all three blocks, and the new table holds
   all 1,316 games of 2025-26 where the stored box tables hold 1,304.
 - **Does a refetch fix it?** Yes, for as long as ESPN leaves the file alone.
-  `data pull --refetch-net-points-daily` asks every date again (both
-  objects, nothing else) and was run on 2026-12-15 over all 1,940 dates.
+  Every date was asked again on 2026-12-15 (1,940 dates, both objects);
+  since then every pull asks for each by the version held (the entry above).
   After it: every game since 2018-19 has rows in all four per-game tables
   (2025-26: 1,316 of 1,316), and the file's two team blocks agree on all
   21,150 team-games. What moved against the rows fetched as the seasons

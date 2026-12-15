@@ -2,6 +2,7 @@
 completion-marker primitives."""
 
 from pathlib import Path
+from typing import Any
 
 import pyarrow.parquet as pq
 
@@ -127,3 +128,28 @@ def test_concurrent_writers_of_the_same_path_do_not_corrupt_it(tmp_path: Path) -
     assert pq.read_table(path).to_pylist() == rows
     # No scratch files left behind, whichever writer got there last.
     assert [p.name for p in path.parent.iterdir()] == [path.name]
+
+
+def test_a_marker_keeps_the_version_it_was_completed_with(tmp_path: Path) -> None:
+    """A marker that only says "fetched" cannot be checked against a source
+    that rewrites its files; one that holds the file's version can. A marker
+    with no version, as every marker written before versions were kept is,
+    reads as none - so its file is fetched whole once more."""
+    marker = tmp_path / "_done" / "date=2026-04-12.marker"
+    assert storage.completed_version(marker) is None
+    storage.mark_complete(marker)
+    assert storage.is_complete(marker)
+    assert storage.completed_version(marker) is None
+    storage.mark_complete(marker, '"79934ff8cda201fd379b317354e7a80e"')
+    assert storage.completed_version(marker) == '"79934ff8cda201fd379b317354e7a80e"'
+
+
+def test_holds_rows_says_whether_a_write_would_change_the_file(tmp_path: Path) -> None:
+    path = tmp_path / "t" / "f.parquet"
+    rows: list[dict[str, Any]] = [{"team_id": "1", "total": 1.5, "side": None}, {"team_id": "2", "total": None, "side": "Offense"}]
+    assert not storage.holds_rows(path, rows)  # no file
+    storage.write_rows(path, rows)
+    assert storage.holds_rows(path, [dict(row) for row in rows])
+    assert not storage.holds_rows(path, [{**rows[0], "total": 1.6}, rows[1]])
+    assert not storage.holds_rows(path, rows[:1])
+    assert not storage.holds_rows(path, [])
