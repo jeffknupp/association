@@ -136,6 +136,22 @@ before that commit needs re-checking against the current warehouse.
 - **Source:** ours.
 - **GitHub:** #470
 
+### A last word after "vs" that resolves to nothing is dropped: "kyrie stats last 10 games vs curry" answers his last 10 games against anyone
+- **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
+- **Evidence:** `lexicon.VERSUS_OR_AGAINST` needs white space after the versus word, so the opponent reader never sees a final word. "kyrie stats last 10 games vs curry": no companion is read, "curry" is unread and in no meaning class, the answer is fluent (the feed sample's FS017, graded wrong). "jalen duren last 6 games vs 76rs" answered the same way until `6c94e64c`; it is now refused as `unread_number`, whose sentence calls '76rs' a count.
+- **User sees:** a fluent answer over the wrong games ("vs curry"), or a refusal naming the wrong cause ("vs 76rs").
+- **Next step:** read the word a versus word leads at the end of the question as the opponent or the companion (Jeff's ruling 2026-10-18: "vs X" is the games both played); refuse an unresolved one by `opponent_not_read`.
+- **Priority:** P1 - a fluent answer past a named opponent.
+- **Source:** ours.
+
+### A misspelled month after "since" reads one season: "nikola jokic stats since januarary 2021" answers 2021 alone
+- **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
+- **Evidence:** the range rule needs the month spelled; with "januarary" the span reads season 2021, not 2021 on. "januarary" is unread and in no meaning class, so the answer is fluent.
+- **User sees:** a fluent answer over one season where a range was asked.
+- **Next step:** a near spelling of a month reads as the month (as a name's near spelling does), or the unread word after "since" is refused by `unread_date`.
+- **Priority:** P1 - a fluent narrower answer.
+- **Source:** ours.
+
 ## P2: misleading or incomplete
 
 ### "stats since 2014", "stats with the clippers", "nba stats" answer one combined line where the per-season rows were asked
@@ -1958,6 +1974,22 @@ those were found.
 - **Source:** ours (the build).
 - **GitHub:** #467
 
+### "3 point shots made" by a team in a quarter is read as points: the refusal blames the unread "3"
+- **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
+- **Evidence:** "most 3 point shots made by a team in a quarter in a playoff game": `MEASURE_GRAMMAR`'s `(?!.{0,20}shots?)` guard keeps the made-threes row off, the measure reads points, and the question is refused as `unread_number`/`unread_stat` over "3" and "shots".
+- **User sees:** a refusal naming the wrong missing thing.
+- **Next step:** let "3 point shots made" read 3PM; then the refusal, if one stands, is the quarter's (a team's single-quarter high has no reader).
+- **Priority:** P2 - wrong cause.
+- **Source:** ours.
+
+### A pattern with a wildcard gap claims the words in the gap
+- **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
+- **Evidence:** since `6c94e64c` a tagger's claim is its match. `TEAM_TOTAL` and `TOP_IN_A_GAME` were given named groups so only the words read are claimed; the other gapped patterns (`MEASURE_GRAMMAR`'s `.{0,12}` and `.{0,20}` rows among them) still claim whatever stands in the gap. The suite caught one ("nba most fga with 0 fgm single game": the 0 stopped being unread); nothing measures the rest.
+- **User sees:** nothing today; a number or stat word inside a gap would stop being unread, and an `unread_*` refusal would become a fluent answer.
+- **Next step:** sweep the lexicon for patterns with a gap and claim by named group; a test that fails on a pattern with a gap and no named group.
+- **Priority:** P2 - a silent path from a refusal to a fluent answer.
+- **Source:** ours.
+
 ## P3: refusal or gap
 
 ### A position group's log against a team reads the career or the current season by whether the model's position word is near one player's surname
@@ -3023,6 +3055,22 @@ those were found.
 - **Priority:** P3 - a small gap, unsaid.
 - **Source:** ESPN.
 - **GitHub:** #469
+
+### "on nov 22 since 2015-2024" reads the day in one season beside the range
+- **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
+- **Evidence:** "most points by a player on nov 22 since 2015-2024" reads the date 2023-11-22 and the range 2015-2024 together.
+- **User sees:** probably an answer over one day where the day in each season was asked; not graded.
+- **Next step:** measure what it answers; a day with a range of seasons is the situation of that day in every season.
+- **Priority:** P3 - unmeasured misreading.
+- **Source:** ours.
+
+### "martin luther king jr. day" leaves "jr" and "day" unread
+- **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
+- **Evidence:** the holiday pattern matches "martin luther king" only.
+- **User sees:** nothing (the holiday is read); the two words sit in `Reading.unread`.
+- **Next step:** widen the pattern to the holiday's full name.
+- **Priority:** P4 - an unread word of no meaning.
+- **Source:** ours.
 
 ## P4: tooling, docs, low impact
 

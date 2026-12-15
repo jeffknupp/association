@@ -2441,6 +2441,42 @@ with nothing to read fills the silence from its own weights), and more data
 
 
 
+75. **Phase 7 opened; step 1, one tokenizer (2026-12-15, `ec916a8a`, lane
+    `p7-tokens`).** Measured on `494c712a` over the 628: the taggers ran 7.7
+    to 16.4 times a question, `span.needed` 14.3 times, 74,853 probes in all
+    (119 a question). `lexicon.Token` and `lexicon.tokens`, built once in
+    `parse.read_route`, replaced five of the reader's white-space splits;
+    the others split inside a white-space word ("jokic's", "Tatum,Brown")
+    and readings depend on it, which is step 4's to settle. Corpus 628, feed
+    2,070 and readings 2,698 identical; 4,611 tests. Two fixes: "tyler herro
+    (last week)" is refused by its unread "last"; a refused career high
+    names a misspelled stat without stray quotes. Jeff's three calls settled
+    as proposed (`1232d934`).
+
+76. **Phase 7, step 2: a tagger's claim is what it matched (2026-12-15,
+    `6c94e64c`, lane `p7-claims`; sized by research
+    `stages/needed_delta.py`).** The probing added 171 words to the taggers'
+    own claims over the corpus and the feed and cut 1,200; the lane deleted
+    the eight `span.needed` calls in `parse._tagged`, each rule claiming the
+    words it reads, and `claims_ledger.py report` now fails only on a word
+    the reading depends on that nothing claims (corpus 0 questions, feed 32
+    held), the other direction held as counts per family. Bought: tagger
+    calls per question from 7.7-16.4 to 1.0-3.0, the reader 19.6 to 17.2 ms
+    a question (the lane's timing). Moved: one feed answer fluent to refused
+    ("jalen duren last 6 games vs 76rs" - the planned query held no
+    opponent), one refusal's facts. The lead's re-proof on `81c10bd2`
+    against a fresh `61a68884`: corpus 628 of 628, feed 2,068 of 2,070,
+    readings 2,696 of 2,698, keyed score 0 moved, `unread_meaning` 0 new and
+    0 cleared, 4,634 tests. Cost: a pattern with a wildcard gap claims the
+    gap's words (two fixed with named groups, the rest filed); the grammar's
+    side still has no claims but the probe's (step 3). 3 tests deleted, 0
+    moved. Asked the same day, the feed sample's 142 not-right answers by
+    cause (research `yardstick-v2/feed-sample/classify_not_right.py`, the
+    lead's reading of each grader's reason): 46 read right and answered
+    incompletely, 36 a wording the patterns miss, 20 no shape, 18 a default,
+    16 a name, 6 the data - and 44 of the 142 have moved since they were
+    graded, so the sample's 66.0% is stale.
+
 ## AGENTS.md's provenance, folded 2026-10-14
 
 Phase 5, step 7 (Jeff's call, 2026-10-14) compacted `AGENTS.md` to its rules: each rule a short
