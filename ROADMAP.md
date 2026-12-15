@@ -1011,6 +1011,17 @@ and any family of 2 whose claims change what `Reading.defaulted` refuses).
    forms (capitalized mid-sentence, beside a given name on record, after a
    versus or companion word) are a starting list, to be measured on the
    2,698 readings before the step is cut and brought back with its counts.
+   *Measured 2026-12-15* (`~/association-research/stages/classed_names.py`
+   over the readings at `494c712a`): a month, weekday, period or measure
+   word is read into a name in 3 of the 2,698 readings, all three a stat
+   word kept as an absent companion ("most fga without fgm", twice;
+   "without threes", #449), and of the 3,101 players on record two hold a
+   month word (Sean May, Jan Vesely) and none a measure word. So the guard
+   lists already hold the populations, the rule can be the simple one - a
+   classed token is a name only beside another word of that player's name -
+   and step 4's worth is the lists and guards it deletes and the three
+   companions it refuses rightly, not answers moved. The step's size
+   should be judged on that.
 3. *At step 5 - the line count.* D22 requires the net count to fall. The
    lexicon is 30% of the reader and is mostly word lists that stay; the
    honest target is the machinery (`span.py`'s probing, `GrammarText`, the
