@@ -940,7 +940,7 @@ def _tagged(
     # of a matchup's career.
     claims = (
         *split.claims,
-        *needed(question, period.claims, lambda q: period_under(asked, read_period(q)).period, outside="period", gives_up=True),
+        *period.claims,
         *needed(question, cuts.claims, lambda q: _tagged_cuts(cuts_under(asked, read_cuts(q, cuts_context), split=split.split)), outside="cuts", gives_up=True),
         *needed(question, window.claims, lambda q: window_under(asked, read_window(_tagged_window_words(q, asked, cuts_context, split.split), window_context)).window, outside="window", gives_up=True),
         # The qualifier's over the question as typed, its words blanked in the rest.
