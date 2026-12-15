@@ -29,7 +29,10 @@ from __future__ import annotations
 import functools
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 from association.nba.season import current_season
 
@@ -4297,11 +4300,12 @@ name the model copied is matched back to (``parse._as_typed``).
 # Reading states the words nothing claimed (``Reading.unread``) by the same
 # rule the ledger counts them by, and the ledger is the check from outside
 # that the two agree.
-CONTENT_TOKEN = re.compile(r"\S+")
-"""A word as the content rule counts one: a run of anything but white space
-(:func:`content_tokens`).
+TOKEN = re.compile(r"\S+")
+"""A token (:class:`Token`): a run of anything but white space - the one
+answer to "what are the words of this question" (:func:`tokens`). The same
+words ``str.split`` gives, since both read white space as Unicode does.
 
-.. versionadded:: 6.0.0
+.. versionadded:: 7.0.0
 """
 CONTENT_EDGE = re.compile(r"^[^\w%+']+|[^\w%+']+$")
 """The punctuation a counted word is read without, at either end: a comma,
@@ -4376,15 +4380,89 @@ missing here accounts for no word.
 """
 
 
-def content_tokens(question: str) -> list[tuple[int, int, str]]:
-    """Each white-space-separated word of ``question`` as ``(start, end,
-    the word lowercased with its leading and trailing punctuation
-    dropped)`` - ``start`` and ``end`` the whole word's characters,
-    punctuation included.
+TokenKind = Literal["word", "number", "ordinal", "year", "figure", "possessive", "month", "weekday", "period", "stat", "versus"]
+"""What a token is, lexically (:attr:`Token.kinds`, a set: "2026" is a
+number and a year): a word (it holds a letter), a number ("20", "20+",
+"45%"), an ordinal ("4th", "first"), a year ("2026", "2023-24"), a slashed
+or dotted figure ("1/26/20", "3.5"), a possessive ("curry's", "knicks'"),
+and the closed word classes the lexicon holds a list of - a month
+(:data:`MEANING_MONTH_WORDS`), a weekday (:data:`SITUATION_WEEKDAY`), a
+period word (:data:`PERIOD_GUARD`), a stat word (:data:`STAT_WORDS`) and a
+versus word (:data:`VERSUS_OR_AGAINST_WORD`). A kind says what the token's
+characters are, never what the question asks by them ("may" is a month).
 
-    .. versionadded:: 6.0.0
+.. versionadded:: 7.0.0
+"""
+
+_TOKEN_NUMBER = re.compile(r"[0-9]+[+%]?")
+_TOKEN_ORDINAL = re.compile(r"[0-9]+(?:st|nd|rd|th)")  # codespell:ignore nd - an ordinal suffix
+_TOKEN_YEAR = re.compile(r"(?:19|20)[0-9]{2}(?:-(?:[0-9]{2}|(?:19|20)[0-9]{2}))?")
+_TOKEN_FIGURE = re.compile(r"[0-9]+(?:[/.][0-9]+)+")
+# Either apostrophe, before the punctuation that ends the token: "curry's",
+# "knicks'", "Curry\u2019s?" - read off the characters as typed, since the
+# content rule drops a typographic apostrophe at a word's end.
+_TOKEN_POSSESSIVE = re.compile(r"(?<=\w)(?:['\u2019][sS]|[sS]['\u2019])(?=[^\w%+']*$)")
+_TOKEN_LETTER = re.compile(r"[^\W\d_]")
+
+
+@dataclass(frozen=True)
+class Token:
+    """One token of a question (:func:`tokens`): where it stands, as typed,
+    its word and what it is.
+
+    .. versionadded:: 7.0.0
     """
-    return [(found.start(), found.end(), CONTENT_EDGE.sub("", found.group()).lower()) for found in CONTENT_TOKEN.finditer(question)]
+
+    #: Where the token starts in the question, punctuation included.
+    start: int
+    #: Where it ends: ``question[start:end]`` is :attr:`text`.
+    end: int
+    #: The token as typed.
+    text: str
+    #: The token lowercased with its leading and trailing punctuation dropped
+    #: (:data:`CONTENT_EDGE` - never a percent sign, a plus or a straight
+    #: apostrophe): the word the content rule counts, "" where nothing but
+    #: punctuation stands.
+    word: str
+    #: What it is (:data:`TokenKind`).
+    kinds: frozenset[TokenKind]
+
+
+def tokens(question: str) -> tuple[Token, ...]:
+    """The tokens of ``question``, in order: each run of anything but white
+    space (:data:`TOKEN`) with its characters, its word and its kinds. Built
+    once per question by the parser (``parse.read_route``) and handed to
+    what reads the words.
+
+    .. versionadded:: 7.0.0
+    """
+    return tuple(_token(found.start(), found.end(), found.group()) for found in TOKEN.finditer(question))
+
+
+def _token(start: int, end: int, text: str) -> Token:
+    """The token ``text`` standing at ``start``-``end``."""
+    word = CONTENT_EDGE.sub("", text).lower()
+    return Token(start, end, text, word, _token_kinds(text, word))
+
+
+def _token_kinds(text: str, word: str) -> frozenset[TokenKind]:
+    """What the token ``text`` (its word ``word``) is (:data:`TokenKind`)."""
+    kinds: set[TokenKind] = set()
+    checks: tuple[tuple[TokenKind, bool], ...] = (
+        ("word", _TOKEN_LETTER.search(word) is not None),
+        ("number", _TOKEN_NUMBER.fullmatch(word) is not None),
+        ("ordinal", _TOKEN_ORDINAL.fullmatch(word) is not None or word in ORDINAL_PERIODS),
+        ("year", _TOKEN_YEAR.fullmatch(word) is not None),
+        ("figure", _TOKEN_FIGURE.fullmatch(word) is not None),
+        ("possessive", _TOKEN_POSSESSIVE.search(text) is not None),
+        ("month", word in MEANING_MONTH_WORDS),
+        ("weekday", SITUATION_WEEKDAY.fullmatch(word) is not None),
+        ("period", PERIOD_GUARD.fullmatch(word) is not None),
+        ("stat", STAT_WORDS.fullmatch(word) is not None),
+        ("versus", VERSUS_OR_AGAINST_WORD.fullmatch(word) is not None),
+    )
+    kinds.update(kind for kind, holds in checks if holds)
+    return frozenset(kinds)
 
 
 def without_possessive(word: str) -> str:
@@ -4413,15 +4491,19 @@ def read_by_the_model(word: str, names: tuple[str, ...] | list[str], stat: str) 
     return bool(pattern and pattern.fullmatch(bare))
 
 
-def content_words(question: str, names: tuple[str, ...] | list[str], stat: str) -> list[tuple[int, int, str]]:
-    """The words of ``question`` a reading has to account for
-    (:func:`content_tokens`): not a function word (:data:`CONTENT_STOPWORDS`),
-    and not read by the model (:func:`read_by_the_model`, over ``names`` and
-    ``stat``).
+def content_words(words: Sequence[Token], names: tuple[str, ...] | list[str], stat: str) -> list[Token]:
+    """The tokens of a question (:func:`tokens`) a reading has to account
+    for: a word left once its punctuation is dropped (:attr:`Token.word`),
+    not a function word (:data:`CONTENT_STOPWORDS`), and not read by the
+    model (:func:`read_by_the_model`, over ``names`` and ``stat``).
 
     .. versionadded:: 6.0.0
+
+    .. versionchanged:: 7.0.0
+       Takes the question's tokens and returns the tokens kept: it took the
+       question and split it itself, returning ``(start, end, word)``.
     """
-    return [(start, end, word) for start, end, word in content_tokens(question) if word and without_possessive(word) not in CONTENT_STOPWORDS and not read_by_the_model(word, names, stat)]
+    return [token for token in words if token.word and without_possessive(token.word) not in CONTENT_STOPWORDS and not read_by_the_model(token.word, names, stat)]
 
 
 CONTENT_SPACES = re.compile(r"\s+")
@@ -4450,14 +4532,18 @@ PRESENCE_WORDS = re.compile(r"\b(with|without|when|while)\b", re.IGNORECASE)
 """
 
 
-def unread_words(question: str, claimed: list[tuple[int, int]], names: tuple[str, ...] | list[str], stat: str) -> tuple[str, ...]:
-    """The content words of ``question`` (:func:`content_words`) no stretch
-    of ``claimed`` touches - each ``(start, end)`` the characters a reader
-    rule consumed - in the question's order: what the reading did not read.
+def unread_words(words: Sequence[Token], claimed: list[tuple[int, int]], names: tuple[str, ...] | list[str], stat: str) -> tuple[str, ...]:
+    """The content words of a question's tokens (:func:`content_words`) no
+    stretch of ``claimed`` touches - each ``(start, end)`` the characters a
+    reader rule consumed - in the question's order: what the reading did
+    not read.
 
     .. versionadded:: 6.0.0
+
+    .. versionchanged:: 7.0.0
+       Takes the question's tokens (:func:`tokens`) in place of the question.
     """
-    return tuple(word for start, end, word in content_words(question, names, stat) if not any(first < end and last > start for first, last in claimed))
+    return tuple(token.word for token in content_words(words, names, stat) if not any(first < token.end and last > token.start for first, last in claimed))
 
 
 # --- The unread words that carry a meaning ----------------------------------

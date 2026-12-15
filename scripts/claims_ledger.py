@@ -139,8 +139,9 @@ def content_words(question: str, names: list[str], stat: str) -> list[tuple[int,
     the reading settled on) - the package's rule (``lexicon.content_words``),
     which the Reading's own ``unread`` is counted by."""
     from association.query.lexicon import content_words as rule
+    from association.query.lexicon import tokens
 
-    return rule(question, names, stat)
+    return [(token.start, token.end, token.word) for token in rule(tokens(question), names, stat)]
 
 
 def _probed(record: dict[str, Any]) -> dict[str, Any]:

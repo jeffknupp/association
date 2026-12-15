@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from association.query.lexicon import content_tokens, content_words
+from association.query.lexicon import content_words, tokens
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "claims_ledger.py"
 
@@ -31,7 +31,7 @@ ledger = _load()
 
 def test_one_word_is_deleted_and_the_gap_closed() -> None:
     question = "jokic points  in the last 10 games"
-    spans = {word: (start, end) for start, end, word in content_tokens(question)}
+    spans = {token.word: (token.start, token.end) for token in tokens(question)}
     assert ledger.without(question, *spans["10"]) == "jokic points in the last games"
     assert ledger.without(question, *spans["jokic"]) == "points in the last 10 games"
     assert ledger.without(question, *spans["games"]) == "jokic points in the last 10"
@@ -43,7 +43,7 @@ def test_the_ledger_counts_by_the_rule_the_reading_states_its_unread_words_by() 
     same words."""
     question = "How many threes did Steph Curry's team make against the Celtics in the playoffs?"
     names, stat = ["Steph Curry", "Celtics"], "threePointFieldGoalsMade"
-    assert ledger.content_words(question, names, stat) == content_words(question, names, stat)
+    assert ledger.content_words(question, names, stat) == [(token.start, token.end, token.word) for token in content_words(tokens(question), names, stat)]
 
 
 def test_a_name_the_reading_settled_on_counts_as_read() -> None:
