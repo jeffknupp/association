@@ -2456,7 +2456,7 @@ with nothing to read fills the silence from its own weights), and more data
 76. **Phase 7, step 2: a tagger's claim is what it matched (2026-12-15,
     `6c94e64c`, lane `p7-claims`; sized by research
     `stages/needed_delta.py`).** The probing added 171 words to the taggers'
-    own claims over the corpus and the feed and cut 1,200; the lane deleted
+    own claims over the corpus and the feed and cut 1,194; the lane deleted
     the eight `span.needed` calls in `parse._tagged`, each rule claiming the
     words it reads, and `claims_ledger.py report` now fails only on a word
     the reading depends on that nothing claims (corpus 0 questions, feed 32

@@ -143,6 +143,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** read the word a versus word leads at the end of the question as the opponent or the companion (Jeff's ruling 2026-10-18: "vs X" is the games both played); refuse an unresolved one by `opponent_not_read`.
 - **Priority:** P1 - a fluent answer past a named opponent.
 - **Source:** ours.
+- **GitHub:** #560
 
 ### A misspelled month after "since" reads one season: "nikola jokic stats since januarary 2021" answers 2021 alone
 - **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
@@ -151,6 +152,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a near spelling of a month reads as the month (as a name's near spelling does), or the unread word after "since" is refused by `unread_date`.
 - **Priority:** P1 - a fluent narrower answer.
 - **Source:** ours.
+- **GitHub:** #561
 
 ## P2: misleading or incomplete
 
@@ -1981,6 +1983,7 @@ those were found.
 - **Next step:** let "3 point shots made" read 3PM; then the refusal, if one stands, is the quarter's (a team's single-quarter high has no reader).
 - **Priority:** P2 - wrong cause.
 - **Source:** ours.
+- **GitHub:** #562
 
 ### A pattern with a wildcard gap claims the words in the gap
 - **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
@@ -1989,6 +1992,7 @@ those were found.
 - **Next step:** sweep the lexicon for patterns with a gap and claim by named group; a test that fails on a pattern with a gap and no named group.
 - **Priority:** P2 - a silent path from a refusal to a fluent answer.
 - **Source:** ours.
+- **GitHub:** #563
 
 ## P3: refusal or gap
 
@@ -3063,6 +3067,7 @@ those were found.
 - **Next step:** measure what it answers; a day with a range of seasons is the situation of that day in every season.
 - **Priority:** P3 - unmeasured misreading.
 - **Source:** ours.
+- **GitHub:** #564
 
 ### "martin luther king jr. day" leaves "jr" and "day" unread
 - **Found:** 2026-12-15, lane p7-claims (Phase 7, step 2), on the feed.
@@ -3071,6 +3076,7 @@ those were found.
 - **Next step:** widen the pattern to the holiday's full name.
 - **Priority:** P4 - an unread word of no meaning.
 - **Source:** ours.
+- **GitHub:** #565
 
 ## P4: tooling, docs, low impact
 
