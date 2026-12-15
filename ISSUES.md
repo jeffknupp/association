@@ -3024,6 +3024,7 @@ those were found.
 - **Next step:** have the fallback refuse a game already claimed by its own Eastern date, or skip a date none of whose games are on disk.
 - **Priority:** P4.
 - **Source:** ours.
+- **GitHub:** #556
 
 ### The season line's empty read is not typed as a refusal
 - **Found:** 2026-10-23, lane p6-stats
