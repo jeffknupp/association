@@ -2525,7 +2525,10 @@ def measure_under(asked: PointShape | None, words: MeasureWords, context: Measur
     # words ("ts%" is the grammar's key and the advanced metric's word).
     distinct = tuple(dict.fromkeys(claim for claim in claims if claim.end > claim.start))
     if key is None and unit is None and how is None and of_wins is None and side is None and shot_value is None and not beside:
-        return MeasureRead(None, distinct)
+        # No measure stands: a stat word a rule read on the way and a later
+        # one dropped ("compare luka and sga in netpts", whose comparison
+        # reads the whole line) is a stat the reading did not use, unread.
+        return MeasureRead(None, ())
     catalog_key, whose, keyed_side, keyed_how, category = key_of(key)
     whose, distinct = _measure_whose(asked, words, catalog_key, whose, distinct)
     measure = Measure(

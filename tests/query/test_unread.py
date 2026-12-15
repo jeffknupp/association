@@ -243,3 +243,12 @@ def test_a_number_in_the_gap_of_a_single_games_high_stays_unread(con: duckdb.Duc
     reading = _read(con, "nba most fga with 0 fgm single game")
     assert reading.span.career
     assert reading.defaulted is not None and reading.defaulted.kind == "unread_number"
+
+
+def test_a_stat_a_comparison_reads_past_stays_unread(con: duckdb.DuckDBPyConnection) -> None:
+    """A comparison reads the whole line, so a stat it names is dropped
+    after a rule read it: no measure stands, and the stat stays unread
+    rather than claimed by the rule that read it on the way."""
+    reading = _read(con, "compare embiid and maxey in netpts", ["embiid", "maxey"], "netpoints")
+    assert reading.measure is None
+    assert "netpts" in reading.unread
