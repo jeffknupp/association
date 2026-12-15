@@ -943,7 +943,7 @@ def _tagged(
     # family's name - the possessive of "curry's last game", the "record"
     # of a matchup's career.
     claims = (
-        *needed(question, split.claims, lambda q: read_split(q, companions).split, outside="split", gives_up=True),
+        *split.claims,
         *needed(question, period.claims, lambda q: period_under(asked, read_period(q)).period, outside="period", gives_up=True),
         *needed(question, cuts.claims, lambda q: _tagged_cuts(cuts_under(asked, read_cuts(q, cuts_context), split=split.split)), outside="cuts", gives_up=True),
         *needed(question, window.claims, lambda q: window_under(asked, read_window(_tagged_window_words(q, asked, cuts_context, split.split), window_context)).window, outside="window", gives_up=True),

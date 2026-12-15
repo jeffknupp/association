@@ -74,8 +74,8 @@ def read_split(question: str, conditions: tuple[Companion, ...] = ()) -> SplitRe
     if len(found) != 1:
         return SplitRead(None, ())
     name, match = found[0]
-    split, side = _split_side(name, blanked)
-    claims = [Claim(match.start(), match.end(), "split")] + ([Claim(side.start(), side.end(), "split")] if side is not None else [])
+    split, sides = _split_side(name, blanked)
+    claims = [Claim(match.start(), match.end(), "split"), *(Claim(side.start(), side.end(), "split") for side in sides)]
     return SplitRead(_as_split(split), tuple(claims))
 
 
@@ -94,21 +94,21 @@ def _split_blanked(question: str, conditions: tuple[Companion, ...]) -> str:
     return blanked
 
 
-def _split_side(split: str, question: str) -> tuple[str, re.Match[str] | None]:
+def _split_side(split: str, question: str) -> tuple[str, tuple[re.Match[str], ...]]:
     """``split``, narrowed to the half the question names where it names
-    one - ``"starter"`` or ``"bench"`` for a question about one half, with
-    the words that named it; the category otherwise, both halves named or a
-    split with no halves. "Jrue holiday last 50 games as a starter" is a log
-    of his starts; "starting vs coming off the bench" is the splits
-    question."""
+    one - ``"starter"`` or ``"bench"`` for a question about one half; the
+    category otherwise, both halves named or a split with no halves - with
+    the words of each half it read, which decided it. "Jrue holiday last 50
+    games as a starter" is a log of his starts; "starting vs coming off the
+    bench" is the splits question, both halves read."""
     if split != "starter_bench":
-        return split, None
+        return split, ()
     starter, bench = lexicon.STARTER_WORDS.search(question), lexicon.BENCH_WORDS.search(question)
     if starter is not None and bench is None:
-        return "starter", starter
+        return "starter", (starter,)
     if bench is not None and starter is None:
-        return "bench", bench
-    return split, None
+        return "bench", (bench,)
+    return split, tuple(side for side in (starter, bench) if side is not None)
 
 
 def _as_split(split: str | None) -> Split | None:
