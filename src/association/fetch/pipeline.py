@@ -159,6 +159,7 @@ class Pipeline:
         include_net_points_daily: bool = False,
         force: bool = False,
         workers: int = 1,
+        refetch_net_points_daily: bool = False,
     ):
         # client may be None for local-only use (e.g. `data check --offline`,
         # which never calls a network-touching method like event_ids_for).
@@ -167,6 +168,10 @@ class Pipeline:
         self.include_pbp = include_pbp
         self.include_net_points_daily = include_net_points_daily
         self.force = force
+        # ESPN rewrites a date's NetPoints file after publishing it (DATA.md),
+        # so a marker says "fetched", never "final": this asks every date
+        # again and nothing else, where ``force`` refetches every game too.
+        self.refetch_net_points_daily = refetch_net_points_daily
         self.workers: int = max(1, workers)
         self.glossary: dict[str, dict[str, Any]] = {}
         self._net_points_daily_client: DailyNetPointsFetcher | None = None
@@ -905,7 +910,9 @@ class Pipeline:
 
         .. versionchanged:: 7.0.0
            Also writes the first object's team rows by action type,
-           ``net_points_team_game_fingerprint``.
+           ``net_points_team_game_fingerprint``. With
+           ``refetch_net_points_daily`` every date is asked again, done or
+           not.
         """
         if self._net_points_daily_client is None:
             self._net_points_daily_client = NetPointsDailyClient()
@@ -925,7 +932,7 @@ class Pipeline:
             """One date's two objects, each behind its own marker - the unit
             of work a worker takes, and the unit a re-run skips."""
             season = dates_and_seasons[date]
-            unsettled = date >= settled_before
+            again = self.force or self.refetch_net_points_daily or date >= settled_before
             # A date whose rows all fail to resolve writes no parquet at all
             # (write_rows([]) is a no-op), so a MARKER rather than file
             # existence is what stops it being re-fetched forever - the same
@@ -936,8 +943,8 @@ class Pipeline:
             # disk is asked once more for this half and leaves the box rows
             # as they are.
             team_marker = self._p("_net_points_daily_teams_done", f"date={date}.marker")
-            box_due = self.force or unsettled or not storage.is_complete(box_marker)
-            team_due = self.force or unsettled or not storage.is_complete(team_marker)
+            box_due = again or not storage.is_complete(box_marker)
+            team_due = again or not storage.is_complete(team_marker)
             if box_due or team_due:
                 data = client.get_daily(date, season_folder=season - 1)
                 if box_due:
@@ -951,7 +958,7 @@ class Pipeline:
                     storage.mark_complete(team_marker)
 
             skill_marker = self._p("_net_points_daily_skills_done", f"date={date}.marker")
-            if self.force or unsettled or not storage.is_complete(skill_marker):
+            if again or not storage.is_complete(skill_marker):
                 skill_rows = parse.parse_net_points_daily_players(
                     client.get_daily_players(date, season_folder=season - 1),
                     date,

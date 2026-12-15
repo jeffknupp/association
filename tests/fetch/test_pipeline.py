@@ -1553,6 +1553,44 @@ def test_a_dates_team_rows_by_action_type_are_backfilled_beside_box_rows_left_al
     assert fake_daily.calls == []
 
 
+def test_a_refetch_asks_every_date_again_and_rewrites_what_espn_rewrote(tmp_path: Path) -> None:
+    """ESPN rewrites a date's file after publishing it: the team rows of
+    2024-25 fetched as the season was played no longer matched the file two
+    years on, and a game the first fetch did not find was in it. With
+    ``refetch_net_points_daily`` a date long marked done is asked again, both
+    objects, and its tables hold the file as it is now; without it the
+    markers stand."""
+    _write_games_fixture(
+        tmp_path,
+        [{"event_id": "1", "season": 2026, "season_type": 2, "date": "2026-04-12T22:00Z", "home_team_id": "18", "away_team_id": "30"}],
+    )
+    _write_players_fixture(tmp_path, [{"athlete_id": "9", "display_name": "Test Player"}])
+    teams = {TEAMS_URL: {"sports": [{"leagues": [{"teams": [{"team": {"id": "18", "abbreviation": "NY"}}]}]}]}}
+
+    def pull(two_pointers: float, refetch: bool) -> FakeDailyClient:
+        pipeline = Pipeline(FakeClient(dict(teams)), tmp_path, refetch_net_points_daily=refetch)
+        pipeline.fetch_teams()
+        box = {"player_box": [{"tmName": "NYK", "displayName": "Test Player", "tNetPts": 3.0}], "team_box": [{"tmName": "NYK", "netPts2s": two_pointers}]}
+        fake_daily = FakeDailyClient({"2026-04-12": box}, {"2026-04-12": [{"deanAbbrev": "NYK", "displayName": "Test Player", "actionType": "2pt", "oNetPts": two_pointers}]})
+        pipeline._net_points_daily_client = fake_daily
+        pipeline.fetch_net_points_daily()
+        return fake_daily
+
+    def stored() -> tuple[float, float]:
+        team = pq.read_table(tmp_path / "net_points_team_game" / "season=2026" / "date=2026-04-12.parquet").to_pylist()
+        skill = pq.read_table(tmp_path / "net_points_player_game_fingerprint" / "season=2026" / "date=2026-04-12.parquet").to_pylist()
+        return team[0]["net_pts_2pt"], skill[0]["o_net_pts"]
+
+    pull(1.2657, refetch=False)
+    assert stored() == (1.2657, 1.2657)
+    unasked = pull(2.3565, refetch=False)
+    assert (unasked.calls, unasked.skill_calls) == ([], [])
+    assert stored() == (1.2657, 1.2657)
+    asked = pull(2.3565, refetch=True)
+    assert asked.calls == asked.skill_calls == ["2026-04-11", "2026-04-12"]
+    assert stored() == (2.3565, 2.3565)
+
+
 def test_a_recent_date_is_asked_again_though_its_marker_says_done(tmp_path: Path) -> None:
     """ESPN publishes a date's NetPoints the morning after. A pull run the
     afternoon of 2026-12-13 found nothing for that night's games, marked the

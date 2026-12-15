@@ -161,6 +161,13 @@ def data() -> None:
     "boto3's Cognito credential exchange (see fetch/netpoints_client.py) and matches players by exact "
     "display-name (ambiguous/unmatched names are left unresolved, not guessed).",
 )
+@click.option(
+    "--refetch-net-points-daily",
+    is_flag=True,
+    help="With --include-net-points-daily (which it implies): ask again for EVERY date's per-game NetPoints files, done or "
+    "not, and rewrite their tables - every date on disk, whatever --seasons says. ESPN rewrites a date's file after "
+    "publishing it, so rows fetched when a season was played go out of date; nothing else is refetched, unlike --force.",
+)
 @click.option("--rate-limit", type=float, default=5.0, show_default=True, help="Max requests/second against ESPN, across all workers")
 @click.option(
     "--workers",
@@ -181,6 +188,7 @@ def data_pull(
     db_path: str,
     include_pbp: bool,
     include_net_points_daily: bool,
+    refetch_net_points_daily: bool,
     rate_limit: float,
     workers: int,
     force: bool,
@@ -206,7 +214,8 @@ def data_pull(
         client,
         data_dir_path,
         include_pbp=include_pbp,
-        include_net_points_daily=include_net_points_daily,
+        include_net_points_daily=include_net_points_daily or refetch_net_points_daily,
+        refetch_net_points_daily=refetch_net_points_daily,
         force=force,
         workers=workers,
     )

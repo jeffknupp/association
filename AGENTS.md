@@ -1398,7 +1398,8 @@ again while any of them is missing from disk. A date's daily file is two
 halves under two markers (its box rows; a team's offense by action type,
 `net_points_team_game_fingerprint`), and ESPN rewrites a date's file after
 publishing it (`DATA.md`): a table read later from the same file can
-disagree with one read earlier.
+disagree with one read earlier, and `data pull --refetch-net-points-daily`
+asks every date again (both objects, nothing else) to bring them level.
 
 **The preseason is fetched only when asked for and never loaded.**
 `--season-types 1` writes exhibition games to the tree; `warehouse.build`
