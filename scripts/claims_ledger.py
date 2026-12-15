@@ -60,6 +60,12 @@ from typing import Any
 RECORDED_DIR = Path.home() / "association-research" / "parser-greenfield"
 DEFAULT_RECORDED = tuple(RECORDED_DIR / name for name in ("normalizer_qwen2.5_3b.jsonl", "normalizer_corpus_qwen2.5_3b.jsonl", "normalizer_paraphrases_qwen2.5_3b.jsonl"))
 DEFAULT_TODAY = "2026-09-30"
+# The warehouse a run reads unless told otherwise: the one frozen at the end
+# of 2025-26 (scripts/freeze_warehouse.py), never the live one. The pinned day
+# and the live warehouse stopped agreeing once it held 2026-27 games: "the
+# past two seasons" read three, and a career gained games no key had seen
+# (ISSUES.md #558). A worktree has no copy: pass --db-path.
+FROZEN_DB = Path("nba-2026-09-30.duckdb")
 FEED_RECORDED = Path.home() / "association-research" / "stages" / "feed_recorded.jsonl"
 HELD_PATH = Path(__file__).resolve().with_name("ledger_held.json")
 """The counts the report holds each whole population to (``corpus``, the
@@ -196,6 +202,8 @@ def _reader(db_path: Path) -> Any:
 
 def run(args: argparse.Namespace) -> int:
     """Read every recorded question whole and with each content word deleted."""
+    if not args.db_path.exists():
+        sys.exit(f"{args.db_path}: no such warehouse - build the frozen one (scripts/freeze_warehouse.py) or pass --db-path")
     os.environ["ASSOCIATION_TODAY"] = args.today
     import association
     from association.query.normalizer import NORMALIZER_STATS
@@ -514,7 +522,7 @@ def main() -> int:
     run_parser = commands.add_parser("run", help="measure which words each recorded question's reading depends on")
     run_parser.add_argument("out", type=Path)
     run_parser.add_argument("--recorded", type=Path, nargs="+", default=list(DEFAULT_RECORDED), help="recorded normalizer replies (jsonl)")
-    run_parser.add_argument("--db-path", type=Path, default=Path("nba.duckdb"))
+    run_parser.add_argument("--db-path", type=Path, default=FROZEN_DB, help="the warehouse to read (default: the one frozen at the end of 2025-26)")
     run_parser.add_argument("--today", default=DEFAULT_TODAY, help="the date the run reads as (ASSOCIATION_TODAY)")
     run_parser.add_argument("--match", action="append", help="only questions containing this text (repeatable)")
     run_parser.add_argument("--feed", action="store_const", dest="recorded", const=[FEED_RECORDED], help=f"read the feed questions instead ({FEED_RECORDED})")

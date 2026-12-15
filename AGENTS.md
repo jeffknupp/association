@@ -169,6 +169,9 @@ The rules:
      answer. It is the one that sees an answer move on a question the
      corpus does not hold.
 
+  Every one of them reads the frozen warehouse, `nba-2026-09-30.duckdb`
+  ("Data gotchas"): the keys are that day's, and the live warehouse grows.
+
   Three things to hold to:
   - **Run the "before" tree, not a stored file.** The baseline is
     `PYTHONPATH=<before>/src ... run before.jsonl`; the first line of each
@@ -1603,6 +1606,20 @@ others).
   `ASSOCIATION_TODAY`: the stage snapshots, every research harness and the
   test suite (`tests/conftest.py`) pin 2026-09-30, and a new harness does
   the same. (history)
+- **A harness that pins the date reads the frozen warehouse,
+  `nba-2026-09-30.duckdb`, never the live one** (Jeff, 2026-12-15). The pin
+  holds "this season" at 2026 and cannot hide rows: once the live warehouse
+  held 2026-27 games, "the past two seasons" read three, careers gained
+  games no key had seen, and a rookie's surname moved a reading with no
+  code changed (`ISSUES.md` #557). `scripts/stage_snapshots.py`,
+  `scripts/claims_ledger.py` and the research harnesses default to it (a
+  worktree passes `--db-path`); `scripts/freeze_warehouse.py` builds it
+  from the tree through one season with the ordinary loader, its
+  `--overlay` holding the NetPoints tables as they stood before ESPN
+  rewrote them (`data/frozen-2026-09-30/overlay/README.md`). It reproduces
+  `live_parser33` on all 277 wordings but the order of rows no statement
+  orders. What a new season does to an answer is measured on the live
+  warehouse, on purpose, with the day unpinned.
 - **NetPoints tables disagree about `season_type`.** `net_points_player`
   has its own *string* column (`net_points_season_type`, "Regular
   Season"); `net_points_player_game` and
