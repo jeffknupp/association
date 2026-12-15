@@ -859,7 +859,7 @@ def test_the_grammars_read_the_companions_the_windows_and_the_dates_as_the_tagge
         ("What was the sixers record with/without embiid this season?", ["sixers", "embiid"], PRESENCE_SPLIT, ("without embiid", "companion")),
         ("What was the sixers record this season when maxey scored 20+ points?", ["sixers", "maxey"], LINE_RECORD, ("when maxey", "companion")),
         ("randle last 10 game log vs lakers", ["randle", "lakers"], PLAYER_LOG, ("last 10 game", "window")),
-        ("since 1/26/20, what are the towns home records including playoffs against the spurs?", ["towns", "spurs"], PLAYER_LOG, ("since 1/26/20", "situation")),
+        ("since 1/26/20, what are the towns home records including playoffs against the spurs?", ["towns", "spurs"], PLAYER_LOG, ("since 1/26/20,", "situation")),
         # The opponent's nickname is no team whose half is asked (#367): with
         # no player read, the words ask for no shape.
         ("miles bridges stats vs raptors second half", ["raptors"], None, ("vs raptors", "opponent")),

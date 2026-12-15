@@ -213,3 +213,15 @@ def test_a_patterns_gap_is_no_word_it_read(con: duckdb.DuckDBPyConnection) -> No
     unread."""
     reading = _read(con, "how many points has zzyzx scored for the celtics this season", ["celtics"], "points")
     assert "zzyzx" in reading.unread
+
+
+def test_a_taggers_claim_takes_the_punctuation_of_its_last_word(con: duckdb.DuckDBPyConnection) -> None:
+    """A pattern matches characters ("in march" of "in march,"); the
+    grammar claims the whole token "march,": the tagger's claim is widened
+    over the token's punctuation, so the two are one word read twice, folded,
+    never two claims joined."""
+    question = "in march, how many career games did embiid play"
+    reading = _read(con, question, ["embiid"])
+    first = reading.claims[0]
+    assert (question[first.start : first.end], first.what) == ("in march,", "situation")
+    assert not any("+" in claim.what for claim in reading.claims)

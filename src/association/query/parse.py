@@ -941,7 +941,7 @@ def _tagged(
     claims = (
         *split.claims,
         *period.claims,
-        *needed(question, cuts.claims, lambda q: _tagged_cuts(cuts_under(asked, read_cuts(q, cuts_context), split=split.split)), outside="cuts", gives_up=True),
+        *cuts.claims,
         *needed(question, window.claims, lambda q: window_under(asked, read_window(_tagged_window_words(q, asked, cuts_context, split.split), window_context)).window, outside="window", gives_up=True),
         # The qualifier's over the question as typed, its words blanked in the rest.
         *needed(typed, kept.claims, lambda q: minimum_under(asked, read_minimum(q)).minimum, outside="minimum", gives_up=True),
@@ -949,7 +949,26 @@ def _tagged(
         *measure.claims,
         *needed(question, span.claims, lambda q: _tagged_span(asked, q, settled, window=window.window, cuts=cuts, implied=implied), outside="span", gives_up=True),
     )
-    return scope, claims, _tagged_decisions(span, question, scope)
+    return scope, _tagged_whole_words(claims, lexicon.tokens(typed)), _tagged_decisions(span, question, scope)
+
+
+def _tagged_whole_words(claims: tuple[Claim, ...], words: tuple[lexicon.Token, ...]) -> tuple[Claim, ...]:
+    """Each tagger's claim widened over the punctuation of the tokens it
+    touches: a pattern matches characters ("in march" of "in march,"), and
+    the grammar's claims are whole tokens - so a claim that stopped short of
+    a token's comma reads as overlapping theirs where it is the same word.
+    Only punctuation: a token the claim holds part of a word of
+    ("lakers(2022-2023)") keeps the claim to the characters it read."""
+    widened: list[Claim] = []
+    for claim in claims:
+        start, end = claim.start, claim.end
+        for token in words:
+            if token.start < start < token.end and not any(char.isalnum() for char in token.text[: start - token.start]):
+                start = token.start
+            if token.start < end < token.end and not any(char.isalnum() for char in token.text[end - token.start :]):
+                end = token.end
+        widened.append(Claim(start, end, claim.what) if (start, end) != (claim.start, claim.end) else claim)
+    return tuple(widened)
 
 
 def _tagged_decisions(span: SpanRead, question: str, scope: Reading) -> tuple[Decision, ...]:
@@ -974,12 +993,6 @@ def _tagged_window_words(question: str, asked: PointShape | None, context: CutsC
     is no other family's value, so its words are blanked ("vs top 3 teams"
     is no window of the last 3 games, ISSUES.md #400)."""
     return _blanked(question, cuts_under(asked, read_cuts(question, context), split=split).unread_situation())
-
-
-def _tagged_cuts(read: CutsRead) -> tuple[Cuts, int | None, int | None, bool]:
-    """What the cuts tagger writes into the reading: the cuts, and the
-    seasons a dated range opens and ends at, which the span tagger reads."""
-    return read.cuts, read.dated_since, read.dated_until, read.dated_both
 
 
 def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, side: str | None, shot_value: int | None, fields: tuple[str, ...]) -> MeasureContext:
