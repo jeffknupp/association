@@ -6,9 +6,15 @@ whether the reading moved - checks the Reading's own list from outside."""
 
 from __future__ import annotations
 
+import dataclasses
+import json
+import re
+from pathlib import Path
+
 import duckdb
 import pytest
 
+from association.query import lexicon
 from association.query.entities import names_of
 from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
 from association.query.parse import grammar_text, read_route
@@ -334,3 +340,49 @@ def test_a_companions_phrase_is_claimed_as_read_and_no_word_beside_it(con: duckd
     reading = _read(con, beside, ["sixers", "embiid"])
     assert [beside[c.start : c.end] for c in reading.claims if c.what == "companion"] == ["when embiid"]
     assert {"shoots", "ft"} <= set(reading.unread)
+
+
+def _lexicon_patterns() -> list[re.Pattern[str]]:
+    """Every compiled pattern the lexicon holds, by its own constants: a
+    pattern, or one inside a tuple, a mapping or a row's fields."""
+    found: dict[int, re.Pattern[str]] = {}
+    seen: set[int] = set()
+
+    def walk(value: object, depth: int) -> None:
+        if id(value) in seen or depth > 6:
+            return
+        seen.add(id(value))
+        if isinstance(value, re.Pattern):
+            found[id(value)] = value
+        elif isinstance(value, dict):
+            for each in [*value.keys(), *value.values()]:
+                walk(each, depth + 1)
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            for each in value:
+                walk(each, depth + 1)
+        elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+            for field in dataclasses.fields(value):
+                walk(getattr(value, field.name, None), depth + 1)
+
+    for name, value in vars(lexicon).items():
+        if not name.startswith("__"):
+            walk(value, 0)
+    return list(found.values())
+
+
+def test_a_pattern_with_its_wildcards_grouped_matches_what_the_pattern_matches() -> None:
+    """A claim is read off the pattern rewritten with each wildcard as a
+    group (``lexicon._gapped``, a rewrite of the regex's SOURCE): a rewrite
+    that moved a match would hand back no claim, or another's, with nothing
+    said. Every pattern the rewrite changes finds the same matches over
+    every reader case's question as the pattern it was written from."""
+    questions = [case["question"] for case in json.loads((Path(__file__).parent / "reader_cases.json").read_text())]
+    rewritten = [(pattern, re.compile(lexicon._gapped(pattern.pattern), pattern.flags)) for pattern in _lexicon_patterns() if lexicon._gapped(pattern.pattern) != pattern.pattern]
+    assert len(rewritten) > 50, "the walk found the lexicon's gapped patterns"
+    matches = 0
+    for pattern, gapped in rewritten:
+        for question in questions:
+            extents = [found.span() for found in pattern.finditer(question)]
+            assert [found.span() for found in gapped.finditer(question)] == extents, (pattern.pattern, question)
+            matches += len(extents)
+    assert matches > 1000, "the questions exercise the rewritten patterns"
