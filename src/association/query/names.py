@@ -147,6 +147,28 @@ def spelled_words(name: str) -> list[str]:
     return [word.lower() for word in _split_letters(name, _ascii_letter)]
 
 
+def initials_joined(name: str) -> str:
+    """``name`` with each dotted run of initials written as one word -
+    "P.J. Washington" as "PJ Washington", "A.C. Green" as "AC Green" - the
+    way a question types it: nobody writes the dots, and the index's split
+    (:func:`sql_words`) reads "P.J." as two one-letter words no typed word
+    equals. ``name`` itself where it holds no such run. The one spelling the
+    index holds beyond the SQL it replaced.
+
+    .. versionadded:: 7.0.0
+    """
+    return " ".join(_initials_joined_word(word) for word in name.split(" "))
+
+
+def _initials_joined_word(word: str) -> str:
+    """``word`` without its dots where it is a run of two or more single
+    letters each followed by a dot ("P.J.", "A.C.") - else ``word``."""
+    letters = word.split(".")
+    if word.count(".") < 1 or not all(len(letter) <= 1 for letter in letters) or sum(map(len, letters)) < 2 or not all(letter.isalpha() for letter in letters if letter):
+        return word
+    return "".join(letters)
+
+
 def distance(one: str, other: str) -> int:
     """DuckDB's ``damerau_levenshtein(one, other)``: the unrestricted
     Damerau-Levenshtein distance, over the two strings' UTF-8 bytes - which is
@@ -200,7 +222,9 @@ class PlayerIndex:
         for row, (_athlete_id, name) in enumerate(rows):
             if name is None:
                 continue  # NULL matches nothing in any of the SQL this replaces
-            for word in dict.fromkeys(sql_words(name)):
+            # A dotted run of initials is matched as typed too ("pj"), beside
+            # its letters (initials_joined).
+            for word in dict.fromkeys((*sql_words(name), *sql_words(initials_joined(name)))):
                 by_word.setdefault(word, []).append(row)
             for word in dict.fromkeys(spelled_words(name)):
                 by_spelling.setdefault(word.encode(), []).append(row)

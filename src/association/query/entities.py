@@ -1294,10 +1294,14 @@ def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_
     # left that tie to the engine, whose order for it depended on which rows
     # were being sorted.
     index = checked_players(players)
+    # A dotted run of initials matches as typed too: "pj washington" is P.J.
+    # Washington (names.initials_joined).
     rows = [
-        (athlete_id, name, all(_starts_a_word(name, t) for t in tokens))
+        (athlete_id, name, any(all(_starts_a_word(spelled, t) for t in tokens) for spelled in spellings))
         for athlete_id, name in index.rows
-        if name is not None and all(_ilike(name, f"%{_literal(t)}%", index.ascii_only) for t in tokens)
+        if name is not None
+        for spellings in [dict.fromkeys((name, names.initials_joined(name)))]
+        if any(all(_ilike(spelled, f"%{_literal(t)}%", index.ascii_only) for t in tokens) for spelled in spellings)
     ]
     rows.sort(key=lambda row: (not row[2], row[1]))
     if limit is not None:

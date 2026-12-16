@@ -100,6 +100,10 @@ def con() -> duckdb.DuckDBPyConnection:
             # is a whole word of one unrelated real player - ISSUES.md #123.
             ("26", "Kareem Rush"),
             ("27", "Chaz Lanier"),
+            # Initials written with dots, which nobody types: "pj washington".
+            ("28", "P.J. Washington"),
+            ("29", "P.J. Tucker"),
+            ("30", "Darius Washington"),
         ],
     )
     c.execute("CREATE TABLE teams (team_id VARCHAR, display_name VARCHAR, abbreviation VARCHAR)")
@@ -1516,3 +1520,15 @@ def test_two_ordinary_words_of_one_name_in_a_row_stand_as_the_name(con: duckdb.D
     con.executemany("INSERT INTO players VALUES (?, ?)", [("92", "Jimmy Butler III")])
     assert _read(con, "jimmy butler nba finals stats").players == ("Jimmy Butler III",)
     assert _read(con, "butler stats this season").players == ()
+
+
+def test_a_name_with_dotted_initials_is_read_as_typed_without_the_dots(con: duckdb.DuckDBPyConnection) -> None:
+    """ "pj washington" is P.J. Washington: the index splits "P.J." into two
+    one-letter words no typed word equals, so the name was read by its
+    surname alone, which two players share (the feed sample's FS274). Two
+    letters are a name only beside the rest of one player's name, in its
+    order: "pj" alone is either P.J."""
+    players = players_of(con)
+    assert subject.players_named_in(players, "average PJ Washington last 29 games") == ["P.J. Washington"]
+    assert subject.players_named_in(players, "washington pj stats") == []
+    assert subject.players_named_in(players, "pj stats this season") == []

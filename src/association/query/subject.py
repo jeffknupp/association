@@ -2483,6 +2483,11 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
                 index += size
                 break
             if any(len(w) < 3 for w in span):
+                initialed = _players_named_in_initials(players, span)
+                if initialed is not None:
+                    found.append(initialed)
+                    index += size
+                    break
                 continue
             near = _players_named_in_near(players, words[index : index + lexicon.MAX_NAME_WORDS]) if size == 1 else None
             if near is not None:
@@ -2516,6 +2521,24 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
         if name not in seen:
             seen.append(name)
     return seen
+
+
+def _players_named_in_initials(players: names.PlayerIndex, span: list[str]) -> str | None:
+    """The one player ``span`` - two words or more, one of them two letters
+    and none shorter - names as his name's own words in their order: "pj
+    washington" (P.J. Washington, his initials typed as one word,
+    :func:`~association.query.names.initials_joined`), "cj mccollum". A
+    two-letter word is no name alone ("vs", "of"), and only beside the rest
+    of one player's name, as typed, is it his."""
+    if len(span) < 2 or any(len(w) < 2 for w in span):
+        return None
+    rows = _exact_name_span(players, span)
+    if len(rows) != 1:
+        return None
+    wanted = [w.casefold() for w in span]
+    spelled = [w.casefold() for w in _words(names.initials_joined(rows[0].name))]
+    in_order = any(spelled[at : at + len(wanted)] == wanted for at in range(len(spelled) - len(wanted) + 1))
+    return rows[0].name if in_order else None
 
 
 def _players_named_in_possessive(span: list[str]) -> str | None:
@@ -3062,7 +3085,7 @@ def _subject_claims_player(question: str, tokens: list[tuple[str, int, int]], pl
     question types them, a curated nickname, its initials - or, where no
     word of the name stands as typed, each word's nearest near spelling
     within the entity index's budget (a typo the index read as him)."""
-    words = [_fold(m.group(0)).casefold() for m in lexicon.WORD_RUN.finditer(player)]
+    words = [_fold(m.group(0)).casefold() for spelled in dict.fromkeys((player, names.initials_joined(player))) for m in lexicon.WORD_RUN.finditer(spelled)]
     held = [text in words for text, _, _ in tokens]
     if not any(held):
         near = [

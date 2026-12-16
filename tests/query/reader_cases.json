@@ -63609,7 +63609,7 @@
      "field": "kind",
      "before": null,
      "after": "player",
-     "reason": "model players the question supports ['RJ Barrett']"
+     "reason": "question names players ['RJ Barrett']; model players the question supports ['RJ Barrett']"
     },
     {
      "stage": "subject",
