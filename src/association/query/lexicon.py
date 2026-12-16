@@ -5411,6 +5411,7 @@ ABSENT_FACTS: tuple[
             "betting line",
             "player efficiency rating",
             "double team",
+            "a figure less one of its parts",
         ],
         re.Pattern[str],
     ],
@@ -5489,6 +5490,17 @@ ABSENT_FACTS: tuple[
     # or tracking is fetched, and "jalen brown vs pacer playoff double team"
     # answered his line over the games, the words unread.
     ("double team", re.compile(r"\bdouble[\s-]?team(?:ed|s|ing)?\b", re.IGNORECASE)),
+    # "most ppg without threes": a figure with one of its own parts left out
+    # (points less the threes), which nothing computes - never games without
+    # a teammate named "threes" (ISSUES.md #449: read as Tree Rollins). Not
+    # "without fgm" after a shot count, which asks the games with none made.
+    (
+        "a figure less one of its parts",
+        re.compile(
+            r"\b(?:without|excluding|minus|not\s+counting)\s+(?:free[\s-]+throws?|fts?|threes|3s|3[\s-]*pointers?|three[\s-]*pointers?|dunks|layups)\b",
+            re.IGNORECASE,
+        ),
+    ),
     (
         "betting line",
         re.compile(r"\bats\b|\bagainst\s+the\s+spread\b|\b(?:point\s+)?spreads?\b|\bover\s*[/-]\s*under\b|\bo/u\b|\bunderdogs?\b|\bmoney\s?lines?\b|\bbetting\b", re.IGNORECASE),
@@ -5508,7 +5520,8 @@ reads the first into the ``fact_not_read`` cause before any point
 .. versionadded:: 6.0.0
 
 .. versionchanged:: 7.0.0
-   An age asked outright, a player efficiency rating and a double team.
+   An age asked outright, a player efficiency rating and a double team;
+   a figure less one of its parts ("most ppg without threes").
 """
 # Points scored one way - off turnovers, on second chances, on the fast
 # break, in the paint - each a figure of its own that its last word is not:

@@ -520,3 +520,19 @@ def test_quarters_named_together_are_refused_before_any_reader(con: duckdb.DuckD
     refusal = by_question("lebron stats vs heat excluding 4th quarter", PLAYER_LINE, con)
     assert refusal is not None and refusal.text.startswith("'excluding 4th quarter' names quarters together")
     assert by_question("lebron stats vs heat in the 4th quarter", PLAYER_LINE, con) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "words"),
+    [("most ppg without threes", "without threes"), ("most ppg excluding free throws", "excluding free throws"), ("Aaron holiday most 2pt fieldgoals without threes", "without threes")],
+)
+def test_a_figure_less_one_of_its_parts_is_refused_as_a_fact_nothing_computes(con: duckdb.DuckDBPyConnection, question: str, words: str) -> None:
+    """ISSUES.md #449: "without threes" after a points figure leaves a part
+    of the figure out - nothing computes that - and was read as games
+    without a teammate (Tree Rollins), refused as a span nothing reads.
+    "without fgm" after a shot count is not it: that asks the games with
+    none made."""
+    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=PLAYER_RANKING, subject=Subject("everyone")), tokens(question))
+    assert cause is not None and cause.kind == "fact_not_read" and cause.facts == {"fact": "a figure less one of its parts", "words": words}
+    assert "is not computed here" in refusal_result(cause).text
+    assert _reading_from_route_refused(players_of(con), teams_of(con), "nba most fga without fgm", Reading(asked=PLAYER_RANKING, subject=Subject("everyone")), tokens("x")) is None
