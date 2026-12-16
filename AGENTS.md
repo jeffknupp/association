@@ -633,7 +633,15 @@ for what follows, the third the one first got wrong:
   *whole word* of exactly one player's name (a substring reads "highest
   scoring game" as Jaron Blossomgame, a word boundary reads "with" as Jeff
   Withey, a one-letter span reads the "s" of "Jokic's" as John S.
-  Williams). A name the question never held never reaches the subject's
+  Williams), and a word of a closed class - a month, a weekday, a period,
+  a stat or a versus word (the parser's token kinds, `subject._classed`) -
+  is a name only beside another word of that player's name ("sean may",
+  never "in may"; Jeff's call 2). A run of two words or more that is one
+  player's name in order is his and no team's ("pj washington" is no
+  Wizards; `_players_in_full`), and dotted initials are read typed as one
+  word ("pj", `names.initials_joined`). The subject reading reads the
+  parser's tokens (`lexicon.Token.parts`), never a tokenizer of its own. A
+  name the question never held never reaches the subject's
   players (`parse._read_route_players`): it rides on `Reading.misread`, and
   `apply_subject` replaces it from the question's names where the count is
   exact (`Subject.supported`) or reports it for the by-name refusal. A
@@ -1028,12 +1036,16 @@ by its `PointShape` key. The populations record the typed Reading
   - **A name is read by its position in the phrase** (`_name_segments`: the
     words after the keyword, split at "and", "or" and commas, ended by a
     word no name holds), not by the model having copied it.
-  - **An absence keeps a name nobody resolves, as typed** - refused by that
-    name downstream, since dropping it would answer the games he played
-    too. A player who PLAYED has to be one the reading found: an ordinary
-    word is a name there only when it stands alone ("with green", never
-    "with best shooting"), and a near spelling counts only for a word that
-    is no ordinary word and is near exactly one player.
+  - **A name nobody resolves is kept as typed, never dropped** - refused
+    by that name downstream or asked about, since dropping it answers the
+    condition as though nobody had been named (Jeff, 2026-12-16). An
+    absence keeps any name. For any other role a word is kept where it is
+    shaped like nothing but a name ("with jb", "when ... and beel played";
+    `subject._companion_names_unplaced`): no ordinary word, no team's word,
+    no word of a closed class, none a number follows. Words of a closed
+    class alone name nobody in any role ("without fgm", "without threes":
+    `_classed`). Not after a versus word, where a team's misspelling
+    stands as often.
   - **"with and without X" is the split over X**, read from its "without".
   - **"vs X" on a subject's games is the games both played** (Jeff's
     ruling, 2026-10-18): never the subject's games against X's team. A

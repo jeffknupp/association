@@ -727,7 +727,7 @@ def _routed_names(index: names.NameIndex, scope: Filtered, question: str, words:
     routed = [p for p in _routed_player_slots(scope) + ([opponent_player] if opponent_player else []) + ([team_slot] if team_slot else []) if not _is_a_team(index, p) and not _not_a_name(p)]
     # A name the question holds only by a word its grammar holds there (a
     # month in a date, "best") is one the question never named.
-    supported = [p for p in routed if question_supports(p, question) and not _named_only_by_a_common_word(question, words, p)]
+    supported = [p for p in routed if question_supports(p, question) and not _named_only_by_a_common_word(words, p)]
     return supported, [p for p in routed if p not in supported]
 
 
@@ -779,7 +779,7 @@ def _spellings(players: names.PlayerIndex, question: str, words: list[tuple[str,
     out: dict[str, str] = {}
     for name in routed:
         derived = question_derived_player(players, question, name)
-        if derived is not None and derived.name != name and not _named_only_by_a_common_word(question, words, derived.name):
+        if derived is not None and derived.name != name and not _named_only_by_a_common_word(words, derived.name):
             # A respelling read from a word the grammar holds in its place
             # is none: "curry best shooting night" never spells the model's
             # "Stephen Curry" as Travis Best (ISSUES.md #486).
@@ -2990,7 +2990,7 @@ def player_named_on_a_team_only_question(
     if _has_a_real_team(teams, who, season, question):
         return None
     words = _question_words(_tokens_of(question, tokens))
-    named = [name for name in players_named_in(players, question) if not _named_only_by_a_team_word(teams, question, name) and not _named_only_by_a_common_word(question, words, name)]
+    named = [name for name in players_named_in(players, question) if not _named_only_by_a_team_word(teams, question, name) and not _named_only_by_a_common_word(words, name)]
     return named[0] if len(named) == 1 else None
 
 
@@ -3291,11 +3291,11 @@ def _team_traces(teams: names.TeamIndex, team: Entity) -> set[str]:
     return carried
 
 
-def _named_only_by_a_common_word(question: str, words: list[tuple[str, int, int]], player: str) -> bool:
+def _named_only_by_a_common_word(words: list[tuple[str, int, int]], player: str) -> bool:
     """Whether every place the question holds a word of ``player``'s name
     is a word the question's grammar holds there - the homograph rule,
     read once for every reader of the subject's names (ISSUES.md #342,
-    #486): a month in a calendar day or before its year ("may 10th 2019"
+    #486): a word of a closed class, a month above all ("may 10th 2019"
     is no Sean May, "jan 3 2019" no Jan Vesely; :func:`_words_the_grammar_holds`),
     or an ordinary word known to collide with a real surname wherever it
     stands (:data:`lexicon.COMMON_WORDS_THAT_NAME_PLAYERS`: "best" is no
@@ -3306,29 +3306,21 @@ def _named_only_by_a_common_word(question: str, words: list[tuple[str, int, int]
     .. versionadded:: 4.4.0
     """
     named = {w.casefold() for w in _words(player)}
-    held = _words_the_grammar_holds(question, words)
+    held = _words_the_grammar_holds(words)
     places = [(start, end) for word, start, end in words if word in named]
     return bool(places) and all(place in held for place in places)
 
 
-def _words_the_grammar_holds(question: str, words: list[tuple[str, int, int]]) -> frozenset[tuple[int, int]]:
-    """The places (start, end) of the question's words that hold a sense
-    of its grammar no name can take there: a month written in a calendar
-    day, each end of a range of days among them
-    (:data:`~association.query.lexicon.CALENDAR_DATE`), or in a month the
-    games are narrowed to - "in may", "march 2026" (the month a
-    :data:`~association.query.lexicon.SITUATION` ends on) - and every word
-    of :data:`~association.query.lexicon.COMMON_WORDS_THAT_NAME_PLAYERS`."""
-    held: set[tuple[int, int]] = set()
-    for match in lexicon.CALENDAR_DATE.finditer(question):
-        held.add(match.span("month"))
-    for match in lexicon.SITUATION.finditer(question):
-        # "in may", "march 2026": the month the situation ends on.
-        inside = [word for word in words if match.start() <= word[1] and word[2] <= match.end()]
-        if inside and inside[-1][0] in lexicon.MEANING_MONTH_WORDS:
-            held.add((inside[-1][1], inside[-1][2]))
-    held.update((start, end) for word, start, end in words if word in lexicon.COMMON_WORDS_THAT_NAME_PLAYERS)
-    return frozenset(held)
+def _words_the_grammar_holds(words: list[tuple[str, int, int]]) -> frozenset[tuple[int, int]]:
+    """The places (start, end) of the question's words that no name takes
+    alone: a word of a closed class (:func:`_classed` - a month, a weekday,
+    a period, a stat or a versus word: "may 10th 2019" is no Sean May, "jan
+    3 2019" no Jan Vesely, "in may" none either; Jeff's call 2, Phase 7) and
+    every word of :data:`~association.query.lexicon.COMMON_WORDS_THAT_NAME_PLAYERS`.
+    A name holding one is still read where another of its words stands
+    beside it ("sean may stats in may 2008"): :func:`_named_only_by_a_common_word`
+    asks that EVERY place of the name be held."""
+    return frozenset((start, end) for word, start, end in words if word in lexicon.COMMON_WORDS_THAT_NAME_PLAYERS or _classed(word))
 
 
 def _named_only_by_a_team_word(teams: names.TeamIndex, question: str, player: str) -> bool:
