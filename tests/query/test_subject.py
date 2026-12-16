@@ -486,20 +486,23 @@ def test_a_player_filed_as_the_opponent_is_checked_like_the_subject(con: duckdb.
 def test_a_supported_name_stays_as_the_model_spelled_it(con: duckdb.DuckDBPyConnection) -> None:
     """A near spelling ("embid" - the model corrected the surname and
     invented the given name; resolution then suggests rather than this
-    replacing a half-supported name), initials ("jb") and a curated nickname
-    ("The Answer") each support a model's name, and a question with no
-    model's name has nothing to check."""
+    replacing a half-supported name), initials ("jb") and a curated
+    abbreviation ("AI") each support a model's name, and a question with no
+    model's name has nothing to check. An epithet ("The Glove") is no key
+    and supports nothing (Jeff, 2026-12-16)."""
 
     for question, asked, scope in (
         ("compare sga and embid", PLAYER_COMPARISON, Reading(who=Who(kind="pair", players=("Shai Gilgeous-Alexander", "Jemel Embiid")))),
         ("compare jb and embiid", PLAYER_COMPARISON, Reading(who=Who(kind="pair", players=("Jaylen Brown", "Joel Embiid")))),
-        ("Show me The Answer's avg points", PLAYER_LINE, Reading(who=Who(kind="player", players=("Allen Iverson",)))),
+        ("Show me AI's avg points", PLAYER_LINE, Reading(who=Who(kind="player", players=("Allen Iverson",)))),
         ("how many points did Luka average?", PLAYER_LINE, Reading(who=Who(kind="player", players=("Luka Doncic",)))),
         ("who led the league in scoring?", PLAYER_RANKING, Reading(measure=measure_of("points"))),
     ):
         after, decisions, dropped, _ = _applied(con, question, asked, scope)
         assert (decisions, dropped) == ([], []), question
         assert after == scope, question
+    _, _, dropped, _ = _applied(con, "Show me The Glove's avg points", PLAYER_LINE, Reading(who=Who(kind="player", players=("Allen Iverson",))))
+    assert dropped == ["Allen Iverson"]
 
 
 def test_a_position_phrase_or_a_filler_word_handed_as_the_player_is_not_a_player(con: duckdb.DuckDBPyConnection) -> None:

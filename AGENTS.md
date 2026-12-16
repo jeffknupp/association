@@ -649,11 +649,33 @@ for what follows, the third the one first got wrong:
   alone; `find_players` applies the nickname table first. The cut runs on
   the model's own spelling, before the reading respells it. (history)
 - **When it cannot be repaired, say so by name** - a refusal that names the
-  player, not the plain refusal for want of a reading. Refuse only where
-  the answer would be about that player (`reading.PLAYER_ASKS`): a stray
-  name on a question about two teams' meetings changes no answer. (history:
-  the fall-through agent that drew a fingerprint for a player who does not
-  exist.)
+  player, not the plain refusal for want of a reading. Refuse where the
+  answer would be about that player (`reading.PLAYER_ASKS`), or where a
+  word of the question stands unread (`Reading.unread`), which the name may
+  have stood for ("lakers record with the brow" answered the Lakers' whole
+  record); a stray name on a fully read question about two teams' meetings
+  changes no answer. A span the model copied verbatim that names nobody -
+  two words or more, none a team's, a stat's, a closed class's or one the
+  question's own words read a player from ("the glove") - is kept as typed
+  and refused by its name (`parse._slots_from_names_unknown`), never
+  dropped. (history: the fall-through agent that drew a fingerprint for a
+  player who does not exist.)
+
+**The nickname table holds abbreviations and short forms of a name, never
+an epithet** (Jeff, 2026-12-16; `entities.PLAYER_NICKNAMES`): "sga", "kat",
+"cp3", "t-mac", "mpj", "steph", "bron", "wemby". An abbreviation is a key
+only where it is unambiguous within basketball ("jb", "cj", "jjj" are each
+two active players, and stay out); a key of three letters or more is the
+initials of no other player active in the latest season, and the two-letter
+ones that are ("ad", "kd", "kg") are held by name
+(`scripts/check_nicknames.py`, `DELIBERATE_INITIALS`). A key is read in
+every position a name is read - the subject, after a versus word, after
+"with" and "without" (`tests/query/test_nickname_positions.py`); one
+spelled with a digit, a dot or a hyphen is read where it stands. The few
+epithets left are kept for cause, each with the answer its removal
+produced written beside it: an epithet removed is proved to refuse or ask
+in every position, with the model's name for it and with it copied
+verbatim.
 
 **A model drops names, not only invents them.** The reading takes the names
 from the question itself, so a reply that drops the second name still draws

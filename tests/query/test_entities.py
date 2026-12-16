@@ -444,7 +444,11 @@ def test_a_first_name_one_player_owns_resolves_but_a_shared_surname_still_asks(c
 
 
 def test_nicknames_are_found_in_the_question_as_whole_words(con: duckdb.DuckDBPyConnection) -> None:
+    # An epithet is no key (Jeff, 2026-12-16): only abbreviations and short
+    # forms of the name are, and the two epithets kept for cause.
+    assert nicknames_in("Show me The Glove's avg points") == []
     assert nicknames_in("Show me The Answer's avg points") == ["Allen Iverson"]
+    assert nicknames_in("Show me AI's avg points") == ["Allen Iverson"]
     assert nicknames_in("Compare SGA and Wemby") == ["Shai Gilgeous-Alexander", "Victor Wembanyama"]
     # Substrings must not count, or "ant" matches Durant and Antetokounmpo.
     assert nicknames_in("show me the notebook") == []
@@ -452,7 +456,7 @@ def test_nicknames_are_found_in_the_question_as_whole_words(con: duckdb.DuckDBPy
     # A key ending in a non-word character still needs a boundary after it.
     assert nicknames_in("what are A.I.'s numbers") == ["Allen Iverson"]
     # "OG" is Anunoby's own given name, the same shape as "Ja" and "Ant"; "ant
-    # man" is a two-word key, matched the same way "chef curry" is.
+    # man" is a two-word key, kept for cause (entities.py says why).
     assert nicknames_in("OG last 15 home games") == ["OG Anunoby"]
     assert nicknames_in("ant man log vs portland") == ["Anthony Edwards"]
 

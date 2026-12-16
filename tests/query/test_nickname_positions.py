@@ -13,8 +13,8 @@ from reader_cases import read, warehouse
 
 from association.query.entities import PLAYER_NICKNAMES
 
-# Read by nobody in some position: a four-word epithet, which leaves the
-# table with the other epithets (Jeff, 2026-12-16).
+# Read by nobody in some position: a four-word epithet whose "half" is a
+# period word, kept in the table for cause (entities.py says why).
 UNREAD = {"half man half amazing"}
 
 POSITIONS = ("{key} stats this season", "nikola jokic game log vs {key}", "celtics record with {key}", "celtics record without {key}")

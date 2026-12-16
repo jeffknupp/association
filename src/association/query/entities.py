@@ -225,11 +225,27 @@ def _entities(index: names.PlayerIndex, rows: list[int]) -> list[Entity]:
     return [Entity(id=str(index.rows[row][0]), name=str(index.rows[row][1])) for row in rows]
 
 
-# Curated shorthand -> the player it unambiguously means. NOT the prominence
-# tiebreak that was measured and rejected: that ranked every candidate by
-# minutes or points, which also resolved "Brown" and "Mitchell" - names no
-# query can reliably carry on their own. This is an explicit, auditable list,
-# and a name absent from it still gets the clarifying question.
+# Curated shorthand -> the player it unambiguously means: an abbreviation
+# of the name ("sga", "kat", "cp3", "t-mac") or a short form of it ("steph",
+# "bron", "wemby", "book"), never an epithet (Jeff's ruling, 2026-12-16:
+# "the glove", "greek freak", "black mamba" left the table). An epithet is
+# words a reader has to know the player to read, and a model that knows them
+# copies his name anyway; read as a key, it is a name the question never
+# spelled. A question carrying only an epithet is refused or asked about by
+# name, never answered about someone the words do not name.
+#
+# NOT the prominence tiebreak that was measured and rejected: that ranked
+# every candidate by minutes or points, which also resolved "Brown" and
+# "Mitchell" - names no query can reliably carry on their own. This is an
+# explicit, auditable list, and a name absent from it still gets the
+# clarifying question.
+#
+# An abbreviation is a key only where it is unambiguous within basketball:
+# "mpj", "kcp" are; "jb", "cj", "jjj", "tj" are not (each is the initials or
+# the given name of two players active in one season) and stay out. A key of
+# three letters or more is the initials of no other player active in the
+# latest season; the two-letter ones that are ("ad", "kd", "kg", "mj", "vc",
+# "ai") are held by name in `scripts/check_nicknames.py`.
 #
 # A shorthand may take a token another player owns ("melo" is also Fab Melo's
 # surname, "russ" also Russ Smith's) when one player dominates that shorthand
@@ -245,33 +261,22 @@ def _entities(index: names.PlayerIndex, rows: list[int]) -> list[Entity]:
 # Confirmed against the warehouse: every value matches exactly one row in
 # `players`, and no key is a name token belonging only to someone else. Re-run
 # `python scripts/check_nicknames.py` after editing.
-#
-# Sourced from Wikipedia's "List of nicknames in basketball", filtered to
-# players the warehouse actually has - it starts at 1993-94, so Bird, Kareem
-# and Dr. J are not here because they are not in `players` at all.
 PLAYER_NICKNAMES = {
     # Shorthand and initialisms.
     "sga": "Shai Gilgeous-Alexander",
     "mpj": "Michael Porter Jr.",
     "kcp": "Kentavious Caldwell-Pope",
     "wemby": "Victor Wembanyama",
-    "alien": "Victor Wembanyama",
     "kd": "Kevin Durant",
     "cp3": "Chris Paul",
     "steph": "Stephen Curry",
-    "chef curry": "Stephen Curry",
     "ad": "Anthony Davis",
-    "the brow": "Anthony Davis",
     "dame": "Damian Lillard",
     "pg13": "Paul George",
     "kat": "Karl-Anthony Towns",
     "bron": "LeBron James",
     "lebron": "LeBron James",
-    "king james": "LeBron James",
-    "the king": "LeBron James",
     "ant": "Anthony Edwards",
-    "ant man": "Anthony Edwards",
-    "ant-man": "Anthony Edwards",
     "jrue": "Jrue Holiday",
     "trae": "Trae Young",
     "zion": "Zion Williamson",
@@ -282,15 +287,8 @@ PLAYER_NICKNAMES = {
     "dlo": "D'Angelo Russell",
     "ja": "Ja Morant",
     "melo": "Carmelo Anthony",
-    "boogie": "DeMarcus Cousins",
     "jojo": "Joel Embiid",
-    "the process": "Joel Embiid",
-    "the beard": "James Harden",
-    "the claw": "Kawhi Leonard",
-    "the klaw": "Kawhi Leonard",
     "giannis": "Giannis Antetokounmpo",
-    "the greek freak": "Giannis Antetokounmpo",
-    "greek freak": "Giannis Antetokounmpo",
     "joker": "Nikola Jokic",
     "og": "OG Anunoby",
     # "Rui" is Hachimura's real given name, the same shape as "luka" and
@@ -300,51 +298,47 @@ PLAYER_NICKNAMES = {
     # Betancourt. The curated lookup is checked before that ordering ever
     # runs, so it settles the one case a plain search could not.
     "rui": "Rui Hachimura",
-    # Players whose careers reach back toward the warehouse's 1993-94 floor:
-    # the nicknames a model gets wrong rather than merely misses ("The
-    # Answer" read as Klay Thompson, "The Glove" as Jayson Tatum, both
-    # confidently).
-    "ai": "Allen Iverson",
-    "a.i.": "Allen Iverson",
+    # Epithets kept for cause (Jeff's ruling of 2026-12-16 removes epithets
+    # where a question using one then refuses or asks; measured with the
+    # model's name for each and with the epithet copied verbatim, in five
+    # positions). Without the key each answered a question it was not asked:
+    # - "the answer": the model returns no name at all for "Display The
+    #   Answer's average points for me", so nothing names a player and the
+    #   league's scorers were ranked;
+    # - "bubba chuck": "bubba" is Bubba Wells's given name, the one player it
+    #   names, so the model's Allen Iverson was replaced by Wells;
+    # - "ant man": copied verbatim, it is one near spelling from Domantas
+    #   Sabonis, who was answered;
+    # - "alien", "vinsanity", "flash", "birdman", "boogie": one word copied
+    #   verbatim that names nobody is dropped like a typo, and the question
+    #   was answered as though no player was named (the league ranked, a
+    #   team's whole record);
+    # - "half man half amazing": "half" is a period word, so the span is read
+    #   as no name and dropped the same way.
     "the answer": "Allen Iverson",
     "bubba chuck": "Allen Iverson",
-    "vc": "Vince Carter",
+    "ant man": "Anthony Edwards",
+    "alien": "Victor Wembanyama",
     "vinsanity": "Vince Carter",
-    "air canada": "Vince Carter",
+    "flash": "Dwyane Wade",
+    "birdman": "Chris Andersen",
+    "boogie": "DeMarcus Cousins",
     "half man half amazing": "Vince Carter",
+    # Players whose careers reach back toward the warehouse's 1993-94 floor.
+    "ai": "Allen Iverson",
+    "a.i.": "Allen Iverson",
+    "vc": "Vince Carter",
     "kobe": "Kobe Bryant",
-    "black mamba": "Kobe Bryant",
-    "the mamba": "Kobe Bryant",
-    "the big fundamental": "Tim Duncan",
-    "the dream": "Hakeem Olajuwon",
-    "the mailman": "Karl Malone",
-    "the admiral": "David Robinson",
-    "the glove": "Gary Payton",
-    "the worm": "Dennis Rodman",
-    "the truth": "Paul Pierce",
-    "big ticket": "Kevin Garnett",
     "kg": "Kevin Garnett",
     "shaq": "Shaquille O'Neal",
-    "the diesel": "Shaquille O'Neal",
     "mj": "Michael Jordan",
-    "air jordan": "Michael Jordan",
-    "the german": "Dirk Nowitzki",
     "t-mac": "Tracy McGrady",
     "c-webb": "Chris Webber",
     "penny": "Anfernee Hardaway",
-    "the matrix": "Shawn Marion",
-    "the reignman": "Shawn Kemp",
-    "reign man": "Shawn Kemp",
-    "agent zero": "Gilbert Arenas",
-    "white chocolate": "Jason Williams",
-    "the glide": "Clyde Drexler",
     "zo": "Alonzo Mourning",
     "j-kidd": "Jason Kidd",
     "d-wade": "Dwyane Wade",
-    "flash": "Dwyane Wade",
     "manu": "Manu Ginobili",
-    "birdman": "Chris Andersen",
-    "the birdman": "Chris Andersen",
 }
 
 
@@ -840,9 +834,16 @@ def suggest_players(index: names.NameIndex, text: str) -> list[Entity]:
     .. versionchanged:: 6.0.0
        Takes the name index (:func:`names_of`) in place of a connection: the
        narrowing to the players active now reads the set it holds.
+    .. versionchanged:: 7.0.0
+       Suggests nobody for words led by "the", which no name is.
     """
     tokens = [t for t in text.split() if t]
-    if not tokens:
+    if not tokens or (len(tokens) > 1 and tokens[0].casefold() == "the"):
+        # No player's name starts with "the": "the glove" is an epithet,
+        # which no table key reads (Jeff, 2026-12-16), and backing it off to
+        # "glove" offered Dion Glover for Gary Payton - a near spelling of
+        # an ordinary word, which a question that named nobody should not
+        # be read as.
         return []
 
     if _team_named(index.teams, text) is not None:

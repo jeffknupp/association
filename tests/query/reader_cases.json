@@ -64046,7 +64046,7 @@
     "by": "coach"
    },
    "who": {
-    "kind": "everyone",
+    "kind": "player",
     "players": [],
     "teams": [],
     "position": null
@@ -64088,8 +64088,10 @@
     "road"
    ],
    "subject": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Nick Nurse"
+    ],
     "teams": [],
     "position": null,
     "opponent": null,
@@ -64112,8 +64114,17 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "everyone",
-     "reason": ""
+     "after": "player",
+     "reason": "model players the question supports ['Nick Nurse']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Nick Nurse"
+     ],
+     "reason": "from the question's own words"
     }
    ],
    "point": null,

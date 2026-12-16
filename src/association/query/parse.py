@@ -34,7 +34,7 @@ from association.query.decisions import Decision
 from association.query.entities import _edit_budget, _words, find_players, find_teams, former_franchise, suggest_players, team_abbreviations
 from association.query.grammar import Asked, absent, settle
 from association.query.line import LinesNamed, LinesRead, lines_named, read_lines, read_period_line
-from association.query.measure import BOOLEAN_KEYS, MeasureContext, named, read_measure
+from association.query.measure import BOOLEAN_KEYS, MeasureContext, key_of, named, read_measure
 from association.query.measures import PERIOD_COLUMNS, PERIOD_RATE_STATS, TEAM_PERIOD_COLUMNS
 from association.query.period import periods_together, read_period, respelled
 from association.query.point import cuts_under, lines_under, measure_under, minimum_under, period_under, read_point, span_under, window_under
@@ -93,6 +93,7 @@ from association.query.subject import (
     nicknames_in,
     opponent_read,
     player_named_on_a_team_only_question,
+    players_named_in,
     question_derived_player,
     question_supports,
     read_subject,
@@ -415,11 +416,11 @@ def _as_typed_close(typed: str, wanted: str) -> bool:
     return _edit_distance(typed, wanted) <= budget or (len(typed) > 3 and typed.endswith("s") and _edit_distance(typed[:-1], wanted) <= budget)
 
 
-def _slots_from_names(index: names.NameIndex, names: list[str], stat: str) -> dict[str, Any]:
+def _slots_from_names(index: names.NameIndex, names: list[str], stat: str, question: str = "") -> dict[str, Any]:
     """The names as the slot shape the readers take today: ``player`` /
     ``players``, ``team`` and a second team as ``opponent``, ``stat``."""
     teams = [n for n in names if classify_span(index, n) == "team"]
-    players = [n if classify_span(index, n) == "player" else _slots_from_names_shared(index, n) for n in names if n not in teams]
+    players = [n if classify_span(index, n) == "player" else _slots_from_names_shared(index, n) or _slots_from_names_unknown(index, question, n) for n in names if n not in teams]
     players = [n for n in players if n]
     slots: dict[str, Any] = {}
     if len(players) == 1:
@@ -449,6 +450,60 @@ def _slots_from_names_shared(index: names.NameIndex, name: str) -> str | None:
         if stripped.endswith(suffix) and len(find_players(index.players, stripped[: -len(suffix)])) >= 2:
             return stripped[: -len(suffix)]
     return None
+
+
+def _slots_from_names_unknown(index: names.NameIndex, question: str, name: str) -> str | None:
+    """A span of two words or more ("the" one of them) that the question
+    holds as typed, that names nobody on record and is no other kind of word
+    - the span as typed, or None. "The Answer" is no key (Jeff, 2026-12-16: an epithet is not a
+    name the table reads), and the model copies it verbatim: dropped, "how
+    many points did The Answer average in 2001" was read with no player and
+    ranked the league. Kept, it is refused by its name. Not a span with a
+    word of a closed class, a number, a stat or a word that ends a name
+    ("first quarter", "last 10") or a position ("small forwards"), which the
+    readers read for what they are; nor one word alone, a typo as often as
+    not ("jolic"), which the entity index's near spellings are for;
+    nor one the question's own words read a player from ("Bam Adeyebu" is
+    Bam Adebayo), a team's word or an alignment's ("southeast division")."""
+    spelled = _slots_from_names_unknown_words(name)
+    if spelled is None or not _slots_from_names_unknown_nobody(index, spelled):
+        return None
+    held = " ".join(_slots_from_names_bare(token.word) for token in lexicon.tokens(question) if token.word)
+    return name.strip() if f" {' '.join(spelled)} " in f" {held} " else None
+
+
+def _slots_from_names_unknown_words(name: str) -> list[str] | None:
+    """The words of ``name`` past a leading "the", possessives off - or None
+    where it is one word alone, a position, a phrase no name holds, or a
+    word that is no plain word (a number, a period, a month)."""
+    words = [token for token in lexicon.tokens(name) if token.word]
+    if len(words) < 2 or lexicon.NO_NAME_HAS.search(name) or any(pattern.fullmatch(name.strip()) for pattern, _ in lexicon.POSITION_WORDS):
+        return None
+    if words[0].word == "the":
+        words = words[1:]
+    if any(token.kinds - {"word", "possessive"} for token in words):
+        return None
+    return [_slots_from_names_bare(token.word) for token in words]
+
+
+def _slots_from_names_unknown_nobody(index: names.NameIndex, spelled: list[str]) -> bool:
+    """Whether ``spelled`` is words no other reader reads: no stopword, no
+    stat, no team's or alignment's word, nothing the question's own words
+    read a player from."""
+    for word in spelled:
+        if word in lexicon.NAME_STOPWORDS or word in lexicon.CONTENT_STOPWORDS or word in lexicon.NEVER_A_NAME or word in lexicon.FILLER_PLAYER_WORDS:
+            return False
+        if key_of(word)[0] is not None or is_team_name(word):
+            return False
+    return not lexicon.SITUATION.search(" ".join(spelled)) and not players_named_in(index.players, " ".join(spelled))
+
+
+def _slots_from_names_bare(word: str) -> str:
+    """``word`` with a possessive taken off: "answer's" is "answer"."""
+    for suffix in ("'s", "\u2019s", "'"):
+        if word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
 
 
 def _model_reading(slots: dict[str, Any]) -> Reading:
@@ -690,7 +745,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     tokens = lexicon.tokens(asked)
     question = _read_route_folded(question)
     names = [_read_route_folded(name) for name in names or []]
-    slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat)
+    slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat, question)
     # THE reading of who the question is about: everything after this
     # settles it (subject.settle_subject), nothing reads the names again -
     # not even to ask which words it read (its claims are its own, below).
