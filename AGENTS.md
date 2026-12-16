@@ -685,11 +685,14 @@ ones that are ("ad", "kd", "kg") are held by name
 (`scripts/check_nicknames.py`, `DELIBERATE_INITIALS`). A key is read in
 every position a name is read - the subject, after a versus word, after
 "with" and "without" (`tests/query/test_nickname_positions.py`); one
-spelled with a digit, a dot or a hyphen is read where it stands. The few
-epithets left are kept for cause, each with the answer its removal
-produced written beside it: an epithet removed is proved to refuse or ask
-in every position, with the model's name for it and with it copied
-verbatim.
+spelled with a digit, a dot or a hyphen is read where it stands. No
+epithet is a key ("we're not going to support them"): one the model copies
+verbatim is refused by it or asked about where the reading can tell, and
+may be read wrongly where it cannot ("bubba chuck" holds Bubba Wells's
+given name; "half man half amazing" a period word) - a known gap, never a
+reason for a key. A model's span is a player's only where each of its
+words starts a word of his name (`find_players(..., whole=True)` in
+`parse.classify_span`): "ant man" is inside "Domantas".
 
 **A model drops names, not only invents them.** The reading takes the names
 from the question itself, so a reply that drops the second name still draws

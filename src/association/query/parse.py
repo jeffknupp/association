@@ -309,7 +309,10 @@ def classify_span(index: names.NameIndex, text: str) -> str | None:
     if low in lexicon.TEAM_SINGULARS or team_named_in(index.teams, low) is not None or _classify_span_abbreviation(index.teams, low):
         return "team"
     teams = find_teams(index.teams, text)
-    players = find_players(index.players, text)
+    # A player whose name every word starts a word of: "ant man" is in
+    # "Domantas" twice over, which is no reading of a name the model copied -
+    # an epithet half-read as a player it never meant.
+    players = find_players(index.players, text, whole=True)
     if teams and not players:
         return "team"
     if players:

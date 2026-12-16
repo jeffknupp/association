@@ -443,11 +443,35 @@ def test_a_first_name_one_player_owns_resolves_but_a_shared_surname_still_asks(c
     assert isinstance(resolve_player(con, "Brown"), Ambiguous)
 
 
+@pytest.mark.parametrize(
+    ("epithet", "player"),
+    [
+        ("the answer", "Allen Iverson"),
+        ("bubba chuck", "Allen Iverson"),
+        ("ant man", "Anthony Edwards"),
+        ("alien", "Victor Wembanyama"),
+        ("vinsanity", "Vince Carter"),
+        ("flash", "Dwyane Wade"),
+        ("birdman", "Chris Andersen"),
+        ("boogie", "DeMarcus Cousins"),
+        ("half man half amazing", "Vince Carter"),
+    ],
+)
+def test_an_epithet_resolves_to_nobody(con: duckdb.DuckDBPyConnection, epithet: str, player: str) -> None:
+    """No epithet is a key (Jeff, 2026-12-16: "we're not going to support
+    them"): an epithet the model copied resolves to nobody, so it is refused
+    by that name rather than answered about the player it stood for, a name
+    the question never spelled."""
+    con.execute("INSERT INTO players VALUES ('90', ?)", [player])
+    with name_index.loaded():
+        assert isinstance(resolve_player(con, epithet), NotFound), epithet
+
+
 def test_nicknames_are_found_in_the_question_as_whole_words(con: duckdb.DuckDBPyConnection) -> None:
     # An epithet is no key (Jeff, 2026-12-16): only abbreviations and short
-    # forms of the name are, and the two epithets kept for cause.
+    # forms of the name are.
     assert nicknames_in("Show me The Glove's avg points") == []
-    assert nicknames_in("Show me The Answer's avg points") == ["Allen Iverson"]
+    assert nicknames_in("Show me The Answer's avg points") == []
     assert nicknames_in("Show me AI's avg points") == ["Allen Iverson"]
     assert nicknames_in("Compare SGA and Wemby") == ["Shai Gilgeous-Alexander", "Victor Wembanyama"]
     # Substrings must not count, or "ant" matches Durant and Antetokounmpo.
@@ -456,7 +480,7 @@ def test_nicknames_are_found_in_the_question_as_whole_words(con: duckdb.DuckDBPy
     # A key ending in a non-word character still needs a boundary after it.
     assert nicknames_in("what are A.I.'s numbers") == ["Allen Iverson"]
     # "OG" is Anunoby's own given name, the same shape as "Ja" and "Ant"; "ant
-    # man" is a two-word key, kept for cause (entities.py says why).
+    # man" is no key, and its "ant" is Edwards's short form.
     assert nicknames_in("OG last 15 home games") == ["OG Anunoby"]
     assert nicknames_in("ant man log vs portland") == ["Anthony Edwards"]
 

@@ -13,10 +13,6 @@ from reader_cases import read, warehouse
 
 from association.query.entities import PLAYER_NICKNAMES
 
-# Read by nobody in some position: a four-word epithet whose "half" is a
-# period word, kept in the table for cause (entities.py says why).
-UNREAD = {"half man half amazing"}
-
 POSITIONS = ("{key} stats this season", "nikola jokic game log vs {key}", "celtics record with {key}", "celtics record without {key}")
 
 
@@ -25,7 +21,7 @@ def con() -> duckdb.DuckDBPyConnection:
     return warehouse()
 
 
-@pytest.mark.parametrize("key", sorted(set(PLAYER_NICKNAMES) - UNREAD))
+@pytest.mark.parametrize("key", sorted(PLAYER_NICKNAMES))
 def test_a_nickname_reads_its_player_wherever_a_name_is_read(con: duckdb.DuckDBPyConnection, key: str) -> None:
     for position in POSITIONS:
         question = position.format(key=key)

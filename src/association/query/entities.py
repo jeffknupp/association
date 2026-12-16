@@ -228,11 +228,13 @@ def _entities(index: names.PlayerIndex, rows: list[int]) -> list[Entity]:
 # Curated shorthand -> the player it unambiguously means: an abbreviation
 # of the name ("sga", "kat", "cp3", "t-mac") or a short form of it ("steph",
 # "bron", "wemby", "book"), never an epithet (Jeff's ruling, 2026-12-16:
-# "the glove", "greek freak", "black mamba" left the table). An epithet is
-# words a reader has to know the player to read, and a model that knows them
-# copies his name anyway; read as a key, it is a name the question never
-# spelled. A question carrying only an epithet is refused or asked about by
-# name, never answered about someone the words do not name.
+# "the glove", "the answer", "flash" left the table, every one: "we're not
+# going to support them"). An epithet is words a reader has to know the
+# player to read, and a model that knows them copies his name anyway; read as
+# a key, it is a name the question never spelled. A question carrying only an
+# epithet is refused or asked about by name where the reading can tell
+# (`parse._slots_from_names_unknown`, `parse._read_route_stray`), and may be
+# read wrongly where it cannot - a known gap, never a reason for a key.
 #
 # NOT the prominence tiebreak that was measured and rejected: that ranked
 # every candidate by minutes or points, which also resolved "Brown" and
@@ -298,32 +300,6 @@ PLAYER_NICKNAMES = {
     # Betancourt. The curated lookup is checked before that ordering ever
     # runs, so it settles the one case a plain search could not.
     "rui": "Rui Hachimura",
-    # Epithets kept for cause (Jeff's ruling of 2026-12-16 removes epithets
-    # where a question using one then refuses or asks; measured with the
-    # model's name for each and with the epithet copied verbatim, in five
-    # positions). Without the key each answered a question it was not asked:
-    # - "the answer": the model returns no name at all for "Display The
-    #   Answer's average points for me", so nothing names a player and the
-    #   league's scorers were ranked;
-    # - "bubba chuck": "bubba" is Bubba Wells's given name, the one player it
-    #   names, so the model's Allen Iverson was replaced by Wells;
-    # - "ant man": copied verbatim, it is one near spelling from Domantas
-    #   Sabonis, who was answered;
-    # - "alien", "vinsanity", "flash", "birdman", "boogie": one word copied
-    #   verbatim that names nobody is dropped like a typo, and the question
-    #   was answered as though no player was named (the league ranked, a
-    #   team's whole record);
-    # - "half man half amazing": "half" is a period word, so the span is read
-    #   as no name and dropped the same way.
-    "the answer": "Allen Iverson",
-    "bubba chuck": "Allen Iverson",
-    "ant man": "Anthony Edwards",
-    "alien": "Victor Wembanyama",
-    "vinsanity": "Vince Carter",
-    "flash": "Dwyane Wade",
-    "birdman": "Chris Andersen",
-    "boogie": "DeMarcus Cousins",
-    "half man half amazing": "Vince Carter",
     # Players whose careers reach back toward the warehouse's 1993-94 floor.
     "ai": "Allen Iverson",
     "a.i.": "Allen Iverson",
@@ -1257,9 +1233,11 @@ def _as_varchar(value: Any) -> Any:
     return value if value is None or isinstance(value, str) else str(value)
 
 
-def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_CANDIDATES) -> list[Entity]:
+def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_CANDIDATES, *, whole: bool = False) -> list[Entity]:
     """Every token must match, so "Luka Doncic" doesn't also match a player
-    sharing only a first name.
+    sharing only a first name. ``whole`` returns only the players every
+    token starts a word of, never the incidental substring hits a name
+    somebody typed falls back to.
 
     ``limit`` bounds the list for a caller that will read it out. ``None``
     returns every match, which is what anything narrowing the list has to
@@ -1274,6 +1252,9 @@ def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_
 
     .. versionchanged:: 6.0.0
        Takes the players' index (:func:`players_of`) in place of a connection.
+
+    .. versionchanged:: 7.0.0
+       Takes ``whole``.
     """
     # Matched against the WHOLE query, never as a substring, so "book" resolves
     # to Devin Booker while "notebook" is untouched - and "Ant" stops matching
@@ -1309,7 +1290,7 @@ def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_
     rows.sort(key=lambda row: (not row[2], row[1]))
     if limit is not None:
         rows = rows[: int(limit)]
-    matched = [row for row in rows if row[2]] or rows
+    matched = [row for row in rows if row[2]] or ([] if whole else rows)
     return [Entity(id=str(r[0]), name=str(r[1])) for r in matched]
 
 
