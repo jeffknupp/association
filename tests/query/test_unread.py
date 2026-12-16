@@ -374,3 +374,17 @@ def test_a_refusals_words_said_twice_are_claimed_by_neither(con: duckdb.DuckDBPy
     refusal says "single season" with either one."""
     reading = _read(con, "highest single season true shooting percentage for a guard single season")
     assert not [c for c in reading.claims if c.what == "point"]
+
+
+def test_a_companions_phrase_is_claimed_as_read_and_no_word_beside_it(con: duckdb.DuckDBPyConnection) -> None:
+    """The companion reading claims each phrase as it read it - the
+    keyword, the names, the role's words (a denied start) - and nothing
+    outside the phrases: "shoots 4 ft", which no role reads, stays unread
+    and its number is refused by name (Phase 7, step 3)."""
+    denied = "maxey points when embiid doesnt start"  # codespell:ignore doesnt - as typed
+    reading = _read(con, denied, ["maxey", "embiid"], "points")
+    assert [denied[c.start : c.end] for c in reading.claims if c.what == "companion"] == ["when embiid doesnt start"]  # codespell:ignore doesnt - as typed
+    beside = "sixers record when embiid shoots 4 ft"
+    reading = _read(con, beside, ["sixers", "embiid"])
+    assert [beside[c.start : c.end] for c in reading.claims if c.what == "companion"] == ["when embiid"]
+    assert {"shoots", "ft"} <= set(reading.unread)

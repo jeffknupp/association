@@ -767,8 +767,12 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     # What the grammars and the rules read yields to what a tagger or the
     # subject reading claims of the same words (_asked_yields).
     others = [c for c in settled_ask.claims if c.what != "asked"]
-    asked_claims = _asked_yields(question, [c for c in (*settled_ask.claims, *child_claims, *parent_claims) if c.what == "asked"], [*others, *tagger_claims, *period_claims, *read.claims])
-    claims = claimed_once([*claimed_once([*others, *tagger_claims]), *period_claims, *read.claims, *asked_claims])
+    # A companion's phrase yields the same way to a tagger's claim inside
+    # it ("15+ points?" in "when maxey scored 15+ points?").
+    subject_read = [c for c in read.claims if c.what != "companion"]
+    subject_read += _asked_yields(question, [c for c in read.claims if c.what == "companion"], [*others, *tagger_claims, *period_claims, *subject_read], what="companion")
+    asked_claims = _asked_yields(question, [c for c in (*settled_ask.claims, *child_claims, *parent_claims) if c.what == "asked"], [*others, *tagger_claims, *period_claims, *subject_read])
+    claims = claimed_once([*claimed_once([*others, *tagger_claims]), *period_claims, *subject_read, *asked_claims])
     return _reading(index, asked, final, scope, settled, tokens=tokens, decisions=decisions, claims=claims, model_names=given, model_stat=stat)
 
 

@@ -101,7 +101,6 @@ from association.query.reading import (
     Window,
     key_path,
 )
-from association.query.span import needed
 
 if TYPE_CHECKING:
     import re
@@ -326,8 +325,8 @@ class Subject(reading.Subject):
     #: what the parent grammar reads in place of the words, typed
     #: (``parse.grammar_text``), and the rules are handed as a reached
     #: line's "when" clause. Positions in the text, like :attr:`claims`,
-    #: which the probe cuts to the words the reading needed; these are the
-    #: phrases whole, before it.
+    #: whose companion claims are these phrases as read, less what a
+    #: tagger claims inside them.
     #:
     #: .. versionadded:: 6.0.0
     companion_phrases: tuple[tuple[int, int, str], ...] = ()
@@ -838,7 +837,7 @@ def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -
     found: list[Companion] = []
     # A compare verb that owns a "with" ("contrast luka with sga") reads that
     # "with" as joining two subjects, never as a companion's phrase: its
-    # words are read here (span.needed keeps the ones the reading needs).
+    # words are read here, and claimed as matched.
     claims: list[Claim] = [Claim(m.start(), m.end(), "companion") for m in lexicon.COMPARED_WITH.finditer(question)]
     phrases: list[tuple[int, int, str]] = []
     for match in _companion_phrases(question):
@@ -1606,15 +1605,16 @@ def _read_subject_own_team(teams: names.TeamIndex, question: str, players: tuple
 
 
 def _read_subject_conditions(question: str, beside: tuple[str, ...], scope: Filtered) -> tuple[tuple[Companion, ...], tuple[Claim, ...], tuple[tuple[int, int, str], ...]]:
-    """The companions beside the subject (:func:`_conditions_read`), each
-    phrase's claim cut to the words the companion reader needed
-    (:func:`~association.query.span.needed`): "play" in "when Embiid and
-    Paul George play" reads the same companions without it. A word outside
-    every phrase that the companions turn on is claimed beside them. The
+    """The companions beside the subject (:func:`_conditions_read`) with
+    what each phrase read - its keyword, its names and its role's words,
+    "when both Embiid and Paul George played" - claimed as it stands, and
+    the words of a compare verb that keeps a "with" off a companion; the
     phrases whole, with the role each read, come third
-    (:attr:`Subject.companion_phrases`)."""
-    conditions, claims, phrases = _conditions_read(question, beside, scope)
-    return conditions, needed(question, claims, lambda probed: _conditions_read(probed, beside, scope)[0], outside="companion", gives_up=True), phrases
+    (:attr:`Subject.companion_phrases`). No word outside a phrase is the
+    companion reading's to claim, so a word whose presence makes it read
+    LESS - "4 ft" after "when Mitchell Robinson shoots", which no role
+    reads - stays unread, and says so."""
+    return _conditions_read(question, beside, scope)
 
 
 def _read_subject_season_claims(question: str) -> tuple[Claim, ...]:
@@ -1623,7 +1623,7 @@ def _read_subject_season_claims(question: str) -> tuple[Claim, ...]:
     the span tagger reads them again, and its claim holds the same
     characters; a coach's question runs no tagger."""
     named_season = season_named(question)
-    return () if named_season is None else needed(question, [Claim(start, end, "season") for start, end in named_season[1]], season_from_text)
+    return () if named_season is None else tuple(Claim(start, end, "season") for start, end in named_season[1])
 
 
 class _NoParent:
