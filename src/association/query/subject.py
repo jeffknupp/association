@@ -63,6 +63,7 @@ from association.query.entities import (
     teams_named_by_word,
 )
 from association.query.lexicon import season_from_text, season_named
+from association.query.measure import key_of
 from association.query.measures import THRESHOLD_STAT_NAMES
 from association.query.reading import (
     GAME_HIGHS,
@@ -1083,9 +1084,30 @@ def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predi
     return names
 
 
+_CLASSED_KINDS: frozenset[lexicon.TokenKind] = frozenset({"month", "weekday", "period", "stat", "versus"})
+
+
+def _classed(word: str) -> bool:
+    """Whether ``word`` is of a closed class no name stands in alone (Jeff's
+    call 2, Phase 7): a month, a weekday, a period word, a versus word or a
+    stat word - the token's lexical kinds (:data:`~association.query.lexicon.TokenKind`),
+    a stat word being any spelling of the measure catalog too
+    (:func:`~association.query.measure.key_of`: "fgm", "fta"), which no word
+    of a name on record is. Such a word is a name only beside another word of
+    that player's name ("sean may", "jan vesely")."""
+    found = lexicon.tokens(word)
+    if len(found) != 1:
+        return False
+    return bool(found[0].kinds & _CLASSED_KINDS) or key_of(found[0].word)[0] is not None
+
+
 def _companion_names_segment(segment: str, known: list[str], routed: list[str], predicate: str) -> str | None:
     """Who one name read by position is: the known player it supports, a
-    routed name it misspells, itself as typed for an absence - or nobody."""
+    routed name it misspells, itself as typed for an absence - or nobody.
+    Words of a class alone are nobody (:func:`_classed`): "without fgm"
+    names no teammate."""
+    if all(_classed(word) for word in segment.split()) or key_of(segment.casefold())[0] is not None:
+        return None
     for player in known:
         if _same_person(player, [segment]):
             return player
@@ -2547,6 +2569,10 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
                 found.append((places[index], " ".join(near)))
                 index += len(near)
                 break
+            if size == 1 and _classed(span[0]):
+                # A word of a class is a name only beside another word of
+                # the name (_classed): "may" alone is no Sean May.
+                continue
             rows = _exact_name_span(players, span)
             if len(rows) == 1:
                 found.append((places[index], rows[0].name))
