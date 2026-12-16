@@ -851,7 +851,7 @@ def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -
     for match in _companion_phrases(question):
         word, text = match.group(1).lower(), match.group(2)
         predicate, line, role_end = _condition_role(word, text)
-        names = _companion_names(text, players, scope, predicate)
+        names = _companion_names(text, players, scope, predicate, kept=True)
         at = _conditions_read_name_at(text, names)
         if at and lexicon.COMPANION_CLAUSE_BREAK.search(text[:at]):
             # The role is read from the companion's own words on where a
@@ -861,7 +861,7 @@ def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -
             # 120 points (ISSUES.md #246).
             predicate, line, role_end = _condition_role(word, text[at:])
             role_end = None if role_end is None else at + role_end
-            names = _companion_names(text, players, scope, predicate)
+            names = _companion_names(text, players, scope, predicate, kept=True)
         clauses = _conditions_read_clauses(question, match, players, scope)
         if clauses is not None:
             # Each name with the role its own clause states: "when AD plays
@@ -917,7 +917,7 @@ def _conditions_read_clauses(question: str, match: re.Match[str], players: tuple
             # phrase of "in games ... jayson tatum did not"), so it is
             # searched in the question from the clause on.
             predicate, line, role_end, turned = "absent", None, denied.end() - base - start, True
-        names = _companion_names(words, players, scope, predicate)
+        names = _companion_names(words, players, scope, predicate, kept=True)
         if names:
             read.append((names, predicate, line))
             ends.append(start + (role_end if role_end is not None else len(words.rstrip())))
@@ -1063,7 +1063,7 @@ def _name_segments(text: str) -> list[str]:
     return names
 
 
-def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predicate: str = "played") -> list[str]:
+def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predicate: str = "played", *, kept: bool = False) -> list[str]:
     """Who one companion phrase names, in the phrase's order: each name it
     holds by position (:func:`_name_segments`) as the player the question
     is known to hold where one supports it, then the known players its
@@ -1074,10 +1074,13 @@ def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predi
     answered as though nobody had been named); for any other role it has to
     be one the reading found (:func:`_unrouted_companions`), since the words
     after "with" and "when" are often no name at all ("with less than 15
-    fga")."""
+    fga"). With ``kept`` - a companion's own phrase ("with", "without",
+    "when"), never the words after a versus word, where a team's misspelling
+    stands as often as a name - one word shaped like nothing but a name is
+    kept as typed for any role (:func:`_companion_names_unplaced`)."""
     routed = [c.player for c in scope.companions]
     known = [p for p in players if question_supports(p, text)]
-    by_position = [_companion_names_segment(segment, known, routed, predicate) for segment in _name_segments(text)]
+    by_position = [_companion_names_segment(segment, known, routed, predicate, text if kept else None) for segment in _name_segments(text)]
     names = list(dict.fromkeys(name for name in by_position if name is not None))
     names += [p for p in known if p not in names]
     names += [r for r in routed if not _same_person(r, names) and _near(r, text)]
@@ -1101,7 +1104,7 @@ def _classed(word: str) -> bool:
     return bool(found[0].kinds & _CLASSED_KINDS) or key_of(found[0].word)[0] is not None
 
 
-def _companion_names_segment(segment: str, known: list[str], routed: list[str], predicate: str) -> str | None:
+def _companion_names_segment(segment: str, known: list[str], routed: list[str], predicate: str, text: str | None) -> str | None:
     """Who one name read by position is: the known player it supports, a
     routed name it misspells, itself as typed for an absence - or nobody.
     Words of a class alone are nobody (:func:`_classed`): "without fgm"
@@ -1114,7 +1117,29 @@ def _companion_names_segment(segment: str, known: list[str], routed: list[str], 
     for name in routed:
         if _near(name, segment):
             return name
-    return segment if predicate == "absent" else None
+    return segment if predicate == "absent" or (text is not None and _companion_names_unplaced(segment, text)) else None
+
+
+def _companion_names_unplaced(segment: str, text: str) -> bool:
+    """Whether a name read by position that is no known player is kept as
+    typed for a role other than an absence: one word shaped like nothing
+    but a name - letters alone, no ordinary word, no word a name ends at,
+    no word of a class (a stat, a month, a period word), no team's word -
+    "with mpj", "with jb". Dropped, the condition was answered as though
+    nobody had been named ("brooklyn nets record this season with mpj" gave
+    the whole season); kept, it is refused by that name or asked about, as
+    "without zzyzx" is. Not a word a number follows ("with atleast 1000 fg
+    attempted"), which leads a line."""
+    word = segment.casefold()
+    after = [token for token in lexicon.tokens(text.casefold()) if token.word]
+    following = next((at for at, token in enumerate(after[:-1]) if token.word == word), None)
+    if following is not None and "number" in after[following + 1].kinds:
+        return False
+    if " " in word or not word.isalpha() or len(word) < 2 or word in _dictionary() or word in lexicon.NAME_STOPWORDS:
+        return False
+    if lexicon.TEAM_SINGULARS.get(word) or is_team_name(word) or word in _TEAM_NICKNAMES:
+        return False
+    return not _classed(word)
 
 
 # A player after a versus word (lexicon.VERSUS_PHRASE) is on the OTHER side

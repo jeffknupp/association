@@ -1369,11 +1369,14 @@ def test_a_misspelled_companion_is_read_as_typed_where_it_is_one_players_near_sp
     s = _read(con, "de'aaron fox points with wembyanama playing", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",))))
     assert [(c.player, c.predicate) for c in s.conditions] == [("wembyanama", "played")]
     assert "companions the model named nobody for ['wembyanama']" in s.evidence
-    # Two near spellings name nobody: the question is asked, not guessed.
-    # (A table is read once per block: the new row is seen in the next one.)
+    # Two near spellings: kept as typed all the same, so the entity index
+    # asks which - dropped, the condition was answered as though nobody had
+    # been named. (A table is read once per block: the new row is seen in
+    # the next one.)
     con.execute("INSERT INTO players VALUES ('31', 'Vince Wembyanamo')")
     with names.loaded():
-        assert _read(con, "de'aaron fox points with wembyanama playing", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",)))).conditions == ()
+        kept = _read(con, "de'aaron fox points with wembyanama playing", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",)))).conditions
+        assert [(c.player, c.predicate) for c in kept] == [("wembyanama", "played")]
         # An ordinary word is no typo, however near a name it is: "brow" is one
         # edit from Jaylen Brown, as "season" is from Tari Eason.
         assert _read(con, "de'aaron fox points with brow", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",)))).conditions == ()
@@ -1549,3 +1552,16 @@ def test_a_run_of_words_that_is_one_players_name_is_his_and_no_teams(con: duckdb
     assert _read(con, "magic johnson finals stats year by year").teams == ()
     assert _read(con, "washington wizards record this season", TEAM_RECORD).teams == ("Washington Wizards",)
     assert subject._read_opponent(names_of(con), subject._read_subject_without_players("tatum vs jaylen brown in 2026", [(8, 20)]), Reading(), 2026) is None
+
+
+def test_a_name_after_with_that_nothing_places_is_kept_as_typed_never_dropped(con: duckdb.DuckDBPyConnection) -> None:
+    """Jeff's ruling (2026-12-16): an X after "with" or "without" that
+    nothing resolves is never dropped silently - "brooklyn nets record this
+    season with mpj" answered the whole season while "mpj" was read by
+    nobody. One word shaped like nothing but a name is kept as typed, and
+    refused by that name or asked about; an ordinary word, a stat word, a
+    team's word or a line's lead is not."""
+    read = _read(con, "celtics record this season with jb", TEAM_RECORD)
+    assert [(c.player, c.predicate) for c in read.conditions] == [("jb", "played")]
+    for question in ("jokic stats with fga", "lebron stats with okc", "who has the worst fg% with atleast 1000 fg attempted", "curry stats with ease"):
+        assert _read(con, question).conditions == (), question
