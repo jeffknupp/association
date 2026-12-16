@@ -1078,6 +1078,15 @@ drafted into rows when it opens:
    against a source that restates it) as a script run after every load, the
    season table against the box scores (a player's games and attempts differ
    by source, `DATA.md`), the plays against the final score by season.
+5. **The abbreviations a fan types, as a sourced list** (Jeff, 2026-12-16).
+   An abbreviation unambiguous within basketball is supported - "mpj",
+   "ad", "kcp" - since nobody types the full name; an ambiguous one ("jb":
+   Jaylen Brown or Jalen Brunson) is not, and is never guessed. Phase 7's
+   step 4 (lane `p7-names`) makes the table's keys read in every position a
+   name is read and adds the ones it can verify; this item is the audit: a
+   list drawn from a source (what ESPN's own pages and the feed's questions
+   use), each entry checked against the name index by
+   `scripts/check_nicknames.py`, the ambiguous ones recorded as left out.
 
 ## How a note survives a rewording
 
