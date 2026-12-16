@@ -1087,6 +1087,12 @@ drafted into rows when it opens:
    list drawn from a source (what ESPN's own pages and the feed's questions
    use), each entry checked against the name index by
    `scripts/check_nicknames.py`, the ambiguous ones recorded as left out.
+   An epithet is not supported either (Jeff, the same day): "the claw",
+   "the king", "the beard" leave `PLAYER_NICKNAMES` in step 4 - nobody
+   asks "what was the king's points last night" - and what stays is an
+   abbreviation or a short form of the player's own name ("steph",
+   "wemby"). The lead's borderline calls, Jeff's to reverse: kept "ant",
+   "joker", "book", "jojo", "penny"; removed "boogie", "flash", "birdman".
 
 ## How a note survives a rewording
 
