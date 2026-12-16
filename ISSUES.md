@@ -1994,6 +1994,14 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #563
 
+### "the all-star game" is answered as the whole season
+- **Found:** 2026-12-15, lane p7-rows (Phase 7, step 3), on the reader cases; the behavior predates the lane.
+- **Evidence:** "curry's shot chart for the all-star game" reads `shots/chart/shots` over the 2026 season with "all-star" and "game" unread and no cause; "curry's shot distance in all star games this season" the same. The warehouse holds season types 2 and 3 only, so there is no All-Star game to read. The award pattern in `lexicon.ABSENT_FACTS` deliberately skips "all star game(s)", and nothing else refuses it.
+- **User sees:** Curry's whole-season chart or distance under a question about the All-Star Game, with nothing said.
+- **Next step:** a `fact_not_read` entry for the game, with its phrase; prove on the feed that only All-Star wordings move.
+- **Priority:** P2 - a fluent answer to a different question.
+- **Source:** ours.
+
 ## P3: refusal or gap
 
 ### A position group's log against a team reads the career or the current season by whether the model's position word is near one player's surname
@@ -4388,3 +4396,10 @@ those were found.
 - **Priority:** P4 - low impact.
 - **GitHub:** #460
 
+### Two accidents of the claim rule are held, not fixed
+- **Found:** 2026-12-15, lane p7-rows (Phase 7, step 3).
+- **Evidence:** `lexicon.claim` decides "two matches, so neither decided" by blanking the whole match, not word by word, so the second "most" of "players with most most 25 point season" is claimed (`claimed_unread.point` 1 on the feed). A refusal whose `words` fact quotes a pattern's gap ("klay thompson most free throw attempts per game in a single postseason", "nba player with most seasons with a per of 30...") leaves the gap's words unclaimed though the fact names them (2 held feed questions).
+- **User sees:** nothing; no answer depends on either.
+- **Next step:** fold into #563's sweep of gapped patterns (claim by named group).
+- **Priority:** P4 - held ledger entries.
+- **Source:** ours.

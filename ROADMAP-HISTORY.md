@@ -2477,6 +2477,37 @@ with nothing to read fills the silence from its own weights), and more data
     16 a name, 6 the data - and 44 of the 142 have moved since they were
     graded, so the sample's 66.0% is stale.
 
+77. **Phase 7, step 3, first half: the word-deletion probe is deleted
+    (2026-12-15, `379fef59`, lane `p7-rows`, four commits and the lead's
+    test).** Bought: every claim is what a pattern matched - the parent
+    grammar's row (and the words that ruled an earlier row out), a child
+    grammar's ask, each rule where it acts, the point reader's and the
+    refusals' rules (`lexicon.claim`, collected by `lexicon.claiming`), a
+    companion's phrase and the named season - less what a wildcard crossed
+    (`lexicon.matched_spans`, over the pattern rewritten by
+    `lexicon._gapped`). `span.needed`, `read_by`, `_gives_up`,
+    `GrammarText.without`, `lexicon.without_word` and `words_of` deleted.
+    Measured by the lead on `261310f1` against a fresh run of `c3644796`,
+    frozen warehouse: corpus 628 of 628 and feed 2,070 of 2,070 identical
+    with `reading.unread` ignored, readings 2,698 of 2,698, keyed score 0
+    moved, `unread_meaning` 0 new and 0 cleared, 0 worded declines, the same
+    26 grammar drops, both ledgers passing with no joined claim, 4,655
+    tests. The lane's count: 17,078 `span.needed` calls and 87,328 probe
+    re-reads over the 2,698 questions to none, the reader 10.4 to 8.5 ms a
+    question. Cost: `src` grew (+868, -397; `lexicon.py` +383 for the
+    rewriter, the rows' `matched`/`blocked` and the claim sink); the point
+    reader claims through a context variable rather than a returned value;
+    `lexicon.claim` keeps one local re-match (a rule whose pattern matches
+    again with its match blanked claims nothing); words claimed and not
+    depended on grew (feed `asked` 1 to 65, `companion` 0 to 42), and 10
+    corpus and 35 feed questions hold a word the reading depends on that
+    nothing claims (the feed held 32 before; 14 left with the companion's
+    claims and 17 came), most of the new ones a word in a pattern's gap. The rewriter
+    had no test of its own: the lead ran all 648 lexicon patterns (71
+    rewritten) in both forms over the 2,698 questions, 1,022,917 matches,
+    none with a different extent, and pinned it over the reader cases
+    (`59ed6df1`, watched to fail). 5 tests deleted, 0 moved.
+
 ## AGENTS.md's provenance, folded 2026-10-14
 
 Phase 5, step 7 (Jeff's call, 2026-10-14) compacted `AGENTS.md` to its rules: each rule a short
