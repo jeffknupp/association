@@ -170,6 +170,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** keep the word as typed after the versus word so the entity index asks between the two near spellings, as a name after "with"/"without" is kept since `d2f52c9e`.
 - **Priority:** P1 - a fluent wrong answer.
 - **Source:** ours.
+- **GitHub:** #569
 
 ### A possessive name the index does not hold is dropped after a versus word: "what is ad vs gianni's head to head" answers Anthony Davis alone
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -178,6 +179,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** the same keep-as-typed rule as the entry above, with the possessive taken off before the near-spelling pass ("gianni" is one edit from "giannis").
 - **Priority:** P1 - a fluent wrong answer.
 - **Source:** ours.
+- **GitHub:** #570
 
 ### A two-word epithet whose first word is one player's given name is read as that player: "bubba chuck" answers Bubba Wells
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -186,6 +188,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** none cheap: nothing tells "bubba chuck" from two names standing side by side ("jokic embiid"). A second word that names nobody and is unread could refuse the span whole; measure it on the populations first.
 - **Priority:** P1 - a fluent wrong answer (low traffic: an epithet).
 - **Source:** ours.
+- **GitHub:** #571
 
 ### A companion phrase holding a period word is dropped: "lakers record with half man half amazing" answers the whole Lakers record
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -194,6 +197,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a phrase after "with"/"without" that no reader places is kept as typed (`d2f52c9e`) - extend that to a phrase the closed-class rule ruled out as a name.
 - **Priority:** P1 - a fluent wrong answer (low traffic: an epithet).
 - **Source:** ours.
+- **GitHub:** #572
 
 ### A comparison keeps one player where the model's name for an epithet shares a word with the other: "compare big ticket and kevin durant" answers Durant alone
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -202,6 +206,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a word of the question supports one name only: where another read name holds it, the model's name is unsupported and rides on `misread`.
 - **Priority:** P1 - a fluent wrong answer.
 - **Source:** ours.
+- **GitHub:** #573
 
 ## P2: misleading or incomplete
 
@@ -2044,6 +2049,7 @@ those were found.
 - **Next step:** a defaulted cause for an unread possessive word where no player is read; in the populations it would touch this question alone.
 - **Priority:** P2 - a wrong answer on an epithet, accepted for now.
 - **Source:** ours.
+- **GitHub:** #574
 
 ### "king" reads the Sacramento Kings: "the king's points last night" is a team question
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -2052,6 +2058,7 @@ those were found.
 - **Next step:** the team word as "kings" only, the singular read as a team where it stands beside another team word or after a versus word; measure the feed for "king" first.
 - **Priority:** P2 - misleading.
 - **Source:** ours.
+- **GitHub:** #575
 
 ### A typo of "playoff" is refused as a player: "nba most playpff games with 2+ block and 2+ steals" answers "No player found matching 'playpff'"
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -2060,6 +2067,7 @@ those were found.
 - **Next step:** a near spelling of a season-type word is read as that word before the name index is asked.
 - **Priority:** P2 - a refusal by the wrong cause.
 - **Source:** ours.
+- **GitHub:** #576
 
 ### "X vs Y last N games" between two players is answered as X's line over the games they met, not their meetings: "jokic vs ad last 20 season games"
 - **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
@@ -2068,6 +2076,7 @@ those were found.
 - **Next step:** read with the matchup's shape where a window stands on a versus pair; a D4 question if the pair shape does not take a window.
 - **Priority:** P2 - incomplete.
 - **Source:** ours.
+- **GitHub:** #577
 
 ## P3: refusal or gap
 
@@ -3162,6 +3171,7 @@ those were found.
 - **Next step:** read what the test times against and give it a clock it controls.
 - **Priority:** P4 - tooling.
 - **Source:** ours.
+- **GitHub:** #578
 
 ### A chart's file name and an average's last digits follow the order of rows no statement orders
 - **Found:** 2026-12-15, the lead, the frozen warehouse against `live_parser33`
