@@ -377,8 +377,12 @@ class Agent:
         # "compare sga and embiid" came back with Jusuf Nurkic as the second
         # name, and every stage after this one would answer about him
         # perfectly. Only where the answer would actually be about that player - a
-        # stray name on a team question changes no answer.
-        if reading.misread and reading.asked in PLAYER_ASKS:
+        # stray name on a team question changes no answer - or where the
+        # question holds a word nothing read (``Reading.unread``), which the
+        # name may have stood for: "lakers record with the brow" read the
+        # model's Anthony Davis nowhere, and answered the Lakers' whole record
+        # with the condition dropped.
+        if reading.misread and (reading.asked in PLAYER_ASKS or reading.unread):
             misread = misread_players(list(reading.misread))
             history.log(f"  -> (player) {misread}")
             return Answer(data={"message": misread, "misread": list(reading.misread)}, text=misread)

@@ -10,6 +10,7 @@ from routed import Routed, ask_routed
 
 from association.query.agent import Agent
 from association.query.compose.plan import planned_shape
+from association.query.normalizer import Normalized
 from association.query.reading import (
     GAME_HIGHS,
     GAMES_COUNTED,
@@ -287,13 +288,26 @@ def test_a_stray_name_on_a_shape_that_reads_no_player_changes_nothing(monkeypatc
     """Two teams' meetings read no player, so an invented one on the Reading
     cannot make the answer about the wrong person - and refusing over it would
     break a question that works."""
+    import duckdb
+
     from association.query.answer import Answer
 
     monkeypatch.setattr("association.query.compose.answer", lambda ctx, reading, trace=None, declined=None, planned=None, ran=None, declined_by=None: Answer(data={}, text="templated"))
-    assert (
-        ask_routed(_agent_with_players(tmp_path, "Joel Embiid", "Jusuf Nurkic"), "Lakers vs Celtics record", Routed(TEAM_MEETINGS, Reading(who=Who(kind="player", players=("Jusuf Nurkic",))))).text
-        == "templated"
-    )
+    agent = _agent_with_players(tmp_path, "Joel Embiid", "Jusuf Nurkic")
+    agent.con.close()
+    # The two teams on record, and words every one of which is read: a word
+    # left unread ("record" here is none of the grammar's claims) is where
+    # an invented name may have stood, and is refused by it.
+    con = duckdb.connect(str(tmp_path / "test.duckdb"))
+    con.execute("INSERT INTO teams VALUES ('13', 'LAL', 'Los Angeles Lakers'), ('2', 'BOS', 'Boston Celtics')")
+    con.close()
+    agent = Agent(str(tmp_path / "test.duckdb"), tmp_path / "out", history_dir=tmp_path / ".history")
+    # The model's invented name, read by the parser itself: a routed reading
+    # holds no claims, so every word would stand unread.
+    monkeypatch.setattr("association.query.normalizer.normalize", lambda model, question: Normalized(["Jusuf Nurkic"], ""))
+    answer = agent.ask("Lakers vs Celtics")
+    assert agent.reading is not None
+    assert (agent.reading.asked, agent.reading.misread, answer.text) == (TEAM_MEETINGS, ("Jusuf Nurkic",), "templated")
 
 
 def test_a_fingerprint_that_lost_a_player_to_a_typo_says_so(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

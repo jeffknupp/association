@@ -83,6 +83,17 @@ def test_a_span_is_a_team_a_player_or_nothing(con: duckdb.DuckDBPyConnection) ->
     assert classify_span(names_of(con), "southeast division") is None and classify_span(names_of(con), "team") is None
 
 
+def test_a_span_held_only_inside_a_players_words_is_nobody(con: duckdb.DuckDBPyConnection) -> None:
+    """A model's span is a player's only where each of its words starts a word
+    of his name: "ant man", an epithet the model copied, is in "Domantas"
+    twice over, and was read as Domantas Sabonis - a player the question
+    never meant (Jeff, 2026-12-16: an epithet is never half-read as a
+    player)."""
+    con.execute("INSERT INTO players VALUES ('8', 'Domantas Sabonis'), ('9', 'Anthony Edwards')")
+    assert classify_span(names_of(con), "ant man") is None
+    assert classify_span(names_of(con), "domantas") == "player" and classify_span(names_of(con), "sabonis") == "player"
+
+
 def test_the_measure_grammar_reads_the_words_before_the_models_key() -> None:
     assert _measure("who were the top 10 in defensive netpoints / 100 possessions") == "netpoints_defense_per_100"
     assert _measure("who led the league in offensive netpoints?") == "netpoints_offense"

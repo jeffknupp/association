@@ -293,3 +293,16 @@ def test_a_word_beside_the_models_name_is_never_read_alone_as_that_name(question
     c.execute("INSERT INTO players VALUES ('1', 'Sean May'), ('2', 'Luka Doncic'), ('3', 'Luka Garza'), ('4', 'Will Barton'), ('5', 'Jayson Tatum'), ('6', 'Johnny March')")
     assert question_derived_player(players_of(c), question, "luka") is None
     assert question_derived_player(players_of(c), "tatum rec home", "Jaylen Tatum") == Entity("5", "Jayson Tatum")
+
+
+def test_dotted_initials_are_matched_as_typed() -> None:
+    """A dotted run of initials is held as one word too, the way a question
+    types it, beside its letters."""
+    assert names.initials_joined("P.J. Washington") == "PJ Washington"
+    assert names.initials_joined("A.C. Green") == "AC Green"
+    assert names.initials_joined("Michael Porter Jr.") == "Michael Porter Jr."
+    assert names.initials_joined("John S. Williams") == "John S. Williams"
+    index = names.PlayerIndex.build([("1", "P.J. Washington"), ("2", "Michael Porter Jr."), ("3", "PJ Hall")])
+    assert index.with_words(["pj"]) == [0, 2]
+    assert index.with_words(["p", "j", "washington"]) == [0]
+    assert [e.name for e in find_players(index, "pj washington")] == ["P.J. Washington"]

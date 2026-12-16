@@ -15,6 +15,7 @@ from association.nba.season import current_season
 from association.query import names, subject
 from association.query.decisions import Decision
 from association.query.entities import find_teams, names_of, players_of, teams_of
+from association.query.lexicon import tokens
 from association.query.lines import threshold_of
 from association.query.names import NameIndex
 from association.query.reading import (
@@ -99,6 +100,10 @@ def con() -> duckdb.DuckDBPyConnection:
             # is a whole word of one unrelated real player - ISSUES.md #123.
             ("26", "Kareem Rush"),
             ("27", "Chaz Lanier"),
+            # Initials written with dots, which nobody types: "pj washington".
+            ("28", "P.J. Washington"),
+            ("29", "P.J. Tucker"),
+            ("30", "Darius Washington"),
         ],
     )
     c.execute("CREATE TABLE teams (team_id VARCHAR, display_name VARCHAR, abbreviation VARCHAR)")
@@ -113,6 +118,8 @@ def con() -> duckdb.DuckDBPyConnection:
             ("6", "Atlanta Hawks", "ATL"),
             ("7", "Oklahoma City Thunder", "OKC"),
             ("8", "Charlotte Hornets", "CHA"),
+            ("9", "Washington Wizards", "WSH"),
+            ("10", "Indiana Pacers", "IND"),
         ],
     )
     return c
@@ -479,20 +486,23 @@ def test_a_player_filed_as_the_opponent_is_checked_like_the_subject(con: duckdb.
 def test_a_supported_name_stays_as_the_model_spelled_it(con: duckdb.DuckDBPyConnection) -> None:
     """A near spelling ("embid" - the model corrected the surname and
     invented the given name; resolution then suggests rather than this
-    replacing a half-supported name), initials ("jb") and a curated nickname
-    ("The Answer") each support a model's name, and a question with no
-    model's name has nothing to check."""
+    replacing a half-supported name), initials ("jb") and a curated
+    abbreviation ("AI") each support a model's name, and a question with no
+    model's name has nothing to check. An epithet ("The Glove") is no key
+    and supports nothing (Jeff, 2026-12-16)."""
 
     for question, asked, scope in (
         ("compare sga and embid", PLAYER_COMPARISON, Reading(who=Who(kind="pair", players=("Shai Gilgeous-Alexander", "Jemel Embiid")))),
         ("compare jb and embiid", PLAYER_COMPARISON, Reading(who=Who(kind="pair", players=("Jaylen Brown", "Joel Embiid")))),
-        ("Show me The Answer's avg points", PLAYER_LINE, Reading(who=Who(kind="player", players=("Allen Iverson",)))),
+        ("Show me AI's avg points", PLAYER_LINE, Reading(who=Who(kind="player", players=("Allen Iverson",)))),
         ("how many points did Luka average?", PLAYER_LINE, Reading(who=Who(kind="player", players=("Luka Doncic",)))),
         ("who led the league in scoring?", PLAYER_RANKING, Reading(measure=measure_of("points"))),
     ):
         after, decisions, dropped, _ = _applied(con, question, asked, scope)
         assert (decisions, dropped) == ([], []), question
         assert after == scope, question
+    _, _, dropped, _ = _applied(con, "Show me The Glove's avg points", PLAYER_LINE, Reading(who=Who(kind="player", players=("Allen Iverson",))))
+    assert dropped == ["Allen Iverson"]
 
 
 def test_a_position_phrase_or_a_filler_word_handed_as_the_player_is_not_a_player(con: duckdb.DuckDBPyConnection) -> None:
@@ -1202,9 +1212,9 @@ def test_the_subject_is_read_once_per_question(con: duckdb.DuckDBPyConnection, m
     seen: list[Any] = []
     original = parse.read_subject
 
-    def counting(index: NameIndex, question: str, shape: Any, scope: Filtered) -> Subject:
+    def counting(index: NameIndex, question: str, shape: Any, scope: Filtered, tokens: Any = None) -> Subject:
         seen.append(shape)
-        return original(index, question, shape, scope)
+        return original(index, question, shape, scope, tokens)
 
     monkeypatch.setattr(parse, "read_subject", counting)
     question = "How many 30+ point games did Jokic have this season?"
@@ -1362,11 +1372,14 @@ def test_a_misspelled_companion_is_read_as_typed_where_it_is_one_players_near_sp
     s = _read(con, "de'aaron fox points with wembyanama playing", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",))))
     assert [(c.player, c.predicate) for c in s.conditions] == [("wembyanama", "played")]
     assert "companions the model named nobody for ['wembyanama']" in s.evidence
-    # Two near spellings name nobody: the question is asked, not guessed.
-    # (A table is read once per block: the new row is seen in the next one.)
+    # Two near spellings: kept as typed all the same, so the entity index
+    # asks which - dropped, the condition was answered as though nobody had
+    # been named. (A table is read once per block: the new row is seen in
+    # the next one.)
     con.execute("INSERT INTO players VALUES ('31', 'Vince Wembyanamo')")
     with names.loaded():
-        assert _read(con, "de'aaron fox points with wembyanama playing", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",)))).conditions == ()
+        kept = _read(con, "de'aaron fox points with wembyanama playing", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",)))).conditions
+        assert [(c.player, c.predicate) for c in kept] == [("wembyanama", "played")]
         # An ordinary word is no typo, however near a name it is: "brow" is one
         # edit from Jaylen Brown, as "season" is from Tari Eason.
         assert _read(con, "de'aaron fox points with brow", PLAYER_LINE, scope=Reading(who=Who(kind="player", players=("De'Aaron Fox",)))).conditions == ()
@@ -1481,8 +1494,8 @@ def test_a_respelling_read_from_the_grammars_word_is_none(con: duckdb.DuckDBPyCo
     spells no player (ISSUES.md #486) - "travis best" still does."""
     players = players_of(con)
     assert subject.question_derived_player(players, "best curry stats", "Best") is not None
-    assert subject._spellings(players, "best curry stats", ["Best"]) == {}
-    assert subject._spellings(players, "travis best career points", ["Best"]) == {"Best": "Travis Best"}
+    for question, spelled in (("best curry stats", {}), ("travis best career points", {"Best": "Travis Best"})):
+        assert subject._spellings(players, question, subject._question_words(tokens(question)), ["Best"]) == spelled
 
 
 @pytest.mark.parametrize(
@@ -1515,3 +1528,43 @@ def test_two_ordinary_words_of_one_name_in_a_row_stand_as_the_name(con: duckdb.D
     con.executemany("INSERT INTO players VALUES (?, ?)", [("92", "Jimmy Butler III")])
     assert _read(con, "jimmy butler nba finals stats").players == ("Jimmy Butler III",)
     assert _read(con, "butler stats this season").players == ()
+
+
+def test_a_name_with_dotted_initials_is_read_as_typed_without_the_dots(con: duckdb.DuckDBPyConnection) -> None:
+    """ "pj washington" is P.J. Washington: the index splits "P.J." into two
+    one-letter words no typed word equals, so the name was read by its
+    surname alone, which two players share (the feed sample's FS274). Two
+    letters are a name only beside the rest of one player's name, in its
+    order: "pj" alone is either P.J."""
+    players = players_of(con)
+    assert subject.players_named_in(players, "average PJ Washington last 29 games") == ["P.J. Washington"]
+    assert subject.players_named_in(players, "washington pj stats") == []
+    assert subject.players_named_in(players, "pj stats this season") == []
+
+
+def test_a_run_of_words_that_is_one_players_name_is_his_and_no_teams(con: duckdb.DuckDBPyConnection) -> None:
+    """The longest run wins: "PJ Washington" is a player's name, so its
+    "washington" is no Wizard (the feed sample's FS274 and FS318 answered
+    the Wizards' games), and "magic johnson" names no Orlando team. A versus
+    word before a player's name leads no team after it ("vs jaylen brown in
+    2026" read "in" as the Pacers when the name was blanked to spaces)."""
+    read = _read(con, "average PJ Washington last 29 games 23/24 regular season", PLAYER_LOG)
+    assert (read.kind, read.players, read.teams) == ("player", ("P.J. Washington",), ())
+    read = _read(con, "Pj washington vs pacers game by game", PLAYER_LOG)
+    assert (read.players, read.teams) == (("P.J. Washington",), ())
+    assert _read(con, "magic johnson finals stats year by year").teams == ()
+    assert _read(con, "washington wizards record this season", TEAM_RECORD).teams == ("Washington Wizards",)
+    assert subject._read_opponent(names_of(con), subject._read_subject_without_players("tatum vs jaylen brown in 2026", [(8, 20)]), Reading(), 2026) is None
+
+
+def test_a_name_after_with_that_nothing_places_is_kept_as_typed_never_dropped(con: duckdb.DuckDBPyConnection) -> None:
+    """Jeff's ruling (2026-12-16): an X after "with" or "without" that
+    nothing resolves is never dropped silently - "brooklyn nets record this
+    season with mpj" answered the whole season while "mpj" was read by
+    nobody. One word shaped like nothing but a name is kept as typed, and
+    refused by that name or asked about; an ordinary word, a stat word, a
+    team's word or a line's lead is not."""
+    read = _read(con, "celtics record this season with jb", TEAM_RECORD)
+    assert [(c.player, c.predicate) for c in read.conditions] == [("jb", "played")]
+    for question in ("jokic stats with fga", "lebron stats with okc", "who has the worst fg% with atleast 1000 fg attempted", "curry stats with ease"):
+        assert _read(con, question).conditions == (), question

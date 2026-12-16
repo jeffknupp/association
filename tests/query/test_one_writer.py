@@ -239,3 +239,71 @@ def test_the_parser_files_each_side_of_a_team_and_opponent_question(league: duck
     reading = read_route(names_of(league), question, names, "")
     got = _sides_of(reading)
     assert (reading.asked, got, list(reading.misread)) == (asked, sides, [])
+
+
+@pytest.mark.parametrize("question", ["lakers record with the brow", "celtics record without the process"])
+def test_a_name_the_question_never_held_is_refused_where_a_word_stands_unread(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, question: str) -> None:
+    """An epithet is no key (Jeff, 2026-12-16), so the model's name for it
+    ("the brow" is Anthony Davis) is supported by nothing in the question. On
+    a team's record that name changes no answer only if it stood nowhere:
+    where a word is left unread, the name may have stood for it, and the
+    question was answered as the team's whole record with the condition
+    dropped. It is refused by name instead."""
+    db_path = tmp_path / "test.duckdb"
+    con = duckdb.connect(str(db_path))
+    con.execute("CREATE TABLE players (athlete_id VARCHAR, display_name VARCHAR)")
+    con.execute("CREATE TABLE teams (team_id VARCHAR, abbreviation VARCHAR, display_name VARCHAR)")
+    con.execute("INSERT INTO players VALUES ('1', 'Anthony Davis'), ('2', 'Joel Embiid')")
+    con.execute("INSERT INTO teams VALUES ('13', 'LAL', 'Los Angeles Lakers'), ('2', 'BOS', 'Boston Celtics')")
+    con.close()
+    reached: list[Reading] = []
+
+    def record(ctx: Any, reading: Reading) -> Answer:
+        del ctx
+        reached.append(reading)
+        return Answer(data={}, text="answered")
+
+    monkeypatch.setattr("association.query.compose.answer", lambda ctx, reading, trace=None, declined=None, planned=None, declined_by=None: record(ctx, reading))
+    monkeypatch.setattr("association.query.normalizer.normalize", lambda model, q: Normalized(["Anthony Davis" if "brow" in q else "Joel Embiid"], ""))
+    answer = Agent(str(db_path), tmp_path / "out", history_dir=tmp_path / ".history").ask(question)
+    assert reached == [] and "does not mention" in answer.text
+
+
+def test_a_name_the_model_copied_that_names_nobody_is_kept_as_typed(ask: Any) -> None:
+    """An epithet is no key (Jeff, 2026-12-16), and the model copies it
+    verbatim: "The Glove" names nobody on record, and dropped it left the
+    question with no player - "how many points did The Glove average"
+    ranked the league. Kept as typed, the reader refuses it by name. A word
+    the question's own words read a player from is not kept ("Bam Adeyebu"
+    stays Bam Adebayo's), nor one word alone, a typo as often as not."""
+    assert ask("how many points did The Glove average in 1996", ["The Glove"], "points") == [(PLAYER_LINE, "The Glove", ())]
+    assert ask("how many points did bam adeyebu average", ["bam adeyebu"], "points") == [(PLAYER_LINE, "Bam Adebayo", ())]
+
+
+def test_an_epithet_led_by_the_is_no_near_spelling_of_anybody(tmp_path: Path) -> None:
+    """ "The Glove" backed off to "glove" and offered Dion Glover for Gary
+    Payton's epithet: no name starts with "the", so it suggests nobody and is
+    refused by its name alone."""
+    from association.query import names
+    from association.query.entities import suggest_players
+
+    con = duckdb.connect(str(tmp_path / "test.duckdb"))
+    con.execute("CREATE TABLE players (athlete_id VARCHAR, display_name VARCHAR)")
+    con.execute("CREATE TABLE teams (team_id VARCHAR, abbreviation VARCHAR, display_name VARCHAR)")
+    con.execute("INSERT INTO players VALUES ('1', 'Dion Glover'), ('2', 'Gary Payton')")
+    with names.loaded():
+        assert suggest_players(names_of(con), "The Glove") == []
+        assert [e.name for e in suggest_players(names_of(con), "Dion Glovr")] == ["Dion Glover"]
+
+
+def test_one_word_the_model_copied_that_names_nobody_and_nothing_reads_is_kept(ask: Any) -> None:
+    """One word the model copied as a name, naming nobody on record, was
+    dropped like a typo, and the question was answered as though no player
+    had been named: "how many points did zzyzx average in 2001" ranked the
+    league, "compare zzyzx and joel embiid" gave Embiid alone. Where the
+    reading, read with the word dropped, leaves it to no reader, it is kept
+    as typed and refused by that name. A word a reader reads is not kept:
+    "home" is the venue, read with the word dropped as well."""
+    assert ask("how many points did zzyzx average in 2001", ["zzyzx"], "points") == [(PLAYER_LINE, "zzyzx", ())]
+    assert ask("compare zzyzx and joel embiid", ["zzyzx", "Joel Embiid"]) == [(PLAYER_COMPARISON, None, ("zzyzx", "Joel Embiid"))]
+    assert ask("joel embiid stats at home", ["Joel Embiid", "home"]) == [(PLAYER_LINE, "Joel Embiid", ())]

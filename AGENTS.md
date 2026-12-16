@@ -633,7 +633,15 @@ for what follows, the third the one first got wrong:
   *whole word* of exactly one player's name (a substring reads "highest
   scoring game" as Jaron Blossomgame, a word boundary reads "with" as Jeff
   Withey, a one-letter span reads the "s" of "Jokic's" as John S.
-  Williams). A name the question never held never reaches the subject's
+  Williams), and a word of a closed class - a month, a weekday, a period,
+  a stat or a versus word (the parser's token kinds, `subject._classed`) -
+  is a name only beside another word of that player's name ("sean may",
+  never "in may"; Jeff's call 2). A run of two words or more that is one
+  player's name in order is his and no team's ("pj washington" is no
+  Wizards; `_players_in_full`), and dotted initials are read typed as one
+  word ("pj", `names.initials_joined`). The subject reading reads the
+  parser's tokens (`lexicon.Token.parts`), never a tokenizer of its own. A
+  name the question never held never reaches the subject's
   players (`parse._read_route_players`): it rides on `Reading.misread`, and
   `apply_subject` replaces it from the question's names where the count is
   exact (`Subject.supported`) or reports it for the by-name refusal. A
@@ -649,11 +657,43 @@ for what follows, the third the one first got wrong:
   alone; `find_players` applies the nickname table first. The cut runs on
   the model's own spelling, before the reading respells it. (history)
 - **When it cannot be repaired, say so by name** - a refusal that names the
-  player, not the plain refusal for want of a reading. Refuse only where
-  the answer would be about that player (`reading.PLAYER_ASKS`): a stray
-  name on a question about two teams' meetings changes no answer. (history:
+  player, not the plain refusal for want of a reading. Refuse where the
+  answer would be about that player (`reading.PLAYER_ASKS`), or where a
+  word of the question stands unread (`Reading.unread`), which the name may
+  have stood for ("lakers record with the brow" answered the Lakers' whole
+  record); a stray name on a fully read question about two teams' meetings
+  changes no answer. A span the model copied verbatim that names nobody -
+  two words or more, none a team's, a stat's, a closed class's or one the
+  question's own words read a player from ("the glove") - is kept as typed
+  and refused by its name (`parse._slots_from_names_unknown`), never
+  dropped. One such word alone ("flash", "zzyzx") is kept the same way
+  where the reading, read with it dropped, leaves it to no reader
+  (`parse._read_route_stray`, by the ledger's rule of unread): refused by
+  it, or asked about where near spellings stand ("alien": Grayson or
+  Jarrett Allen); a word a reader reads ("home", "team") and a compared
+  name the answer says it left out ("embiid vs jolic") are not. (history:
   the fall-through agent that drew a fingerprint for a player who does not
   exist.)
+
+**The nickname table holds abbreviations and short forms of a name, never
+an epithet** (Jeff, 2026-12-16; `entities.PLAYER_NICKNAMES`): "sga", "kat",
+"cp3", "t-mac", "mpj", "steph", "bron", "wemby". An abbreviation is a key
+only where it is unambiguous within basketball ("jb", "cj", "jjj" are each
+two active players, and stay out); a key of three letters or more is the
+initials of no other player active in the latest season, and the two-letter
+ones that are ("ad", "kd", "kg") are held by name
+(`scripts/check_nicknames.py`, `DELIBERATE_INITIALS`). A key is read in
+every position a name is read - the subject, after a versus word, after
+"with" and "without" (`tests/query/test_nickname_positions.py`), and never
+as a team it only clips ("vs ant" is Edwards, not the Spurs); one
+spelled with a digit, a dot or a hyphen is read where it stands. No
+epithet is a key ("we're not going to support them"): one the model copies
+verbatim is refused by it or asked about where the reading can tell, and
+may be read wrongly where it cannot ("bubba chuck" holds Bubba Wells's
+given name; "half man half amazing" a period word) - a known gap, never a
+reason for a key. A model's span is a player's only where each of its
+words starts a word of his name (`find_players(..., whole=True)` in
+`parse.classify_span`): "ant man" is inside "Domantas".
 
 **A model drops names, not only invents them.** The reading takes the names
 from the question itself, so a reply that drops the second name still draws
@@ -1006,12 +1046,16 @@ by its `PointShape` key. The populations record the typed Reading
   - **A name is read by its position in the phrase** (`_name_segments`: the
     words after the keyword, split at "and", "or" and commas, ended by a
     word no name holds), not by the model having copied it.
-  - **An absence keeps a name nobody resolves, as typed** - refused by that
-    name downstream, since dropping it would answer the games he played
-    too. A player who PLAYED has to be one the reading found: an ordinary
-    word is a name there only when it stands alone ("with green", never
-    "with best shooting"), and a near spelling counts only for a word that
-    is no ordinary word and is near exactly one player.
+  - **A name nobody resolves is kept as typed, never dropped** - refused
+    by that name downstream or asked about, since dropping it answers the
+    condition as though nobody had been named (Jeff, 2026-12-16). An
+    absence keeps any name. For any other role a word is kept where it is
+    shaped like nothing but a name ("with jb", "when ... and beel played";
+    `subject._companion_names_unplaced`): no ordinary word, no team's word,
+    no word of a closed class, none a number follows. Words of a closed
+    class alone name nobody in any role ("without fgm", "without threes":
+    `_classed`). Not after a versus word, where a team's misspelling
+    stands as often.
   - **"with and without X" is the split over X**, read from its "without".
   - **"vs X" on a subject's games is the games both played** (Jeff's
     ruling, 2026-10-18): never the subject's games against X's team. A

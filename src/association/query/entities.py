@@ -225,11 +225,29 @@ def _entities(index: names.PlayerIndex, rows: list[int]) -> list[Entity]:
     return [Entity(id=str(index.rows[row][0]), name=str(index.rows[row][1])) for row in rows]
 
 
-# Curated shorthand -> the player it unambiguously means. NOT the prominence
-# tiebreak that was measured and rejected: that ranked every candidate by
-# minutes or points, which also resolved "Brown" and "Mitchell" - names no
-# query can reliably carry on their own. This is an explicit, auditable list,
-# and a name absent from it still gets the clarifying question.
+# Curated shorthand -> the player it unambiguously means: an abbreviation
+# of the name ("sga", "kat", "cp3", "t-mac") or a short form of it ("steph",
+# "bron", "wemby", "book"), never an epithet (Jeff's ruling, 2026-12-16:
+# "the glove", "the answer", "flash" left the table, every one: "we're not
+# going to support them"). An epithet is words a reader has to know the
+# player to read, and a model that knows them copies his name anyway; read as
+# a key, it is a name the question never spelled. A question carrying only an
+# epithet is refused or asked about by name where the reading can tell
+# (`parse._slots_from_names_unknown`, `parse._read_route_stray`), and may be
+# read wrongly where it cannot - a known gap, never a reason for a key.
+#
+# NOT the prominence tiebreak that was measured and rejected: that ranked
+# every candidate by minutes or points, which also resolved "Brown" and
+# "Mitchell" - names no query can reliably carry on their own. This is an
+# explicit, auditable list, and a name absent from it still gets the
+# clarifying question.
+#
+# An abbreviation is a key only where it is unambiguous within basketball:
+# "mpj", "kcp" are; "jb", "cj", "jjj", "tj" are not (each is the initials or
+# the given name of two players active in one season) and stay out. A key of
+# three letters or more is the initials of no other player active in the
+# latest season; the two-letter ones that are ("ad", "kd", "kg", "mj", "vc",
+# "ai") are held by name in `scripts/check_nicknames.py`.
 #
 # A shorthand may take a token another player owns ("melo" is also Fab Melo's
 # surname, "russ" also Russ Smith's) when one player dominates that shorthand
@@ -245,31 +263,22 @@ def _entities(index: names.PlayerIndex, rows: list[int]) -> list[Entity]:
 # Confirmed against the warehouse: every value matches exactly one row in
 # `players`, and no key is a name token belonging only to someone else. Re-run
 # `python scripts/check_nicknames.py` after editing.
-#
-# Sourced from Wikipedia's "List of nicknames in basketball", filtered to
-# players the warehouse actually has - it starts at 1993-94, so Bird, Kareem
-# and Dr. J are not here because they are not in `players` at all.
 PLAYER_NICKNAMES = {
     # Shorthand and initialisms.
     "sga": "Shai Gilgeous-Alexander",
+    "mpj": "Michael Porter Jr.",
+    "kcp": "Kentavious Caldwell-Pope",
     "wemby": "Victor Wembanyama",
-    "alien": "Victor Wembanyama",
     "kd": "Kevin Durant",
     "cp3": "Chris Paul",
     "steph": "Stephen Curry",
-    "chef curry": "Stephen Curry",
     "ad": "Anthony Davis",
-    "the brow": "Anthony Davis",
     "dame": "Damian Lillard",
     "pg13": "Paul George",
     "kat": "Karl-Anthony Towns",
     "bron": "LeBron James",
     "lebron": "LeBron James",
-    "king james": "LeBron James",
-    "the king": "LeBron James",
     "ant": "Anthony Edwards",
-    "ant man": "Anthony Edwards",
-    "ant-man": "Anthony Edwards",
     "jrue": "Jrue Holiday",
     "trae": "Trae Young",
     "zion": "Zion Williamson",
@@ -280,15 +289,8 @@ PLAYER_NICKNAMES = {
     "dlo": "D'Angelo Russell",
     "ja": "Ja Morant",
     "melo": "Carmelo Anthony",
-    "boogie": "DeMarcus Cousins",
     "jojo": "Joel Embiid",
-    "the process": "Joel Embiid",
-    "the beard": "James Harden",
-    "the claw": "Kawhi Leonard",
-    "the klaw": "Kawhi Leonard",
     "giannis": "Giannis Antetokounmpo",
-    "the greek freak": "Giannis Antetokounmpo",
-    "greek freak": "Giannis Antetokounmpo",
     "joker": "Nikola Jokic",
     "og": "OG Anunoby",
     # "Rui" is Hachimura's real given name, the same shape as "luka" and
@@ -298,51 +300,21 @@ PLAYER_NICKNAMES = {
     # Betancourt. The curated lookup is checked before that ordering ever
     # runs, so it settles the one case a plain search could not.
     "rui": "Rui Hachimura",
-    # Players whose careers reach back toward the warehouse's 1993-94 floor:
-    # the nicknames a model gets wrong rather than merely misses ("The
-    # Answer" read as Klay Thompson, "The Glove" as Jayson Tatum, both
-    # confidently).
+    # Players whose careers reach back toward the warehouse's 1993-94 floor.
     "ai": "Allen Iverson",
     "a.i.": "Allen Iverson",
-    "the answer": "Allen Iverson",
-    "bubba chuck": "Allen Iverson",
     "vc": "Vince Carter",
-    "vinsanity": "Vince Carter",
-    "air canada": "Vince Carter",
-    "half man half amazing": "Vince Carter",
     "kobe": "Kobe Bryant",
-    "black mamba": "Kobe Bryant",
-    "the mamba": "Kobe Bryant",
-    "the big fundamental": "Tim Duncan",
-    "the dream": "Hakeem Olajuwon",
-    "the mailman": "Karl Malone",
-    "the admiral": "David Robinson",
-    "the glove": "Gary Payton",
-    "the worm": "Dennis Rodman",
-    "the truth": "Paul Pierce",
-    "big ticket": "Kevin Garnett",
     "kg": "Kevin Garnett",
     "shaq": "Shaquille O'Neal",
-    "the diesel": "Shaquille O'Neal",
     "mj": "Michael Jordan",
-    "air jordan": "Michael Jordan",
-    "the german": "Dirk Nowitzki",
     "t-mac": "Tracy McGrady",
     "c-webb": "Chris Webber",
     "penny": "Anfernee Hardaway",
-    "the matrix": "Shawn Marion",
-    "the reignman": "Shawn Kemp",
-    "reign man": "Shawn Kemp",
-    "agent zero": "Gilbert Arenas",
-    "white chocolate": "Jason Williams",
-    "the glide": "Clyde Drexler",
     "zo": "Alonzo Mourning",
     "j-kidd": "Jason Kidd",
     "d-wade": "Dwyane Wade",
-    "flash": "Dwyane Wade",
     "manu": "Manu Ginobili",
-    "birdman": "Chris Andersen",
-    "the birdman": "Chris Andersen",
 }
 
 
@@ -838,9 +810,16 @@ def suggest_players(index: names.NameIndex, text: str) -> list[Entity]:
     .. versionchanged:: 6.0.0
        Takes the name index (:func:`names_of`) in place of a connection: the
        narrowing to the players active now reads the set it holds.
+    .. versionchanged:: 7.0.0
+       Suggests nobody for words led by "the", which no name is.
     """
     tokens = [t for t in text.split() if t]
-    if not tokens:
+    if not tokens or (len(tokens) > 1 and tokens[0].casefold() == "the"):
+        # No player's name starts with "the": "the glove" is an epithet,
+        # which no table key reads (Jeff, 2026-12-16), and backing it off to
+        # "glove" offered Dion Glover for Gary Payton - a near spelling of
+        # an ordinary word, which a question that named nobody should not
+        # be read as.
         return []
 
     if _team_named(index.teams, text) is not None:
@@ -1254,9 +1233,11 @@ def _as_varchar(value: Any) -> Any:
     return value if value is None or isinstance(value, str) else str(value)
 
 
-def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_CANDIDATES) -> list[Entity]:
+def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_CANDIDATES, *, whole: bool = False) -> list[Entity]:
     """Every token must match, so "Luka Doncic" doesn't also match a player
-    sharing only a first name.
+    sharing only a first name. ``whole`` returns only the players every
+    token starts a word of, never the incidental substring hits a name
+    somebody typed falls back to.
 
     ``limit`` bounds the list for a caller that will read it out. ``None``
     returns every match, which is what anything narrowing the list has to
@@ -1271,6 +1252,9 @@ def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_
 
     .. versionchanged:: 6.0.0
        Takes the players' index (:func:`players_of`) in place of a connection.
+
+    .. versionchanged:: 7.0.0
+       Takes ``whole``.
     """
     # Matched against the WHOLE query, never as a substring, so "book" resolves
     # to Devin Booker while "notebook" is untouched - and "Ant" stops matching
@@ -1294,15 +1278,19 @@ def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_
     # left that tie to the engine, whose order for it depended on which rows
     # were being sorted.
     index = checked_players(players)
+    # A dotted run of initials matches as typed too: "pj washington" is P.J.
+    # Washington (names.initials_joined).
     rows = [
-        (athlete_id, name, all(_starts_a_word(name, t) for t in tokens))
+        (athlete_id, name, any(all(_starts_a_word(spelled, t) for t in tokens) for spelled in spellings))
         for athlete_id, name in index.rows
-        if name is not None and all(_ilike(name, f"%{_literal(t)}%", index.ascii_only) for t in tokens)
+        if name is not None
+        for spellings in [dict.fromkeys((name, names.initials_joined(name)))]
+        if any(all(_ilike(spelled, f"%{_literal(t)}%", index.ascii_only) for t in tokens) for spelled in spellings)
     ]
     rows.sort(key=lambda row: (not row[2], row[1]))
     if limit is not None:
         rows = rows[: int(limit)]
-    matched = [row for row in rows if row[2]] or rows
+    matched = [row for row in rows if row[2]] or ([] if whole else rows)
     return [Entity(id=str(r[0]), name=str(r[1])) for r in matched]
 
 

@@ -63,6 +63,7 @@ from association.query.entities import (
     teams_named_by_word,
 )
 from association.query.lexicon import season_from_text, season_named
+from association.query.measure import key_of
 from association.query.measures import THRESHOLD_STAT_NAMES
 from association.query.reading import (
     GAME_HIGHS,
@@ -471,16 +472,23 @@ def _team_word_blank(match: re.Match[str]) -> str:
     return " " * len(match.group(0))
 
 
-def _team_words(text: str) -> list[str]:
-    """``text``'s words as a team's name is read from them: the letter runs
-    every name is split into (:func:`~association.query.entities._words`),
-    except a word a team is spelled by with a digit in it ("76ers",
+def _team_words(text: str, tokens: tuple[lexicon.Token, ...] | None = None) -> list[str]:
+    """``text``'s words as a team's name is read from them: the parts of
+    its tokens (``tokens``, the parser's where ``text`` is the whole
+    question), each split into the letter runs every name is split into
+    (:func:`~association.query.entities._words`), except a word a team is
+    spelled by with a digit in it ("76ers",
     :data:`~association.query.lexicon.TEAM_SINGULARS`), kept whole where the
-    split would leave "ers"."""
+    split would leave "ers". A team's words end where a player's name
+    stands (:func:`_read_subject_without_players`): "vs jaylen brown in
+    2026" leads no team."""
     words: list[str] = []
-    for run in lexicon.WORD_RUN.finditer(_fold(text)):
-        token = run.group(0)
-        words.extend([token] if token.casefold() in lexicon.TEAM_SINGULARS else _words(token))
+    if lexicon.TYPED in text:
+        text, tokens = text.split(lexicon.TYPED, 1)[0], None
+    for token in _tokens_of(text, tokens):
+        for part in token.parts:
+            folded = _fold(part.text)
+            words.extend([folded] if folded.casefold() in lexicon.TEAM_SINGULARS else _words(folded))
     return words
 
 
@@ -644,7 +652,11 @@ def _read_opponent(index: names.NameIndex, question: str, scope: Filtered, seaso
     of that word. A word after the "vs" that is a player's name the question
     names is the player, not a team it clips: "kevin garnett vs tim duncan
     games" read "tim" as the Timberwolves (:func:`_team_after_versus`)."""
-    versus = _team_after_versus(index.teams, question, season, names=players_named_in(index.players, question))
+    # A nickname the question writes is a player's name too: "nikola jokic
+    # game log vs ant" is Anthony Edwards, and "ant" only clips "Antonio" -
+    # read as the Spurs as well, the log was a false zero.
+    nicknamed = tuple(match.group(1) for match in _NICKNAME_RE.finditer(question))
+    versus = _team_after_versus(index.teams, question, season, names=(*players_named_in(index.players, question), *nicknamed))
     if versus is not None:
         return versus.name
     held = scope.cuts.opponent
@@ -709,7 +721,7 @@ def _opponent_player(index: names.NameIndex, scope: Filtered) -> str | None:
     return opponent
 
 
-def _routed_names(index: names.NameIndex, scope: Filtered, question: str, opponent_player: str | None) -> tuple[list[str], list[str]]:
+def _routed_names(index: names.NameIndex, scope: Filtered, question: str, words: list[tuple[str, int, int]], opponent_player: str | None) -> tuple[list[str], list[str]]:
     """The model's player names - the players handed in, a player filed as
     the ``opponent`` and one filed as the team - split into the ones the
     question supports and the ones it never held, minus any that is a team
@@ -719,7 +731,7 @@ def _routed_names(index: names.NameIndex, scope: Filtered, question: str, oppone
     routed = [p for p in _routed_player_slots(scope) + ([opponent_player] if opponent_player else []) + ([team_slot] if team_slot else []) if not _is_a_team(index, p) and not _not_a_name(p)]
     # A name the question holds only by a word its grammar holds there (a
     # month in a date, "best") is one the question never named.
-    supported = [p for p in routed if question_supports(p, question) and not _named_only_by_a_common_word(question, p)]
+    supported = [p for p in routed if question_supports(p, question) and not _named_only_by_a_common_word(words, p)]
     return supported, [p for p in routed if p not in supported]
 
 
@@ -758,7 +770,7 @@ def _team_slot_player(index: names.NameIndex, scope: Filtered) -> str | None:
     return team
 
 
-def _spellings(players: names.PlayerIndex, question: str, routed: list[str]) -> dict[str, str]:
+def _spellings(players: names.PlayerIndex, question: str, words: list[tuple[str, int, int]], routed: list[str]) -> dict[str, str]:
     """The question's own spelling of each model name it supports, resolved
     from the question's words anchored at the model's
     (:func:`~association.query.entities._question_derived_player`): a bare
@@ -771,7 +783,7 @@ def _spellings(players: names.PlayerIndex, question: str, routed: list[str]) -> 
     out: dict[str, str] = {}
     for name in routed:
         derived = question_derived_player(players, question, name)
-        if derived is not None and derived.name != name and not _named_only_by_a_common_word(question, derived.name):
+        if derived is not None and derived.name != name and not _named_only_by_a_common_word(words, derived.name):
             # A respelling read from a word the grammar holds in its place
             # is none: "curry best shooting night" never spells the model's
             # "Stephen Curry" as Travis Best (ISSUES.md #486).
@@ -843,7 +855,7 @@ def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -
     for match in _companion_phrases(question):
         word, text = match.group(1).lower(), match.group(2)
         predicate, line, role_end = _condition_role(word, text)
-        names = _companion_names(text, players, scope, predicate)
+        names = _companion_names(text, players, scope, predicate, kept=True)
         at = _conditions_read_name_at(text, names)
         if at and lexicon.COMPANION_CLAUSE_BREAK.search(text[:at]):
             # The role is read from the companion's own words on where a
@@ -853,7 +865,7 @@ def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -
             # 120 points (ISSUES.md #246).
             predicate, line, role_end = _condition_role(word, text[at:])
             role_end = None if role_end is None else at + role_end
-            names = _companion_names(text, players, scope, predicate)
+            names = _companion_names(text, players, scope, predicate, kept=True)
         clauses = _conditions_read_clauses(question, match, players, scope)
         if clauses is not None:
             # Each name with the role its own clause states: "when AD plays
@@ -909,7 +921,7 @@ def _conditions_read_clauses(question: str, match: re.Match[str], players: tuple
             # phrase of "in games ... jayson tatum did not"), so it is
             # searched in the question from the clause on.
             predicate, line, role_end, turned = "absent", None, denied.end() - base - start, True
-        names = _companion_names(words, players, scope, predicate)
+        names = _companion_names(words, players, scope, predicate, kept=True)
         if names:
             read.append((names, predicate, line))
             ends.append(start + (role_end if role_end is not None else len(words.rstrip())))
@@ -1055,7 +1067,7 @@ def _name_segments(text: str) -> list[str]:
     return names
 
 
-def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predicate: str = "played") -> list[str]:
+def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predicate: str = "played", *, kept: bool = False) -> list[str]:
     """Who one companion phrase names, in the phrase's order: each name it
     holds by position (:func:`_name_segments`) as the player the question
     is known to hold where one supports it, then the known players its
@@ -1066,26 +1078,72 @@ def _companion_names(text: str, players: tuple[str, ...], scope: Filtered, predi
     answered as though nobody had been named); for any other role it has to
     be one the reading found (:func:`_unrouted_companions`), since the words
     after "with" and "when" are often no name at all ("with less than 15
-    fga")."""
+    fga"). With ``kept`` - a companion's own phrase ("with", "without",
+    "when"), never the words after a versus word, where a team's misspelling
+    stands as often as a name - one word shaped like nothing but a name is
+    kept as typed for any role (:func:`_companion_names_unplaced`)."""
     routed = [c.player for c in scope.companions]
     known = [p for p in players if question_supports(p, text)]
-    by_position = [_companion_names_segment(segment, known, routed, predicate) for segment in _name_segments(text)]
+    by_position = [_companion_names_segment(segment, known, routed, predicate, text if kept else None) for segment in _name_segments(text)]
     names = list(dict.fromkeys(name for name in by_position if name is not None))
     names += [p for p in known if p not in names]
     names += [r for r in routed if not _same_person(r, names) and _near(r, text)]
     return names
 
 
-def _companion_names_segment(segment: str, known: list[str], routed: list[str], predicate: str) -> str | None:
+_CLASSED_KINDS: frozenset[lexicon.TokenKind] = frozenset({"month", "weekday", "period", "stat", "versus"})
+
+
+def _classed(word: str) -> bool:
+    """Whether ``word`` is of a closed class no name stands in alone (Jeff's
+    call 2, Phase 7): a month, a weekday, a period word, a versus word or a
+    stat word - the token's lexical kinds (:data:`~association.query.lexicon.TokenKind`),
+    a stat word being any spelling of the measure catalog too
+    (:func:`~association.query.measure.key_of`: "fgm", "fta"), which no word
+    of a name on record is. Such a word is a name only beside another word of
+    that player's name ("sean may", "jan vesely")."""
+    found = lexicon.tokens(word)
+    if len(found) != 1:
+        return False
+    return bool(found[0].kinds & _CLASSED_KINDS) or key_of(found[0].word)[0] is not None
+
+
+def _companion_names_segment(segment: str, known: list[str], routed: list[str], predicate: str, text: str | None) -> str | None:
     """Who one name read by position is: the known player it supports, a
-    routed name it misspells, itself as typed for an absence - or nobody."""
+    routed name it misspells, itself as typed for an absence - or nobody.
+    Words of a class alone are nobody (:func:`_classed`): "without fgm"
+    names no teammate."""
+    if all(_classed(word) for word in segment.split()) or key_of(segment.casefold())[0] is not None:
+        return None
     for player in known:
         if _same_person(player, [segment]):
             return player
     for name in routed:
         if _near(name, segment):
             return name
-    return segment if predicate == "absent" else None
+    return segment if predicate == "absent" or (text is not None and _companion_names_unplaced(segment, text)) else None
+
+
+def _companion_names_unplaced(segment: str, text: str) -> bool:
+    """Whether a name read by position that is no known player is kept as
+    typed for a role other than an absence: one word shaped like nothing
+    but a name - letters alone, no ordinary word, no word a name ends at,
+    no word of a class (a stat, a month, a period word), no team's word -
+    "with mpj", "with jb". Dropped, the condition was answered as though
+    nobody had been named ("brooklyn nets record this season with mpj" gave
+    the whole season); kept, it is refused by that name or asked about, as
+    "without zzyzx" is. Not a word a number follows ("with atleast 1000 fg
+    attempted"), which leads a line."""
+    word = segment.casefold()
+    after = [token for token in lexicon.tokens(text.casefold()) if token.word]
+    following = next((at for at, token in enumerate(after[:-1]) if token.word == word), None)
+    if following is not None and "number" in after[following + 1].kinds:
+        return False
+    if " " in word or not word.isalpha() or len(word) < 2 or word in _dictionary() or word in lexicon.NAME_STOPWORDS:
+        return False
+    if lexicon.TEAM_SINGULARS.get(word) or is_team_name(word) or word in _TEAM_NICKNAMES:
+        return False
+    return not _classed(word)
 
 
 # A player after a versus word (lexicon.VERSUS_PHRASE) is on the OTHER side
@@ -1133,7 +1191,7 @@ def versus_word_unread(players: names.PlayerIndex, teams: names.TeamIndex, quest
     return None
 
 
-def team_not_read(teams: names.TeamIndex, question: str, reading: reading.Reading) -> tuple[str, str] | None:
+def team_not_read(teams: names.TeamIndex, question: str, reading: reading.Reading, tokens: tuple[lexicon.Token, ...] | None = None) -> tuple[str, str] | None:
     """The first team the subject reading read on a player's question (one
     player or two) that the reading put nowhere - not the subject's team,
     not his tenure, not the opponent - as the words that name it and the
@@ -1152,7 +1210,7 @@ def team_not_read(teams: names.TeamIndex, question: str, reading: reading.Readin
         return None
     season = reading.span.season if reading.span.season is not None else reading.subject.named_season
     placed = [name for name in (*reading.who.teams, reading.cuts.tenure, reading.cuts.opponent) if name]
-    tokens = _subject_claims_tokens(question)
+    words = _question_words(_tokens_of(question, tokens))
     held = {word.casefold() for name in (*reading.who.players, *(c.player for c in reading.companions)) for word in _words(name)}
     # His own team too ("for the nets", "with okc"): where no tenure was
     # written for it, nothing reads it.
@@ -1163,14 +1221,14 @@ def team_not_read(teams: names.TeamIndex, question: str, reading: reading.Readin
     for team in named:
         if any(_team_not_read_same(teams, team, other, season) for other in placed):
             continue
-        stretches = _subject_claims_team(teams, tokens, team, season)
+        stretches = _subject_claims_team(teams, words, team, season)
         if stretches and all(_team_not_read_in_a_name(question[start:end], held) for start, end in stretches):
             # "magic johnson vs larry bird": the team's word is a word of a
             # player's name the reading holds, and names him.
             continue
-        words = " ".join(question[start:end] for start, end in stretches) or team
+        typed = " ".join(question[start:end] for start, end in stretches) or team
         resolved = _team_named(teams, team, season)
-        return words, resolved.name if resolved is not None else team
+        return typed, resolved.name if resolved is not None else team
     return None
 
 
@@ -1484,7 +1542,7 @@ def _team_names(index: names.NameIndex, question: str, scope: Filtered, team_wor
     return names
 
 
-def read_subject(index: names.NameIndex, question: str, asked: PointShape | None, scope: Filtered) -> Subject:
+def read_subject(index: names.NameIndex, question: str, asked: PointShape | None, scope: Filtered, tokens: tuple[lexicon.Token, ...] | None = None) -> Subject:
     """One reading of the subject. The question's spans decide; a name the
     model copied (``scope``, the reading of the model's names the parser
     builds, ``parse._model_reading``) counts only
@@ -1511,24 +1569,32 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     # Chris Paul's New Orleans team is asked about as a name nobody typed
     # (ISSUES.md #316).
     season = scope.span.season if scope.span.season is not None else season_from_text(question)
-    own = _team_after_for(index.teams, question, season)
-    team_word = _team_word(index.teams, question)
+    # The question's words, as the parser's tokens hold them.
+    tokens = _tokens_of(question, tokens)
+    words = _question_words(tokens)
+    # The longest run wins: a run of words that is one player's name, in
+    # its order, is that player's, and no team reads a word inside it - "PJ
+    # Washington" is no Wizard (the feed sample's FS274, FS318), "Brandon
+    # Boston" no Celtic. The teams are read from the question without them.
+    teamed = _read_subject_without_players(question, _players_in_full(index.players, words))
+    own = _team_after_for(index.teams, teamed, season)
+    team_word = _team_word(index.teams, teamed)
     position = next((code for pattern, code in lexicon.POSITION_WORDS if pattern.search(question)), None)
     routed_opponent = _opponent_player(index, scope)
-    opponent = _read_opponent(index, question, scope, season) if routed_opponent is None else None
+    opponent = _read_opponent(index, teamed, scope, season) if routed_opponent is None else None
     # Every team the words name, not only the first: "how many times did the
     # 76ers play boston" names the Celtics by "boston" beside the 76ers, and
     # "boston" is no player there (Brandon Boston Jr.).
-    teams_here = {t for t in (opponent, own[0].name if own is not None else None, team_word) if t} | _teams_by_word(index.teams, question)
+    teams_here = {t for t in (opponent, own[0].name if own is not None else None, team_word) if t} | _teams_by_word(index.teams, teamed)
 
-    routed, invented = _routed_names(index, scope, question, routed_opponent)
+    routed, invented = _routed_names(index, scope, question, words, routed_opponent)
     filler = _filler_names(index, scope, question)
     routed = [p for p in routed if p not in filler]
     named = _question_players(index, question, routed, teams_here)
     set_aside: tuple[Claim, ...] = ()
     if not named and not routed:
         named, set_aside = _question_players_shared(index, question)
-    spellings = _spellings(index.players, question, routed)
+    spellings = _spellings(index.players, question, words, routed)
     players = _merge_names([spellings.get(r, r) for r in routed], named)
     unrouted = _unrouted_companions(index, question, players, scope)
     conditions, claims, phrases = _read_subject_conditions(question, (*players, *unrouted), scope)
@@ -1541,9 +1607,9 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     # Miami"); with none, or with the player following as a condition
     # ("stats for sixers when maxey scored 20+", F087), it names the team the
     # question is about.
-    own_team = _read_subject_own_team(index.teams, question, players, own, season, opponent)
-    teams = _team_names(index, question, scope, team_word, opponent, own_team)
-    teams = _read_subject_near_team(index, question, opponent, teams, others=(*players, *companions, position, own_team))
+    own_team = _read_subject_own_team(index.teams, question, words, players, own, season, opponent)
+    teams = _team_names(index, teamed, scope, team_word, opponent, own_team)
+    teams = _read_subject_near_team(index, question, tokens, opponent, teams, others=(*players, *companions, position, own_team))
     evidence = _evidence(named, routed, spellings, invented, team_word, opponent)
     if unrouted:
         evidence = (*evidence, f"companions the model named nobody for {list(unrouted)}")
@@ -1563,7 +1629,38 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     )
 
 
-def _read_subject_near_team(index: names.NameIndex, question: str, opponent: str | None, teams: list[str], *, others: tuple[str | None, ...]) -> list[str]:
+def _players_in_full(players: names.PlayerIndex, words: list[tuple[str, int, int]]) -> list[tuple[int, int]]:
+    """Where the question writes a player's name as a name: each run of two
+    words or more, longest first, that is exactly one player's name in its
+    own order (:func:`_players_named_in_initials`), as the characters it
+    spans."""
+    runs: list[tuple[int, int]] = []
+    at = 0
+    while at < len(words):
+        for size in range(min(lexicon.MAX_NAME_WORDS, len(words) - at), 1, -1):
+            span = words[at : at + size]
+            if all(text.isalpha() for text, _, _ in span) and _players_named_in_initials(players, [text for text, _, _ in span]) is not None:
+                runs.append((span[0][1], span[-1][2]))
+                at += size
+                break
+        else:
+            at += 1
+    return runs
+
+
+def _read_subject_without_players(question: str, runs: list[tuple[int, int]]) -> str:
+    """``question`` with each of ``runs`` (a player's name, :func:`_players_in_full`)
+    written as :data:`~association.query.lexicon.TYPED`, so every later
+    offset holds and a pattern sees that something stands there, never
+    what: what the teams are read from. Not spaces - a versus word would
+    then lead the word after the name ("maxey vs jaylen brown in 2026"
+    read "in" as the Pacers)."""
+    for start, end in runs:
+        question = question[:start] + lexicon.TYPED * (end - start) + question[end:]
+    return question
+
+
+def _read_subject_near_team(index: names.NameIndex, question: str, tokens: tuple[lexicon.Token, ...], opponent: str | None, teams: list[str], *, others: tuple[str | None, ...]) -> list[str]:
     """The team a question naming no other subject names by a typo -
     "nuggers record this season" - as typed, where exactly one of its words
     is a near spelling of a team (:func:`~association.query.entities.near_team`)
@@ -1581,7 +1678,7 @@ def _read_subject_near_team(index: names.NameIndex, question: str, opponent: str
     players = checked_players(index.players)
     dictionary = _dictionary()
     found: dict[str, str] = {}
-    for word in dict.fromkeys(_team_words(question)):
+    for word in dict.fromkeys(_team_words(question, tokens)):
         lowered = word.casefold()
         if lowered in dictionary or (opponent is not None and question_supports(opponent, word)):
             continue
@@ -1592,7 +1689,9 @@ def _read_subject_near_team(index: names.NameIndex, question: str, opponent: str
     return list(found.values()) if len(found) == 1 else []
 
 
-def _read_subject_own_team(teams: names.TeamIndex, question: str, players: tuple[str, ...], own: tuple[Entity, int] | None, season: int | None, opponent: str | None) -> str | None:
+def _read_subject_own_team(
+    teams: names.TeamIndex, question: str, words: list[tuple[str, int, int]], players: tuple[str, ...], own: tuple[Entity, int] | None, season: int | None, opponent: str | None
+) -> str | None:
     """The player's own team: the one a lead names after his name ("for the
     Heat", "with okc"), else - for one player - the team word right beside
     his name ("lakers westbrook stats", ISSUES.md #436)."""
@@ -1600,7 +1699,7 @@ def _read_subject_own_team(teams: names.TeamIndex, question: str, players: tuple
         return own[0].name
     if len(players) != 1:
         return None
-    beside = _team_beside_player(teams, question, players[0], season, opponent)
+    beside = _team_beside_player(teams, question, words, players[0], season, opponent)
     return beside[0].name if beside is not None else None
 
 
@@ -1763,7 +1862,7 @@ def _named_before(question: str, players: tuple[str, ...], at: int) -> bool:
     # A whole word of the head: the runs of word characters the head holds
     # (a name's words are letters alone, so a word standing whole in the
     # head is one of its runs).
-    head = {run.group(0) for run in lexicon.WORD_RUN.finditer(question[:at].casefold())}
+    head = {part.text.casefold() for token in lexicon.tokens(question[:at]) for part in token.parts}
     # A possessive "s" glued on is the name still ("lebrons playoff outcome
     # during lakers", ISSUES.md #436).
     head |= {word[:-1] for word in head if word.endswith("s")}
@@ -2401,12 +2500,12 @@ def team_named_in_text(question: str, candidate: str | None) -> str | None:
     words = lexicon.LONG_LETTER_RUN.findall(candidate)
     if not words:
         return None
-    held = {run.group(0) for run in lexicon.WORD_RUN.finditer(question.lower())}
+    held = {part.text.lower() for token in lexicon.tokens(question) for part in token.parts}
     return candidate if any(word.lower() in held for word in words) else None
 
 
-# Built once, by the lexicon's reader of whole phrases (longest first, "greek
-# freak" before a hypothetical "greek"), over the curated table.
+# Built once, by the lexicon's reader of whole phrases (longest first, "a.i."
+# before "ai"), over the curated table.
 _NICKNAME_RE = lexicon.whole_phrases(tuple(PLAYER_NICKNAMES), possessive=True)
 
 
@@ -2458,8 +2557,11 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
        players' in-memory index (:func:`~association.query.entities.players_of`)
        in place of a connection: it was ``entities.players_named_in``.
     """
-    words = _words(question)
-    found: list[str] = []
+    # A nickname spelled with a digit, a dot or a hyphen ("cp3", "a.i.",
+    # "t-mac") is read where it stands, as typed: the letter runs below
+    # would read "cp" and "t", "mac" (:func:`_players_named_in_punctuated`).
+    punctuated, words, places = _players_named_in_punctuated(question)
+    found: list[tuple[int, str]] = list(punctuated)
     index = 0
     while index < len(words):
         for size in range(lexicon.MAX_NAME_WORDS, 0, -1):
@@ -2471,10 +2573,15 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
                 # A full name the warehouse holds no row of is read whole, as
                 # typed (lexicon.NAMES_NOT_ON_RECORD): one word of it alone
                 # would read a namesake on record ("kareem" as Kareem Rush).
-                found.append(nickname)
+                found.append((places[index], nickname))
                 index += size
                 break
             if any(len(w) < 3 for w in span):
+                initialed = _players_named_in_initials(players, span)
+                if initialed is not None:
+                    found.append((places[index], initialed))
+                    index += size
+                    break
                 continue
             near = _players_named_in_near(players, words[index : index + lexicon.MAX_NAME_WORDS]) if size == 1 else None
             if near is not None:
@@ -2488,26 +2595,80 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
                 # "season" as Tari Eason. Kept as typed, so the entity index
                 # reads the one near spelling and the answer says so
                 # (entities.read_near_spelling) - the default is visible.
-                found.append(" ".join(near))
+                found.append((places[index], " ".join(near)))
                 index += len(near)
                 break
+            if size == 1 and _classed(span[0]):
+                # A word of a class is a name only beside another word of
+                # the name (_classed): "may" alone is no Sean May.
+                continue
             rows = _exact_name_span(players, span)
             if len(rows) == 1:
-                found.append(rows[0].name)
+                found.append((places[index], rows[0].name))
                 index += size
                 break
             possessive = _players_named_in_possessive(span) if size == 1 and not rows else None
             if possessive is not None:
-                found.append(possessive)
+                found.append((places[index], possessive))
                 index += 1
                 break
         else:
             index += 1
     seen: list[str] = []
-    for name in found:
+    for _, name in sorted(found, key=lambda each: each[0]):
         if name not in seen:
             seen.append(name)
     return seen
+
+
+def _players_named_in_punctuated(question: str) -> tuple[list[tuple[int, str]], list[str], list[int]]:
+    """The players ``question`` names by a curated nickname holding a
+    character no letter run keeps - a digit, a dot, a hyphen: "cp3", "pg13",
+    "a.i.", "t-mac", "d-wade" - each with where it stands; and the
+    question's letter runs (:func:`~association.query.entities._words`, each
+    part of the question's tokens split) outside them with where each
+    stands, an empty word where a nickname stood so no span reads across
+    it. Read as letter runs, "t-mac" was "t" and "mac" and "cp3" was "cp":
+    the nickname named nobody, in any position a name is read."""
+    found: list[tuple[int, str]] = []
+    held: list[tuple[int, int]] = []
+    for match in _NICKNAME_RE.finditer(question):
+        key = match.group(1).casefold()
+        if not key.replace(" ", "").isalpha():
+            found.append((match.start(), PLAYER_NICKNAMES[key]))
+            held.append((match.start(), match.end()))
+    words: list[str] = []
+    places: list[int] = []
+    for token in lexicon.tokens(question):
+        for part in token.parts:
+            inside = any(start <= part.start < end for start, end in held)
+            if inside:
+                if not words or words[-1]:
+                    words.append("")
+                    places.append(part.start)
+                continue
+            for word in _words(part.text):
+                words.append(word)
+                places.append(part.start)
+    return found, words, places
+
+
+def _players_named_in_initials(players: names.PlayerIndex, span: list[str]) -> str | None:
+    """The one player ``span`` - two words or more, one of them two letters
+    and none shorter - names as his name's own words in their order: "pj
+    washington" (P.J. Washington, his initials typed as one word,
+    :func:`~association.query.names.initials_joined`), "cj mccollum". A
+    two-letter word is no name alone ("vs", "of"), and only beside the rest
+    of one player's name, as typed, is it his."""
+    if len(span) < 2 or any(len(w) < 2 for w in span):
+        return None
+    rows = _exact_name_span(players, span)
+    if len(rows) != 1:
+        return None
+    wanted = [w.casefold() for w in span]
+    spelled = [w.casefold() for w in _words(names.initials_joined(rows[0].name))]
+    in_order = any(spelled[at : at + len(wanted)] == wanted for at in range(len(spelled) - len(wanted) + 1))
+    return rows[0].name if in_order else None
 
 
 def _players_named_in_possessive(span: list[str]) -> str | None:
@@ -2791,7 +2952,9 @@ def _has_a_real_team(teams: names.TeamIndex, who: reading.Subject, season: int |
     return False
 
 
-def player_named_on_a_team_only_question(players: names.PlayerIndex, teams: names.TeamIndex, question: str, who: reading.Subject, season: int | None) -> str | None:
+def player_named_on_a_team_only_question(
+    players: names.PlayerIndex, teams: names.TeamIndex, question: str, who: reading.Subject, season: int | None, tokens: tuple[lexicon.Token, ...] | None = None
+) -> str | None:
     """The one player a question names, when what the words ask has no
     reading for him at all and the question names no REAL team either - or
     None.
@@ -2830,7 +2993,8 @@ def player_named_on_a_team_only_question(players: names.PlayerIndex, teams: name
     """
     if _has_a_real_team(teams, who, season, question):
         return None
-    named = [name for name in players_named_in(players, question) if not _named_only_by_a_team_word(teams, question, name) and not _named_only_by_a_common_word(question, name)]
+    words = _question_words(_tokens_of(question, tokens))
+    named = [name for name in players_named_in(players, question) if not _named_only_by_a_team_word(teams, question, name) and not _named_only_by_a_common_word(words, name)]
     return named[0] if len(named) == 1 else None
 
 
@@ -2927,20 +3091,19 @@ def _team_after_for_nickname(word: str) -> bool:
     return lexicon.TEAM_NICKNAME.fullmatch(folded) is not None or folded in lexicon.TEAM_SINGULARS or folded in _TEAM_NICKNAMES
 
 
-def _team_beside_player(teams: names.TeamIndex, question: str, player: str, season: int | None, opponent: str | None) -> tuple[Entity, int] | None:
+def _team_beside_player(teams: names.TeamIndex, question: str, words: list[tuple[str, int, int]], player: str, season: int | None, opponent: str | None) -> tuple[Entity, int] | None:
     """The team a player's question names right beside his name, with no
     word leading it - "lakers westbrook stats", "darius garland clippers
     stats", "sixers kelly oubre jr. vs clippers" (ISSUES.md #436): his
     tenure, the way "for the lakers" is. The word just before his name's
     first word or just after its last, where it names one team and not the
     opponent; with where the team stands, or None."""
-    tokens = _subject_claims_tokens(question)
-    stretches = [(claim.start, claim.end) for claim in _subject_claims_player(question, tokens, player)]
+    stretches = [(claim.start, claim.end) for claim in _subject_claims_player(question, words, player)]
     if not stretches:
         return None
     first, last = min(start for start, _ in stretches), max(end for _, end in stretches)
-    before = [token for token in tokens if token[2] <= first][-1:]
-    after = [token for token in tokens if token[1] >= last][:1]
+    before = [word for word in words if word[2] <= first][-1:]
+    after = [word for word in words if word[1] >= last][:1]
     for text, start, _end in (*before, *after):
         found = _teams_by_word(teams, text)
         if len(found) != 1:
@@ -2962,7 +3125,7 @@ def _team_beside_player(teams: names.TeamIndex, question: str, player: str, seas
 # name the model invented) claims nothing.
 
 
-def subject_claims(teams: names.TeamIndex, question: str, scope: Filtered) -> tuple[Claim, ...]:
+def subject_claims(teams: names.TeamIndex, question: str, scope: Filtered, tokens: tuple[lexicon.Token, ...] | None = None) -> tuple[Claim, ...]:
     """The characters of ``question`` the subject reading read the settled
     ``scope``'s names (a teammate who played beside an absence among them)
     and position group from (:class:`~association.query.reading.Claim`):
@@ -2977,18 +3140,18 @@ def subject_claims(teams: names.TeamIndex, question: str, scope: Filtered) -> tu
 
     .. versionadded:: 6.0.0
     """
-    tokens = _subject_claims_tokens(question)
+    words = _question_words(_tokens_of(question, tokens))
     found: list[Claim] = []
     # The teammates who played (or held a role) beside an absence are names
     # the split reads (with_without_beside), as the subject's own players are.
     for player in (*scope.who.players, *with_without_beside(scope)):
-        found.extend(_subject_claims_player(question, tokens, player))
+        found.extend(_subject_claims_player(question, words, player))
     season = scope.span.season
     for team in scope.who.teams:
-        found.extend(Claim(start, end, "team") for start, end in _subject_claims_team(teams, tokens, team, season))
+        found.extend(Claim(start, end, "team") for start, end in _subject_claims_team(teams, words, team, season))
     for placed, phrase, what in ((scope.cuts.opponent, lexicon.AGAINST_PHRASE, "opponent"), (scope.cuts.tenure, lexicon.FOR_TEAM_PHRASE, "tenure")):
         if placed is not None:
-            found.extend(_subject_claims_led(question, phrase, _subject_claims_team(teams, tokens, placed, season), what))
+            found.extend(_subject_claims_led(question, phrase, _subject_claims_team(teams, words, placed, season), what))
     position = scope.who.position
     if position is not None:
         match = next((m for pattern, code in lexicon.POSITION_WORDS if code == position for m in [pattern.search(question)] if m is not None), None)
@@ -2997,7 +3160,7 @@ def subject_claims(teams: names.TeamIndex, question: str, scope: Filtered) -> tu
     return tuple(sorted(set(found), key=lambda c: (c.start, c.end, c.what)))
 
 
-def opponent_read(teams: names.TeamIndex, question: str, opponent: str | None) -> tuple[Claim, ...]:
+def opponent_read(teams: names.TeamIndex, question: str, opponent: str | None, tokens: tuple[lexicon.Token, ...] | None = None) -> tuple[Claim, ...]:
     """Where the team the subject reading set the subject against was read
     from, with the versus word before it (``"opponent"`` claims, as
     :func:`subject_claims` makes them) - read before any season is settled,
@@ -3008,15 +3171,23 @@ def opponent_read(teams: names.TeamIndex, question: str, opponent: str | None) -
     """
     if opponent is None:
         return ()
-    tokens = _subject_claims_tokens(question)
-    return tuple(_subject_claims_led(question, lexicon.AGAINST_PHRASE, _subject_claims_team(teams, tokens, opponent, None), "opponent"))
+    words = _question_words(_tokens_of(question, tokens))
+    return tuple(_subject_claims_led(question, lexicon.AGAINST_PHRASE, _subject_claims_team(teams, words, opponent, None), "opponent"))
 
 
-def _subject_claims_tokens(question: str) -> list[tuple[str, int, int]]:
-    """The question's words with where each stands: runs of word
-    characters (:data:`~association.query.lexicon.WORD_RUN`), each folded
-    to its plain lowercase spelling, as a name's words are."""
-    return [(_fold(m.group(0)).casefold(), m.start(), m.end()) for m in lexicon.WORD_RUN.finditer(question)]
+def _question_words(tokens: tuple[lexicon.Token, ...]) -> list[tuple[str, int, int]]:
+    """The question's words with where each stands: each part of the
+    parser's tokens (:attr:`~association.query.lexicon.Token.parts`, the
+    runs of word characters), folded to its plain lowercase spelling, as a
+    name's words are."""
+    return [(_fold(part.text).casefold(), part.start, part.end) for token in tokens for part in token.parts]
+
+
+def _tokens_of(question: str, tokens: tuple[lexicon.Token, ...] | None) -> tuple[lexicon.Token, ...]:
+    """The parser's tokens of ``question``, or - for a caller that holds
+    none (a test, a script) - the one tokenizer's
+    (:func:`~association.query.lexicon.tokens`)."""
+    return tokens if tokens is not None else lexicon.tokens(question)
 
 
 def _subject_claims_runs(tokens: list[tuple[str, int, int]], held: list[bool]) -> list[tuple[int, int]]:
@@ -3044,7 +3215,7 @@ def _subject_claims_player(question: str, tokens: list[tuple[str, int, int]], pl
     question types them, a curated nickname, its initials - or, where no
     word of the name stands as typed, each word's nearest near spelling
     within the entity index's budget (a typo the index read as him)."""
-    words = [_fold(m.group(0)).casefold() for m in lexicon.WORD_RUN.finditer(player)]
+    words = [_fold(m.group(0)).casefold() for spelled in dict.fromkeys((player, names.initials_joined(player))) for m in lexicon.WORD_RUN.finditer(spelled)]
     held = [text in words for text, _, _ in tokens]
     if not any(held):
         near = [
@@ -3124,11 +3295,11 @@ def _team_traces(teams: names.TeamIndex, team: Entity) -> set[str]:
     return carried
 
 
-def _named_only_by_a_common_word(question: str, player: str) -> bool:
+def _named_only_by_a_common_word(words: list[tuple[str, int, int]], player: str) -> bool:
     """Whether every place the question holds a word of ``player``'s name
     is a word the question's grammar holds there - the homograph rule,
     read once for every reader of the subject's names (ISSUES.md #342,
-    #486): a month in a calendar day or before its year ("may 10th 2019"
+    #486): a word of a closed class, a month above all ("may 10th 2019"
     is no Sean May, "jan 3 2019" no Jan Vesely; :func:`_words_the_grammar_holds`),
     or an ordinary word known to collide with a real surname wherever it
     stands (:data:`lexicon.COMMON_WORDS_THAT_NAME_PLAYERS`: "best" is no
@@ -3138,30 +3309,22 @@ def _named_only_by_a_common_word(question: str, player: str) -> bool:
 
     .. versionadded:: 4.4.0
     """
-    words = {w.casefold() for w in _words(player)}
-    held = _words_the_grammar_holds(question)
-    places = [(start, end) for word, start, end in _subject_claims_tokens(question) if word in words]
+    named = {w.casefold() for w in _words(player)}
+    held = _words_the_grammar_holds(words)
+    places = [(start, end) for word, start, end in words if word in named]
     return bool(places) and all(place in held for place in places)
 
 
-def _words_the_grammar_holds(question: str) -> frozenset[tuple[int, int]]:
-    """The places (start, end) of the question's words that hold a sense
-    of its grammar no name can take there: a month written in a calendar
-    day, each end of a range of days among them
-    (:data:`~association.query.lexicon.CALENDAR_DATE`), or in a month the
-    games are narrowed to - "in may", "march 2026" (the month a
-    :data:`~association.query.lexicon.SITUATION` ends on) - and every word
-    of :data:`~association.query.lexicon.COMMON_WORDS_THAT_NAME_PLAYERS`."""
-    held: set[tuple[int, int]] = set()
-    for match in lexicon.CALENDAR_DATE.finditer(question):
-        held.add(match.span("month"))
-    for match in lexicon.SITUATION.finditer(question):
-        # "in may", "march 2026": the month the situation ends on.
-        tokens = _subject_claims_tokens(match.group(0))
-        if tokens and tokens[-1][0] in lexicon.MEANING_MONTH_WORDS:
-            held.add((match.start() + tokens[-1][1], match.start() + tokens[-1][2]))
-    held.update((start, end) for word, start, end in _subject_claims_tokens(question) if word in lexicon.COMMON_WORDS_THAT_NAME_PLAYERS)
-    return frozenset(held)
+def _words_the_grammar_holds(words: list[tuple[str, int, int]]) -> frozenset[tuple[int, int]]:
+    """The places (start, end) of the question's words that no name takes
+    alone: a word of a closed class (:func:`_classed` - a month, a weekday,
+    a period, a stat or a versus word: "may 10th 2019" is no Sean May, "jan
+    3 2019" no Jan Vesely, "in may" none either; Jeff's call 2, Phase 7) and
+    every word of :data:`~association.query.lexicon.COMMON_WORDS_THAT_NAME_PLAYERS`.
+    A name holding one is still read where another of its words stands
+    beside it ("sean may stats in may 2008"): :func:`_named_only_by_a_common_word`
+    asks that EVERY place of the name be held."""
+    return frozenset((start, end) for word, start, end in words if word in lexicon.COMMON_WORDS_THAT_NAME_PLAYERS or _classed(word))
 
 
 def _named_only_by_a_team_word(teams: names.TeamIndex, question: str, player: str) -> bool:

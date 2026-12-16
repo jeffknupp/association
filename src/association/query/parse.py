@@ -34,7 +34,7 @@ from association.query.decisions import Decision
 from association.query.entities import _edit_budget, _words, find_players, find_teams, former_franchise, suggest_players, team_abbreviations
 from association.query.grammar import Asked, absent, settle
 from association.query.line import LinesNamed, LinesRead, lines_named, read_lines, read_period_line
-from association.query.measure import BOOLEAN_KEYS, MeasureContext, named, read_measure
+from association.query.measure import BOOLEAN_KEYS, MeasureContext, key_of, named, read_measure
 from association.query.measures import PERIOD_COLUMNS, PERIOD_RATE_STATS, TEAM_PERIOD_COLUMNS
 from association.query.period import periods_together, read_period, respelled
 from association.query.point import cuts_under, lines_under, measure_under, minimum_under, period_under, read_point, span_under, window_under
@@ -93,6 +93,7 @@ from association.query.subject import (
     nicknames_in,
     opponent_read,
     player_named_on_a_team_only_question,
+    players_named_in,
     question_derived_player,
     question_supports,
     read_subject,
@@ -308,7 +309,10 @@ def classify_span(index: names.NameIndex, text: str) -> str | None:
     if low in lexicon.TEAM_SINGULARS or team_named_in(index.teams, low) is not None or _classify_span_abbreviation(index.teams, low):
         return "team"
     teams = find_teams(index.teams, text)
-    players = find_players(index.players, text)
+    # A player whose name every word starts a word of: "ant man" is in
+    # "Domantas" twice over, which is no reading of a name the model copied -
+    # an epithet half-read as a player it never meant.
+    players = find_players(index.players, text, whole=True)
     if teams and not players:
         return "team"
     if players:
@@ -415,11 +419,16 @@ def _as_typed_close(typed: str, wanted: str) -> bool:
     return _edit_distance(typed, wanted) <= budget or (len(typed) > 3 and typed.endswith("s") and _edit_distance(typed[:-1], wanted) <= budget)
 
 
-def _slots_from_names(index: names.NameIndex, names: list[str], stat: str) -> dict[str, Any]:
+def _slots_from_names(index: names.NameIndex, names: list[str], stat: str, question: str = "", keep: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The names as the slot shape the readers take today: ``player`` /
-    ``players``, ``team`` and a second team as ``opponent``, ``stat``."""
+    ``players``, ``team`` and a second team as ``opponent``, ``stat``; a
+    one-word name in ``keep`` (:func:`_read_route_stray`) kept as typed."""
     teams = [n for n in names if classify_span(index, n) == "team"]
-    players = [n if classify_span(index, n) == "player" else _slots_from_names_shared(index, n) for n in names if n not in teams]
+    players = [
+        n if classify_span(index, n) == "player" else _slots_from_names_shared(index, n) or _slots_from_names_unknown(index, question, n) or _slots_from_names_kept(n, keep)
+        for n in names
+        if n not in teams
+    ]
     players = [n for n in players if n]
     slots: dict[str, Any] = {}
     if len(players) == 1:
@@ -449,6 +458,105 @@ def _slots_from_names_shared(index: names.NameIndex, name: str) -> str | None:
         if stripped.endswith(suffix) and len(find_players(index.players, stripped[: -len(suffix)])) >= 2:
             return stripped[: -len(suffix)]
     return None
+
+
+def _slots_from_names_unknown(index: names.NameIndex, question: str, name: str) -> str | None:
+    """A span of two words or more ("the" one of them) that the question
+    holds as typed, that names nobody on record and is no other kind of word
+    - the span as typed, or None. "The Answer" is no key (Jeff, 2026-12-16: an epithet is not a
+    name the table reads), and the model copies it verbatim: dropped, "how
+    many points did The Answer average in 2001" was read with no player and
+    ranked the league. Kept, it is refused by its name. Not a span with a
+    word of a closed class, a number, a stat or a word that ends a name
+    ("first quarter", "last 10") or a position ("small forwards"), which the
+    readers read for what they are; nor one word alone, a typo as often as
+    not ("jolic"), which the entity index's near spellings are for;
+    nor one the question's own words read a player from ("Bam Adeyebu" is
+    Bam Adebayo), a team's word or an alignment's ("southeast division")."""
+    spelled = _slots_from_names_unknown_words(name)
+    if spelled is None or not _slots_from_names_unknown_nobody(index, spelled):
+        return None
+    held = " ".join(_slots_from_names_bare(token.word) for token in lexicon.tokens(question) if token.word)
+    return name.strip() if f" {' '.join(spelled)} " in f" {held} " else None
+
+
+def _slots_from_names_unknown_words(name: str) -> list[str] | None:
+    """The words of ``name`` past a leading "the", possessives off - or None
+    where it is one word alone, a position, a phrase no name holds, or a
+    word that is no plain word (a number, a period, a month)."""
+    words = [token for token in lexicon.tokens(name) if token.word]
+    if len(words) < 2 or lexicon.NO_NAME_HAS.search(name) or any(pattern.fullmatch(name.strip()) for pattern, _ in lexicon.POSITION_WORDS):
+        return None
+    if words[0].word == "the":
+        words = words[1:]
+    if any(token.kinds - {"word", "possessive"} for token in words):
+        return None
+    return [_slots_from_names_bare(token.word) for token in words]
+
+
+def _slots_from_names_unknown_nobody(index: names.NameIndex, spelled: list[str]) -> bool:
+    """Whether ``spelled`` is words no other reader reads: no stopword, no
+    stat, no team's or alignment's word, nothing the question's own words
+    read a player from."""
+    for word in spelled:
+        if word in lexicon.NAME_STOPWORDS or word in lexicon.CONTENT_STOPWORDS or word in lexicon.NEVER_A_NAME or word in lexicon.FILLER_PLAYER_WORDS:
+            return False
+        if key_of(word)[0] is not None or is_team_name(word):
+            return False
+    return not lexicon.SITUATION.search(" ".join(spelled)) and not players_named_in(index.players, " ".join(spelled))
+
+
+def _slots_from_names_kept(name: str, keep: frozenset[str]) -> str | None:
+    """``name`` as typed where it is one of the one-word names in ``keep``
+    (:func:`_read_route_stray`), or None."""
+    return name.strip() if _slots_from_names_one_word(name) in keep else None
+
+
+def _slots_from_names_one_word(name: str) -> str | None:
+    """The one plain word ``name`` is, possessive off and folded - or None
+    where it is more words than one, or a word of another kind (a number, a
+    period, a month)."""
+    words = [token for token in lexicon.tokens(name.casefold()) if token.word]
+    if len(words) != 1 or words[0].kinds - {"word", "possessive"}:
+        return None
+    return _slots_from_names_bare(words[0].word)
+
+
+def _read_route_stray(index: names.NameIndex, question: str, names: list[str], reading: Reading) -> frozenset[str]:
+    """The one-word names the model copied out of ``question`` that the
+    reading left read by nothing - each plain word the question holds as
+    typed, naming no player or team, with no near spelling on record, no
+    word another reader reads (:func:`_slots_from_names_unknown_nobody`) and,
+    by the claims ledger's rule (:func:`~association.query.lexicon.unread_words`,
+    the model's names not counted), unread. Dropped, "flash stats this
+    season" with the model's "flash" was read with no player and ranked the
+    league - an answer that ignored the name; kept, it is refused by it, or
+    asked about where near spellings stand ("alien": Grayson Allen or
+    Jarrett Allen). None where the reading says a compared name was left out
+    (:attr:`~association.query.reading.Reading.left_out`: "embiid vs jolic"
+    draws Embiid and says it), and not a word a reader read ("team", "west")."""
+    if reading.left_out is not None:
+        return frozenset()
+    folded = _read_route_folded(question)
+    tokens = lexicon.tokens(folded)
+    unread = {_slots_from_names_bare(word) for word in lexicon.unread_words(tokens, [(c.start, c.end) for c in reading.claims], (), "")}
+    stray: set[str] = set()
+    for name in names:
+        word = _slots_from_names_one_word(_read_route_folded(name))
+        if word is None or word not in unread or classify_span(index, name) is not None or not _slots_from_names_unknown_nobody(index, [word]):
+            continue
+        if any(pattern.fullmatch(word) for pattern, _ in lexicon.POSITION_WORDS):
+            continue
+        stray.add(word)
+    return frozenset(stray)
+
+
+def _slots_from_names_bare(word: str) -> str:
+    """``word`` with a possessive taken off: "answer's" is "answer"."""
+    for suffix in ("'s", "\u2019s", "'"):
+        if word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
 
 
 def _model_reading(slots: dict[str, Any]) -> Reading:
@@ -681,6 +789,18 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
        then, and ``reading_from_route`` - folded in here - wrote the Reading
        from the Route.
     """
+    reading = _read_route_once(index, question, names, stat)
+    # A word the model copied as a name that names nobody, with nothing near
+    # it, and that the reading - read with the name dropped - leaves to no
+    # reader, is the name the answer would ignore: read again with the word
+    # kept as the model gave it, refused by that name.
+    stray = _read_route_stray(index, question, names or [], reading)
+    return _read_route_once(index, question, names, stat, keep=stray) if stray else reading
+
+
+def _read_route_once(index: names.NameIndex, question: str, names: list[str] | None, stat: str, keep: frozenset[str] = frozenset()) -> Reading:
+    """The Reading of ``question`` (:func:`read_route`), with the one-word
+    names in ``keep`` (:func:`_read_route_stray`) kept as players."""
     # The model's reply as given: the words it accounts for are no unread
     # words (Reading.unread, by the claims ledger's rule).
     given = tuple(names or ())
@@ -690,11 +810,11 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     tokens = lexicon.tokens(asked)
     question = _read_route_folded(question)
     names = [_read_route_folded(name) for name in names or []]
-    slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat)
+    slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat, question, keep)
     # THE reading of who the question is about: everything after this
     # settles it (subject.settle_subject), nothing reads the names again -
     # not even to ask which words it read (its claims are its own, below).
-    read = read_subject(index, question, None, _model_reading(slots))
+    read = read_subject(index, question, None, _model_reading(slots), tokens)
     subject = _two_teams(read, question, slots)
     # A quarter or half used as a condition on which games count is read
     # here and its words blanked out of the question the grammar and the
@@ -734,7 +854,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     prepared = grammar_text(
         question,
         lines=named_lines,
-        opponent_at=tuple((c.start, c.end) for c in opponent_read(index.teams, question, opponent)),
+        opponent_at=tuple((c.start, c.end) for c in opponent_read(index.teams, question, opponent, tokens)),
         companions_at=tuple((start, end) for start, end, _ in read.companion_phrases),
         opponent=opponent,
         conditions=read.conditions,
@@ -1186,7 +1306,7 @@ def _reading(
     # position group, beside the taggers' and the companions' the words
     # carry. The subject is read once, so its claims are the ones it makes
     # where it reads - never found by reading it again.
-    found = [*claims, *subject_claims(index.teams, question, applied.scope)]
+    found = [*claims, *subject_claims(index.teams, question, applied.scope, tokens)]
     reading = Reading(
         **applied.scope.filters(),
         asked=applied.asked,
@@ -1209,7 +1329,7 @@ def _reading(
     # said before any reader runs, and the shapes recognized and read by
     # nothing, said where the answer side declines (the question as it was
     # asked, unfolded).
-    refused, unsupported, left_out, refused_claims = _reading_said(index, asked, question, pointed, found)
+    refused, unsupported, left_out, refused_claims = _reading_said(index, asked, question, pointed, found, tokens)
     found += refused_claims
     found = list(claimed_once(found))
     # An unread word that carries a meaning the reading
@@ -1420,7 +1540,9 @@ def _reading_high_by_points(question: str, tokens: tuple[lexicon.Token, ...], re
     return with_point(question, replace(reading, measure=Measure(key="points", as_typed="points"), decisions=(*reading.decisions, decided))), []
 
 
-def _reading_said(index: names.NameIndex, asked: str, question: str, pointed: Reading, found: list[Claim]) -> tuple[Cause | None, tuple[Cause, ...], LeftOut | None, tuple[Claim, ...]]:
+def _reading_said(
+    index: names.NameIndex, asked: str, question: str, pointed: Reading, found: list[Claim], tokens: tuple[lexicon.Token, ...]
+) -> tuple[Cause | None, tuple[Cause, ...], LeftOut | None, tuple[Claim, ...]]:
     """What the words name that nothing reads, read once (the question as
     it was ``asked``, unfolded): a refusal said before any reader runs, the
     shapes recognized and read by nothing, said where the answer side
@@ -1429,7 +1551,7 @@ def _reading_said(index: names.NameIndex, asked: str, question: str, pointed: Re
     table holds), yielding to the characters ``found`` holds."""
     players, teams = index.players, index.teams
     with lexicon.claiming() as read:
-        refused = _reading_from_route_refused(players, teams, asked, pointed)
+        refused = _reading_from_route_refused(players, teams, asked, pointed, tokens)
         unsupported = _reading_from_route_unsupported(asked, pointed)
         left_out = _reading_from_route_left_out(players, asked, pointed)
     return refused, unsupported, left_out, _asked_yields(question, [Claim(start, end, "refused") for start, end in read], found, what="refused")
@@ -1501,7 +1623,7 @@ def with_point(question: str, reading: Reading) -> Reading:
 # after the parser reads the question for them.
 
 
-def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamIndex, question: str, reading: Reading) -> Cause | None:
+def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamIndex, question: str, reading: Reading, tokens: tuple[lexicon.Token, ...]) -> Cause | None:
     """The refusal the words come to that no point answers past, said
     before any reader runs - the Reading's
     :attr:`~association.query.reading.Reading.refused`:
@@ -1615,7 +1737,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
     unread_versus = versus_word_unread(players, teams, question, reading)
     if unread_versus is not None:
         return Cause(kind="opponent_not_read", facts={"words": unread_versus, "shape": reading.asked})
-    unplaced = team_not_read(teams, question, reading)
+    unplaced = team_not_read(teams, question, reading, tokens)
     if unplaced is not None:
         # ISSUES.md #436: a team named beside a player that
         # no read placed - his tenure, the opponent - is refused by name,
@@ -1624,7 +1746,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
         return Cause(kind="team_not_read", facts={"words": unplaced[0], "team": unplaced[1], "shape": reading.asked})
     if reading.asked not in TEAM_ONLY_ASKS:
         return None
-    player = player_named_on_a_team_only_question(players, teams, question, reading.who, reading.span.season)
+    player = player_named_on_a_team_only_question(players, teams, question, reading.who, reading.span.season, tokens)
     return Cause(kind="no_player_reading", facts={"player": player, "shape": reading.asked}) if player is not None else None
 
 
