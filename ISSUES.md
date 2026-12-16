@@ -154,6 +154,15 @@ before that commit needs re-checking against the current warehouse.
 - **Source:** ours.
 - **GitHub:** #561
 
+### "Missed" is read by nothing, so a question about missed shots answers the shots MADE: "what team lead lead the league in total missed 3s" ranks 3-pointers made per game
+- **Found:** 2026-12-16, Jeff, on the live `association query` at `8bcdb630`.
+- **Evidence:** the trace reads `measure.key = threePointFieldGoalsMade` from the word "3s" (the normalizer's `threePointFieldGoalsAttempted` is context the words override) under `team_seasons/ranking/team`; "missed" and "total" are read by no tagger and the answer is "3-pointers made per game, 2026 regular season" (Charlotte 16.4). No measure in `measure.CATALOG` is a miss (no `miss` in `measure.py`, `measures.py` or the team metrics), and "missed"/"misses" are in no `MEANING_*` class, so `Reading.defaulted` does not refuse past them. Of the 2,070 feed questions 4 ask a missed-shot figure ("most missed shots in a season", twice; "fewest field goal misses + opp fga ..." twice), all four refused today for another reason; none in the corpus. The same answer also drops "total" (per game where a total was asked), the family of #362.
+- **User sees:** a fluent ranking of the opposite figure - makes where misses were asked.
+- **Next step:** two commits. (1) At once: "missed", "misses", "miss" standing beside a shot word join the stat words of meaning (`lexicon.MEANING_*`, read in `parse._reading_from_route_defaulted`) so the question refuses by `unread_stat` until a reader exists - "games X missed" and "missed" after a player's name stay the absence words they are. (2) The measure: three derived keys, attempted less made, for field goals, 3-pointers and free throws, declared once in `measure.CATALOG` beside `MADE_TO_ATTEMPTED` (the pairs are already there), read from the words ("missed 3s", "3s missed", "misses"), on the player's games, the season line and the team's season; no prompt edit, since the words win over the model's key. Proved on the feed, the four questions above answered or refused for their real reason.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+- **GitHub:** #568
+
 ## P2: misleading or incomplete
 
 ### "stats since 2014", "stats with the clippers", "nba stats" answer one combined line where the per-season rows were asked
