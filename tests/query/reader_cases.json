@@ -100311,5 +100311,345 @@
    },
    "point_verdict": "read"
   }
+ },
+ {
+  "name": "an_abbreviation_unambiguous_in_basketball_is_a_name",
+  "why": "\"mpj\" is Michael Porter Jr. (Jeff, 2026-12-16: an abbreviation unambiguous within basketball is supported); read as nobody after \"with\", the condition was dropped and the Nets' whole season answered.",
+  "question": "brooklyn nets record this season with mpj",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "team_games",
+    "shape": "split",
+    "by": "presence"
+   },
+   "who": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Brooklyn Nets"
+    ],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [
+    {
+     "player": "Michael Porter Jr.",
+     "side": "own",
+     "predicate": "played",
+     "line": null
+    }
+   ],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": 2026,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "record"
+   ],
+   "subject": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Brooklyn Nets"
+    ],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [
+     "Michael Porter Jr."
+    ],
+    "invented": [],
+    "named_season": 2026,
+    "asked": {
+     "relation": "team_games",
+     "shape": "split",
+     "by": "presence"
+    },
+    "asked_reason": null,
+    "conditions": [
+     {
+      "player": "Michael Porter Jr.",
+      "side": "own",
+      "predicate": "played",
+      "line": null
+     }
+    ],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "team",
+     "reason": "question names players ['Michael Porter Jr.']; team word 'Brooklyn Nets'"
+    },
+    {
+     "stage": "subject",
+     "field": "teams",
+     "before": null,
+     "after": [
+      "Brooklyn Nets"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "subject",
+     "field": "companions",
+     "before": null,
+     "after": [
+      "Michael Porter Jr."
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "team",
+    "on": "team_games",
+    "shape": "split",
+    "by": "presence",
+    "measures": [
+     {
+      "key": "record",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "presence",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "brooklyn nets record this season with mpj including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_nickname_with_a_digit_or_a_hyphen_is_read_as_typed",
+  "why": "\"cp3\" and \"t-mac\" are read where they stand: as letter runs they were \"cp\" and \"t\", \"mac\", and named nobody.",
+  "question": "celtics record without cp3",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "team_games",
+    "shape": "split",
+    "by": "presence"
+   },
+   "who": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Boston Celtics"
+    ],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [
+    {
+     "player": "Chris Paul",
+     "side": "own",
+     "predicate": "absent",
+     "line": null
+    }
+   ],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "record"
+   ],
+   "subject": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Boston Celtics"
+    ],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [
+     "Chris Paul"
+    ],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "team_games",
+     "shape": "split",
+     "by": "presence"
+    },
+    "asked_reason": null,
+    "conditions": [
+     {
+      "player": "Chris Paul",
+      "side": "own",
+      "predicate": "absent",
+      "line": null
+     }
+    ],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "team",
+     "reason": "question names players ['Chris Paul']; team word 'Boston Celtics'"
+    },
+    {
+     "stage": "subject",
+     "field": "teams",
+     "before": null,
+     "after": [
+      "Boston Celtics"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "subject",
+     "field": "companions",
+     "before": null,
+     "after": [
+      "Chris Paul"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "team",
+    "on": "team_games",
+    "shape": "split",
+    "by": "presence",
+    "measures": [
+     {
+      "key": "record",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "presence",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "celtics record without cp3 of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "celtics record without cp3 including the playoffs"
+    }
+   ]
+  }
  }
 ]

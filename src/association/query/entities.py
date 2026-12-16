@@ -252,6 +252,8 @@ def _entities(index: names.PlayerIndex, rows: list[int]) -> list[Entity]:
 PLAYER_NICKNAMES = {
     # Shorthand and initialisms.
     "sga": "Shai Gilgeous-Alexander",
+    "mpj": "Michael Porter Jr.",
+    "kcp": "Kentavious Caldwell-Pope",
     "wemby": "Victor Wembanyama",
     "alien": "Victor Wembanyama",
     "kd": "Kevin Durant",

@@ -2506,8 +2506,11 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
        players' in-memory index (:func:`~association.query.entities.players_of`)
        in place of a connection: it was ``entities.players_named_in``.
     """
-    words = _words(question)
-    found: list[str] = []
+    # A nickname spelled with a digit, a dot or a hyphen ("cp3", "a.i.",
+    # "t-mac") is read where it stands, as typed: the letter runs below
+    # would read "cp" and "t", "mac" (:func:`_players_named_in_punctuated`).
+    punctuated, words, places = _players_named_in_punctuated(question)
+    found: list[tuple[int, str]] = list(punctuated)
     index = 0
     while index < len(words):
         for size in range(lexicon.MAX_NAME_WORDS, 0, -1):
@@ -2519,13 +2522,13 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
                 # A full name the warehouse holds no row of is read whole, as
                 # typed (lexicon.NAMES_NOT_ON_RECORD): one word of it alone
                 # would read a namesake on record ("kareem" as Kareem Rush).
-                found.append(nickname)
+                found.append((places[index], nickname))
                 index += size
                 break
             if any(len(w) < 3 for w in span):
                 initialed = _players_named_in_initials(players, span)
                 if initialed is not None:
-                    found.append(initialed)
+                    found.append((places[index], initialed))
                     index += size
                     break
                 continue
@@ -2541,26 +2544,58 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
                 # "season" as Tari Eason. Kept as typed, so the entity index
                 # reads the one near spelling and the answer says so
                 # (entities.read_near_spelling) - the default is visible.
-                found.append(" ".join(near))
+                found.append((places[index], " ".join(near)))
                 index += len(near)
                 break
             rows = _exact_name_span(players, span)
             if len(rows) == 1:
-                found.append(rows[0].name)
+                found.append((places[index], rows[0].name))
                 index += size
                 break
             possessive = _players_named_in_possessive(span) if size == 1 and not rows else None
             if possessive is not None:
-                found.append(possessive)
+                found.append((places[index], possessive))
                 index += 1
                 break
         else:
             index += 1
     seen: list[str] = []
-    for name in found:
+    for _, name in sorted(found, key=lambda each: each[0]):
         if name not in seen:
             seen.append(name)
     return seen
+
+
+def _players_named_in_punctuated(question: str) -> tuple[list[tuple[int, str]], list[str], list[int]]:
+    """The players ``question`` names by a curated nickname holding a
+    character no letter run keeps - a digit, a dot, a hyphen: "cp3", "pg13",
+    "a.i.", "t-mac", "d-wade" - each with where it stands; and the
+    question's letter runs (:func:`~association.query.entities._words`, each
+    part of the question's tokens split) outside them with where each
+    stands, an empty word where a nickname stood so no span reads across
+    it. Read as letter runs, "t-mac" was "t" and "mac" and "cp3" was "cp":
+    the nickname named nobody, in any position a name is read."""
+    found: list[tuple[int, str]] = []
+    held: list[tuple[int, int]] = []
+    for match in _NICKNAME_RE.finditer(question):
+        key = match.group(1).casefold()
+        if not key.replace(" ", "").isalpha():
+            found.append((match.start(), PLAYER_NICKNAMES[key]))
+            held.append((match.start(), match.end()))
+    words: list[str] = []
+    places: list[int] = []
+    for token in lexicon.tokens(question):
+        for part in token.parts:
+            inside = any(start <= part.start < end for start, end in held)
+            if inside:
+                if not words or words[-1]:
+                    words.append("")
+                    places.append(part.start)
+                continue
+            for word in _words(part.text):
+                words.append(word)
+                places.append(part.start)
+    return found, words, places
 
 
 def _players_named_in_initials(players: names.PlayerIndex, span: list[str]) -> str | None:
