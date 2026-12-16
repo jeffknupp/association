@@ -684,7 +684,8 @@ initials of no other player active in the latest season, and the two-letter
 ones that are ("ad", "kd", "kg") are held by name
 (`scripts/check_nicknames.py`, `DELIBERATE_INITIALS`). A key is read in
 every position a name is read - the subject, after a versus word, after
-"with" and "without" (`tests/query/test_nickname_positions.py`); one
+"with" and "without" (`tests/query/test_nickname_positions.py`), and never
+as a team it only clips ("vs ant" is Edwards, not the Spurs); one
 spelled with a digit, a dot or a hyphen is read where it stands. No
 epithet is a key ("we're not going to support them"): one the model copies
 verbatim is refused by it or asked about where the reading can tell, and

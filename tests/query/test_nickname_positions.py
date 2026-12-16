@@ -27,3 +27,7 @@ def test_a_nickname_reads_its_player_wherever_a_name_is_read(con: duckdb.DuckDBP
         question = position.format(key=key)
         reading = read(con, question)
         assert PLAYER_NICKNAMES[key] in {*reading.who.players, *(c.player for c in reading.companions)}, question
+        # The player, and no team the key only clips: "vs ant" read the San
+        # Antonio Spurs as well as Anthony Edwards, and the log of the games
+        # against both was a false zero.
+        assert reading.cuts.opponent is None, question

@@ -652,7 +652,11 @@ def _read_opponent(index: names.NameIndex, question: str, scope: Filtered, seaso
     of that word. A word after the "vs" that is a player's name the question
     names is the player, not a team it clips: "kevin garnett vs tim duncan
     games" read "tim" as the Timberwolves (:func:`_team_after_versus`)."""
-    versus = _team_after_versus(index.teams, question, season, names=players_named_in(index.players, question))
+    # A nickname the question writes is a player's name too: "nikola jokic
+    # game log vs ant" is Anthony Edwards, and "ant" only clips "Antonio" -
+    # read as the Spurs as well, the log was a false zero.
+    nicknamed = tuple(match.group(1) for match in _NICKNAME_RE.finditer(question))
+    versus = _team_after_versus(index.teams, question, season, names=(*players_named_in(index.players, question), *nicknamed))
     if versus is not None:
         return versus.name
     held = scope.cuts.opponent
@@ -2500,8 +2504,8 @@ def team_named_in_text(question: str, candidate: str | None) -> str | None:
     return candidate if any(word.lower() in held for word in words) else None
 
 
-# Built once, by the lexicon's reader of whole phrases (longest first, "greek
-# freak" before a hypothetical "greek"), over the curated table.
+# Built once, by the lexicon's reader of whole phrases (longest first, "a.i."
+# before "ai"), over the curated table.
 _NICKNAME_RE = lexicon.whole_phrases(tuple(PLAYER_NICKNAMES), possessive=True)
 
 
