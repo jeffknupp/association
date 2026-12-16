@@ -478,8 +478,12 @@ def _team_words(text: str, tokens: tuple[lexicon.Token, ...] | None = None) -> l
     (:func:`~association.query.entities._words`), except a word a team is
     spelled by with a digit in it ("76ers",
     :data:`~association.query.lexicon.TEAM_SINGULARS`), kept whole where the
-    split would leave "ers"."""
+    split would leave "ers". A team's words end where a player's name
+    stands (:func:`_read_subject_without_players`): "vs jaylen brown in
+    2026" leads no team."""
     words: list[str] = []
+    if lexicon.TYPED in text:
+        text, tokens = text.split(lexicon.TYPED, 1)[0], None
     for token in _tokens_of(text, tokens):
         for part in token.parts:
             folded = _fold(part.text)
@@ -1517,15 +1521,20 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     # The question's words, as the parser's tokens hold them.
     tokens = _tokens_of(question, tokens)
     words = _question_words(tokens)
-    own = _team_after_for(index.teams, question, season)
-    team_word = _team_word(index.teams, question)
+    # The longest run wins: a run of words that is one player's name, in
+    # its order, is that player's, and no team reads a word inside it - "PJ
+    # Washington" is no Wizard (the feed sample's FS274, FS318), "Brandon
+    # Boston" no Celtic. The teams are read from the question without them.
+    teamed = _read_subject_without_players(question, _players_in_full(index.players, words))
+    own = _team_after_for(index.teams, teamed, season)
+    team_word = _team_word(index.teams, teamed)
     position = next((code for pattern, code in lexicon.POSITION_WORDS if pattern.search(question)), None)
     routed_opponent = _opponent_player(index, scope)
-    opponent = _read_opponent(index, question, scope, season) if routed_opponent is None else None
+    opponent = _read_opponent(index, teamed, scope, season) if routed_opponent is None else None
     # Every team the words name, not only the first: "how many times did the
     # 76ers play boston" names the Celtics by "boston" beside the 76ers, and
     # "boston" is no player there (Brandon Boston Jr.).
-    teams_here = {t for t in (opponent, own[0].name if own is not None else None, team_word) if t} | _teams_by_word(index.teams, question)
+    teams_here = {t for t in (opponent, own[0].name if own is not None else None, team_word) if t} | _teams_by_word(index.teams, teamed)
 
     routed, invented = _routed_names(index, scope, question, words, routed_opponent)
     filler = _filler_names(index, scope, question)
@@ -1548,7 +1557,7 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     # ("stats for sixers when maxey scored 20+", F087), it names the team the
     # question is about.
     own_team = _read_subject_own_team(index.teams, question, words, players, own, season, opponent)
-    teams = _team_names(index, question, scope, team_word, opponent, own_team)
+    teams = _team_names(index, teamed, scope, team_word, opponent, own_team)
     teams = _read_subject_near_team(index, question, tokens, opponent, teams, others=(*players, *companions, position, own_team))
     evidence = _evidence(named, routed, spellings, invented, team_word, opponent)
     if unrouted:
@@ -1567,6 +1576,37 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
         filler=filler,
         claims=(*subject.claims, *_read_subject_season_claims(question)),
     )
+
+
+def _players_in_full(players: names.PlayerIndex, words: list[tuple[str, int, int]]) -> list[tuple[int, int]]:
+    """Where the question writes a player's name as a name: each run of two
+    words or more, longest first, that is exactly one player's name in its
+    own order (:func:`_players_named_in_initials`), as the characters it
+    spans."""
+    runs: list[tuple[int, int]] = []
+    at = 0
+    while at < len(words):
+        for size in range(min(lexicon.MAX_NAME_WORDS, len(words) - at), 1, -1):
+            span = words[at : at + size]
+            if all(text.isalpha() for text, _, _ in span) and _players_named_in_initials(players, [text for text, _, _ in span]) is not None:
+                runs.append((span[0][1], span[-1][2]))
+                at += size
+                break
+        else:
+            at += 1
+    return runs
+
+
+def _read_subject_without_players(question: str, runs: list[tuple[int, int]]) -> str:
+    """``question`` with each of ``runs`` (a player's name, :func:`_players_in_full`)
+    written as :data:`~association.query.lexicon.TYPED`, so every later
+    offset holds and a pattern sees that something stands there, never
+    what: what the teams are read from. Not spaces - a versus word would
+    then lead the word after the name ("maxey vs jaylen brown in 2026"
+    read "in" as the Pacers)."""
+    for start, end in runs:
+        question = question[:start] + lexicon.TYPED * (end - start) + question[end:]
+    return question
 
 
 def _read_subject_near_team(index: names.NameIndex, question: str, tokens: tuple[lexicon.Token, ...], opponent: str | None, teams: list[str], *, others: tuple[str | None, ...]) -> list[str]:

@@ -118,6 +118,8 @@ def con() -> duckdb.DuckDBPyConnection:
             ("6", "Atlanta Hawks", "ATL"),
             ("7", "Oklahoma City Thunder", "OKC"),
             ("8", "Charlotte Hornets", "CHA"),
+            ("9", "Washington Wizards", "WSH"),
+            ("10", "Indiana Pacers", "IND"),
         ],
     )
     return c
@@ -1532,3 +1534,18 @@ def test_a_name_with_dotted_initials_is_read_as_typed_without_the_dots(con: duck
     assert subject.players_named_in(players, "average PJ Washington last 29 games") == ["P.J. Washington"]
     assert subject.players_named_in(players, "washington pj stats") == []
     assert subject.players_named_in(players, "pj stats this season") == []
+
+
+def test_a_run_of_words_that_is_one_players_name_is_his_and_no_teams(con: duckdb.DuckDBPyConnection) -> None:
+    """The longest run wins: "PJ Washington" is a player's name, so its
+    "washington" is no Wizard (the feed sample's FS274 and FS318 answered
+    the Wizards' games), and "magic johnson" names no Orlando team. A versus
+    word before a player's name leads no team after it ("vs jaylen brown in
+    2026" read "in" as the Pacers when the name was blanked to spaces)."""
+    read = _read(con, "average PJ Washington last 29 games 23/24 regular season", PLAYER_LOG)
+    assert (read.kind, read.players, read.teams) == ("player", ("P.J. Washington",), ())
+    read = _read(con, "Pj washington vs pacers game by game", PLAYER_LOG)
+    assert (read.players, read.teams) == (("P.J. Washington",), ())
+    assert _read(con, "magic johnson finals stats year by year").teams == ()
+    assert _read(con, "washington wizards record this season", TEAM_RECORD).teams == ("Washington Wizards",)
+    assert subject._read_opponent(names_of(con), subject._read_subject_without_players("tatum vs jaylen brown in 2026", [(8, 20)]), Reading(), 2026) is None
