@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from association.query.lexicon import Token, tokens
+from association.query.lexicon import Part, Token, tokens
 
 
 def _kinds(question: str) -> dict[str, frozenset[str]]:
@@ -61,9 +61,15 @@ def test_the_lexical_kinds() -> None:
 
 def test_a_token_is_a_frozen_value() -> None:
     token = tokens("luka")[0]
-    assert token == Token(0, 4, "luka", "luka", frozenset({"word"}))
+    assert token == Token(0, 4, "luka", "luka", frozenset({"word"}), (Part(0, 4, "luka"),))
     with pytest.raises(AttributeError):
         token.start = 1  # type: ignore[misc]
+
+
+def test_a_token_holds_its_runs_of_word_characters_where_they_stand() -> None:
+    question = "Tatum,Brown jokic's gilgeous-alexander"
+    parts = [(question[p.start : p.end], p.text) for t in tokens(question) for p in t.parts]
+    assert parts == [("Tatum", "Tatum"), ("Brown", "Brown"), ("jokic", "jokic"), ("s", "s"), ("gilgeous", "gilgeous"), ("alexander", "alexander")]
 
 
 def test_no_question_is_no_tokens() -> None:

@@ -4755,6 +4755,23 @@ _TOKEN_LETTER = re.compile(r"[^\W\d_]")
 
 
 @dataclass(frozen=True)
+class Part:
+    """One run of word characters inside a token (:attr:`Token.parts`,
+    :data:`WORD_RUN`): the unit a name is read in - "jokic's" holds "jokic"
+    and "s", "gilgeous-alexander" two parts, "Tatum,Brown" two.
+
+    .. versionadded:: 7.0.0
+    """
+
+    #: Where the part starts in the question.
+    start: int
+    #: Where it ends: ``question[start:end]`` is :attr:`text`.
+    end: int
+    #: The part as typed.
+    text: str
+
+
+@dataclass(frozen=True)
 class Token:
     """One token of a question (:func:`tokens`): where it stands, as typed,
     its word and what it is.
@@ -4775,6 +4792,9 @@ class Token:
     word: str
     #: What it is (:data:`TokenKind`).
     kinds: frozenset[TokenKind]
+    #: Its runs of word characters, in order (:class:`Part`): what the
+    #: subject reading reads a name from.
+    parts: tuple[Part, ...]
 
 
 def tokens(question: str) -> tuple[Token, ...]:
@@ -4791,7 +4811,8 @@ def tokens(question: str) -> tuple[Token, ...]:
 def _token(start: int, end: int, text: str) -> Token:
     """The token ``text`` standing at ``start``-``end``."""
     word = CONTENT_EDGE.sub("", text).lower()
-    return Token(start, end, text, word, _token_kinds(text, word))
+    parts = tuple(Part(start + run.start(), start + run.end(), run.group()) for run in WORD_RUN.finditer(text))
+    return Token(start, end, text, word, _token_kinds(text, word), parts)
 
 
 def _token_kinds(text: str, word: str) -> frozenset[TokenKind]:

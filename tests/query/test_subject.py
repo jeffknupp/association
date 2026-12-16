@@ -15,6 +15,7 @@ from association.nba.season import current_season
 from association.query import names, subject
 from association.query.decisions import Decision
 from association.query.entities import find_teams, names_of, players_of, teams_of
+from association.query.lexicon import tokens
 from association.query.lines import threshold_of
 from association.query.names import NameIndex
 from association.query.reading import (
@@ -1202,9 +1203,9 @@ def test_the_subject_is_read_once_per_question(con: duckdb.DuckDBPyConnection, m
     seen: list[Any] = []
     original = parse.read_subject
 
-    def counting(index: NameIndex, question: str, shape: Any, scope: Filtered) -> Subject:
+    def counting(index: NameIndex, question: str, shape: Any, scope: Filtered, tokens: Any = None) -> Subject:
         seen.append(shape)
-        return original(index, question, shape, scope)
+        return original(index, question, shape, scope, tokens)
 
     monkeypatch.setattr(parse, "read_subject", counting)
     question = "How many 30+ point games did Jokic have this season?"
@@ -1481,8 +1482,8 @@ def test_a_respelling_read_from_the_grammars_word_is_none(con: duckdb.DuckDBPyCo
     spells no player (ISSUES.md #486) - "travis best" still does."""
     players = players_of(con)
     assert subject.question_derived_player(players, "best curry stats", "Best") is not None
-    assert subject._spellings(players, "best curry stats", ["Best"]) == {}
-    assert subject._spellings(players, "travis best career points", ["Best"]) == {"Best": "Travis Best"}
+    for question, spelled in (("best curry stats", {}), ("travis best career points", {"Best": "Travis Best"})):
+        assert subject._spellings(players, question, subject._question_words(tokens(question)), ["Best"]) == spelled
 
 
 @pytest.mark.parametrize(

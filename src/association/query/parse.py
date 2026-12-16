@@ -694,7 +694,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     # THE reading of who the question is about: everything after this
     # settles it (subject.settle_subject), nothing reads the names again -
     # not even to ask which words it read (its claims are its own, below).
-    read = read_subject(index, question, None, _model_reading(slots))
+    read = read_subject(index, question, None, _model_reading(slots), tokens)
     subject = _two_teams(read, question, slots)
     # A quarter or half used as a condition on which games count is read
     # here and its words blanked out of the question the grammar and the
@@ -734,7 +734,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     prepared = grammar_text(
         question,
         lines=named_lines,
-        opponent_at=tuple((c.start, c.end) for c in opponent_read(index.teams, question, opponent)),
+        opponent_at=tuple((c.start, c.end) for c in opponent_read(index.teams, question, opponent, tokens)),
         companions_at=tuple((start, end) for start, end, _ in read.companion_phrases),
         opponent=opponent,
         conditions=read.conditions,
@@ -1186,7 +1186,7 @@ def _reading(
     # position group, beside the taggers' and the companions' the words
     # carry. The subject is read once, so its claims are the ones it makes
     # where it reads - never found by reading it again.
-    found = [*claims, *subject_claims(index.teams, question, applied.scope)]
+    found = [*claims, *subject_claims(index.teams, question, applied.scope, tokens)]
     reading = Reading(
         **applied.scope.filters(),
         asked=applied.asked,
@@ -1209,7 +1209,7 @@ def _reading(
     # said before any reader runs, and the shapes recognized and read by
     # nothing, said where the answer side declines (the question as it was
     # asked, unfolded).
-    refused, unsupported, left_out, refused_claims = _reading_said(index, asked, question, pointed, found)
+    refused, unsupported, left_out, refused_claims = _reading_said(index, asked, question, pointed, found, tokens)
     found += refused_claims
     found = list(claimed_once(found))
     # An unread word that carries a meaning the reading
@@ -1420,7 +1420,9 @@ def _reading_high_by_points(question: str, tokens: tuple[lexicon.Token, ...], re
     return with_point(question, replace(reading, measure=Measure(key="points", as_typed="points"), decisions=(*reading.decisions, decided))), []
 
 
-def _reading_said(index: names.NameIndex, asked: str, question: str, pointed: Reading, found: list[Claim]) -> tuple[Cause | None, tuple[Cause, ...], LeftOut | None, tuple[Claim, ...]]:
+def _reading_said(
+    index: names.NameIndex, asked: str, question: str, pointed: Reading, found: list[Claim], tokens: tuple[lexicon.Token, ...]
+) -> tuple[Cause | None, tuple[Cause, ...], LeftOut | None, tuple[Claim, ...]]:
     """What the words name that nothing reads, read once (the question as
     it was ``asked``, unfolded): a refusal said before any reader runs, the
     shapes recognized and read by nothing, said where the answer side
@@ -1429,7 +1431,7 @@ def _reading_said(index: names.NameIndex, asked: str, question: str, pointed: Re
     table holds), yielding to the characters ``found`` holds."""
     players, teams = index.players, index.teams
     with lexicon.claiming() as read:
-        refused = _reading_from_route_refused(players, teams, asked, pointed)
+        refused = _reading_from_route_refused(players, teams, asked, pointed, tokens)
         unsupported = _reading_from_route_unsupported(asked, pointed)
         left_out = _reading_from_route_left_out(players, asked, pointed)
     return refused, unsupported, left_out, _asked_yields(question, [Claim(start, end, "refused") for start, end in read], found, what="refused")
@@ -1501,7 +1503,7 @@ def with_point(question: str, reading: Reading) -> Reading:
 # after the parser reads the question for them.
 
 
-def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamIndex, question: str, reading: Reading) -> Cause | None:
+def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamIndex, question: str, reading: Reading, tokens: tuple[lexicon.Token, ...]) -> Cause | None:
     """The refusal the words come to that no point answers past, said
     before any reader runs - the Reading's
     :attr:`~association.query.reading.Reading.refused`:
@@ -1615,7 +1617,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
     unread_versus = versus_word_unread(players, teams, question, reading)
     if unread_versus is not None:
         return Cause(kind="opponent_not_read", facts={"words": unread_versus, "shape": reading.asked})
-    unplaced = team_not_read(teams, question, reading)
+    unplaced = team_not_read(teams, question, reading, tokens)
     if unplaced is not None:
         # ISSUES.md #436: a team named beside a player that
         # no read placed - his tenure, the opponent - is refused by name,
@@ -1624,7 +1626,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
         return Cause(kind="team_not_read", facts={"words": unplaced[0], "team": unplaced[1], "shape": reading.asked})
     if reading.asked not in TEAM_ONLY_ASKS:
         return None
-    player = player_named_on_a_team_only_question(players, teams, question, reading.who, reading.span.season)
+    player = player_named_on_a_team_only_question(players, teams, question, reading.who, reading.span.season, tokens)
     return Cause(kind="no_player_reading", facts={"player": player, "shape": reading.asked}) if player is not None else None
 
 

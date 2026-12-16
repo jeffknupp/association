@@ -18,6 +18,7 @@ from routed import Said, measure_of, said
 from association.query.calendar import parse_alignment, parse_situation
 from association.query.compose.plan import refusal_result
 from association.query.entities import names_of, players_of, teams_of
+from association.query.lexicon import tokens
 from association.query.parse import _reading_from_route_refused, _reading_from_route_unsupported, read_route
 from association.query.reading import (
     PERIOD_LOG,
@@ -59,7 +60,7 @@ def unanswerable(con: duckdb.DuckDBPyConnection, asked: PointShape | None, scope
 def by_question(question: str, asked: PointShape | None, con: duckdb.DuckDBPyConnection) -> Said | None:
     """The refusal the words come to before any reader runs, as the planner
     says it (or None)."""
-    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=asked, subject=Subject("everyone")))
+    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=asked, subject=Subject("everyone")), tokens(question))
     return said(refusal_result(cause)) if cause is not None else None
 
 
@@ -117,7 +118,7 @@ def test_points_scored_one_way_that_nothing_reads_are_refused_by_name(con: duckd
     scored one way are a figure of their own; where the measure read is
     not the team metric that reads them, the words are refused by name."""
     reading = Reading(asked=PLAYER_LINE, subject=Subject("everyone"), measure=measure_of(measure))
-    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, reading)
+    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, reading, tokens(question))
     assert cause is not None
     assert cause.kind == "fact_not_read" and cause.facts == {"fact": "points by play", "words": words}
     assert f"No figure for {words!r} is read here" in said(refusal_result(cause)).text
@@ -128,7 +129,7 @@ def test_a_teams_points_in_the_paint_and_fast_break_points_are_read_and_not_refu
     """The team metrics of those names read them (``team_metrics``), so the
     words pass where the measure read is that metric."""
     reading = Reading(asked=PLAYER_LINE, subject=Subject("everyone"), measure=measure_of(measure))
-    assert _reading_from_route_refused(players_of(con), teams_of(con), question, reading) is None
+    assert _reading_from_route_refused(players_of(con), teams_of(con), question, reading, tokens(question)) is None
 
 
 @pytest.mark.parametrize(
@@ -150,7 +151,7 @@ def test_an_age_a_player_efficiency_rating_or_a_double_team_is_refused_as_the_fa
     ranking's missing stat, and a double team as a rate per possession or
     answered as the player's line - each is a fact no table holds, said
     before any point, ahead of the championship."""
-    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=PLAYER_LINE, subject=Subject("everyone")))
+    cause = _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=PLAYER_LINE, subject=Subject("everyone")), tokens(question))
     assert cause is not None and cause.kind == "fact_not_read" and cause.facts == {"fact": fact, "words": words}
     assert said in refusal_result(cause).text
 
@@ -160,7 +161,7 @@ def test_a_lowercase_per_or_a_bare_age_is_no_fact(con: duckdb.DuckDBPyConnection
     """A lowercase "per" is a unit or ambiguous (the sample's keyer read
     "jaren jackson per career" both as the rating and as his line), and a
     bare "age" may be a clipped "average": neither is refused as a fact."""
-    assert _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=PLAYER_LINE, subject=Subject("everyone"))) is None
+    assert _reading_from_route_refused(players_of(con), teams_of(con), question, Reading(asked=PLAYER_LINE, subject=Subject("everyone")), tokens(question)) is None
 
 
 def test_an_age_as_a_narrowing_is_said_before_a_shapes_own_refusal(con: duckdb.DuckDBPyConnection) -> None:
