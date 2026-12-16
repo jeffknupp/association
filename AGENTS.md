@@ -1083,8 +1083,8 @@ families), and every key is the compiler's.
   (`GrammarText.spelled`, built only when the ask is searched; a character
   of that alphabet in the question is written as `TYPED`, so no question can
   spell a value - decision D7). Every typed value keeps each character where
-  it stands, and a rule's probe deletes a word with the values in place
-  (`GrammarText.without`). A row that reads a number or a versus word reads
+  it stands, so a rule's claim on the words around it is the question's
+  characters (`lexicon.claimed_words` leaves the typed ones out). A row that reads a number or a versus word reads
   the typed value beside it (`N_PLUS`, `LINE_NUMBER_NO_PLUS`,
   `MEETING_WORDS`), and a new row does the same; the count's child grammar
   reads no bare digits beside its lines, so a number no line is read from

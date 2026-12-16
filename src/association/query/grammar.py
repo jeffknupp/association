@@ -184,8 +184,7 @@ def settle(
     # The team nicknames the words hold, read ONCE by the subject reading's
     # reader and handed to the rules as the typed subject is (slice (c)):
     # a rule that writes one as the team claims its words below, where
-    # the rules' probe read them again and joined the claim with the
-    # opponent's.
+    # a reading of them here would join the claim with the opponent's.
     team_words = team_words_in(text.text)
     working = _working(text, asked, who, opponent, stat, typed, team_words, reached_when)
     coach = _settle_rules(working, text.text, companions)

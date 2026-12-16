@@ -12,7 +12,7 @@ import pytest
 from association.query.entities import names_of
 from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
 from association.query.parse import grammar_text, read_route
-from association.query.reading import PLAYER_LOG, Reading, SubjectKind
+from association.query.reading import Reading, SubjectKind
 
 
 @pytest.fixture
@@ -93,61 +93,7 @@ def test_a_word_the_model_copied_is_read_though_no_claim_holds_it(con: duckdb.Du
     assert reading.unread == ("average",)
 
 
-# ---------------- the claims cut to what each rule read (span.needed, span.read_by) ----------------
-
-
-def test_a_claim_stops_short_of_a_word_its_rule_did_not_need() -> None:
-    """A tagger's claim keeps the words whose deletion changes what the
-    tagger read: ten games either way without "games" in "last 10 games";
-    "per" reads the rate with "100" or "possessions" gone, so neither is
-    claimed, and the claims ledger counts both unread."""
-    from association.query.point import window_under
-    from association.query.reading import Claim
-    from association.query.span import needed
-    from association.query.window import WindowContext, read_window
-
-    question = "tatum last 10 games"
-    key = PLAYER_LOG
-    read = window_under(key, read_window(question, WindowContext()))
-    assert [question[c.start : c.end] for c in read.claims] == ["last 10 games"]
-    assert [question[c.start : c.end] for c in needed(question, read.claims, lambda q: window_under(key, read_window(q, WindowContext())).window)] == ["last 10"]
-    # A word between two kept ones that the rule did not need splits the claim; a function word between them stays.
-    assert needed("ab cd ef", [Claim(0, 8, "x")], lambda q: ("ab" in q.split(), "ef" in q.split())) == (Claim(0, 2, "x"), Claim(6, 8, "x"))
-    assert needed("ab of ef", [Claim(0, 8, "x")], lambda q: ("ab" in q.split(), "ef" in q.split())) == (Claim(0, 8, "x"),)
-
-
-def test_a_word_outside_every_claim_the_rule_turns_on_is_claimed_beside_them() -> None:
-    """With ``outside``, the rule is asked about every other word too: a
-    word it reads without claiming it (here the possessive that makes "last
-    game" one game of his) is claimed beside the claim, which keeps only the
-    words it needed. The rules that still claim this way are the grammar's,
-    the point reader's and the subject reading's (Phase 7, step 2: a
-    tagger's claim is what it matched)."""
-    from association.query.reading import Claim
-    from association.query.span import needed
-
-    def reads(q: str) -> tuple[bool, bool]:
-        return ("last" in q.split(), "curry's" in q.split())
-
-    question = "chart of curry's last regular season game"
-    start = question.index("last")
-    trimmed = needed(question, [Claim(start, len(question), "window")], reads, outside="window")
-    assert sorted(question[c.start : c.end] for c in trimmed) == ["curry's", "last"]
-
-
-def test_a_word_whose_presence_makes_the_rule_read_less_is_not_claimed() -> None:
-    """``gives_up``: a word outside every claim whose deletion only ADDS to
-    the rule's reading suppressed what it read, and the words it suppressed
-    are unread - claiming it would hide them."""
-    from association.query.span import needed
-
-    def reads(q: str) -> tuple[str | None, ...]:
-        years = [w for w in q.split() if w.isdigit()]
-        return (years[0] if len(years) == 1 else None,)
-
-    question = "2024 and 2025 record"
-    assert needed(question, (), reads, outside="span") != ()
-    assert needed(question, (), reads, outside="span", gives_up=True) == ()
+# ---------------- each rule claims what it matched ----------------
 
 
 @pytest.mark.parametrize(

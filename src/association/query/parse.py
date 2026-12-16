@@ -967,7 +967,7 @@ def _tagged(
 
     .. versionchanged:: 7.0.0
        A tagger's claims are what it matched, no longer cut by
-       :func:`~association.query.span.needed`.
+       ``span.needed``'s word-deletion probe (since deleted).
     """
     asked = settled.asked
     stated, typed = minimum if minimum is not None else (read_minimum(question), question)
@@ -1214,8 +1214,8 @@ def _reading(
     found = list(claimed_once(found))
     # An unread word that carries a meaning the reading
     # defaulted past is a refusal by name, and the refusal claims its words
-    # (so the ledger reads them, and the deletion probe agrees: without the
-    # word there is no refusal).
+    # (so the ledger reads them, and its deletion agrees: without the word
+    # there is no refusal).
     read_by_model = (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked))
     defaulted, defaulted_claims = _reading_from_route_defaulted(tokens, pointed, [(c.start, c.end) for c in found], read_by_model, model_stat)
     if refused is None and not unsupported and defaulted is not None and defaulted.kind == "ranking_needs_stat":

@@ -931,21 +931,6 @@ def test_a_line_and_an_opponent_are_typed_where_their_words_stand() -> None:
     assert runs(grammar_text("randle last 10 game log since 1/26/20")) == [("randle ", None), ("last 10 game", "window"), (" log ", None), ("since 1/26/20", "date")]
 
 
-def test_a_probe_keeps_each_typed_value_where_it_stands() -> None:
-    """A rule asks itself whether it needed a word by deleting it (the
-    claims ledger's probe): over the grammar's text the gap is closed as
-    in a plain question, and each typed value keeps its place among the
-    words left, partly deleted where the word held part of it."""
-    from association.query import lexicon
-
-    text = lexicon.GrammarText.of("show his  games vs boston").typed_over(((16, 25, "opponent_against"),))
-    probed = text.without(5, 8)
-    assert probed.text == "show games " + lexicon.TYPED * 9 and probed.kind_at(11) == "opponent_against" and probed.kind_at(10) is None
-    assert probed.text == lexicon.without_word(text.text, 5, 8)
-    edge = lexicon.GrammarText.of("games vs boston's").typed_over(((6, 15, "opponent_against"),)).without(6, 17)
-    assert edge.text == "games" and not edge.holds(frozenset({"opponent_against"}))
-
-
 def test_an_ask_reads_a_typed_value_by_value_and_never_a_character_typed_in() -> None:
     """An :class:`~association.query.lexicon.Ask` reads a value where it
     stands by its kind, spelled for the match from the typed values alone:

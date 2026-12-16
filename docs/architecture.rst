@@ -245,16 +245,17 @@ supported (``misread``); and ``left_out``, the names a "vs" fingerprint held
 that no polygon drew.
 
 **Each word is read once, and a word nothing read is recorded.** Every rule
-claims the characters it read (:class:`~association.query.reading.Claim`),
-cut to the words its reading depends on - each word deleted in turn and the
-rule asked again (:func:`association.query.span.needed`) - so "games" in
-"last 10 games" is claimed by no rule. Two claims that overlap without one
+claims the characters it read (:class:`~association.query.reading.Claim`):
+what its pattern matched where it acted, never a word standing in a
+pattern's wildcard, a typed value another rule claims, or a word whose
+absence decided (:func:`association.query.lexicon.read_spans`,
+:func:`association.query.lexicon.claim`). Two claims that overlap without one
 holding the other are joined into one named for both
 (:func:`association.query.span.claimed`), and every join is a finding the
 claims ledger names (there are none on either population). The content
 words no claim covers are ``Reading.unread``, counted by the rule the claims
 ledger measures with from outside the reader
-(:func:`association.query.lexicon.content_words`): 681 unread content
+(:func:`association.query.lexicon.content_words`): 685 unread content
 words over the 628 recorded questions (``scripts/ledger_held.json``), most of them words that restate the
 shape ("average", "record", "stats").
 

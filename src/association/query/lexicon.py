@@ -142,9 +142,7 @@ class GrammarText:
     character where it stands (so a claim's offsets are the question's),
     and :attr:`kinds`, what was typed at each character (``None`` for a
     word's). Built from the question (:meth:`of`) and the taggers' typed
-    values (:meth:`typed_over`); probed one word at a time
-    (:meth:`without`, the claims ledger's probe over the values as well as
-    the words).
+    values (:meth:`typed_over`).
 
     .. versionadded:: 6.0.0
     """
@@ -187,27 +185,6 @@ class GrammarText:
         """Whether a value of one of ``kinds`` stands anywhere."""
         return any(kind in kinds for kind in self.kinds)
 
-    def without(self, start: int, end: int) -> GrammarText:
-        """This text with the word at ``start``-``end`` deleted and the gap
-        closed, as :func:`without_word` closes it in a string - the probe a
-        rule asks itself whether it needed a word by, over the typed values
-        too: each keeps its place among the words left."""
-        kept = [*zip(self.text, self.kinds, self.source, strict=True)]
-        kept = [*kept[:start], (" ", None, " "), *kept[end:]]
-        closed: list[tuple[str, TypedKind | None, str]] = []
-        last = 0
-        joined = "".join(char for char, _, _ in kept)
-        for space in CONTENT_SPACES.finditer(joined):
-            closed.extend(kept[last : space.start()])
-            closed.append((" ", None, " "))
-            last = space.end()
-        closed.extend(kept[last:])
-        while closed and closed[0][0].isspace():
-            closed.pop(0)
-        while closed and closed[-1][0].isspace():
-            closed.pop()
-        return GrammarText("".join(char for char, _, _ in closed), tuple(kind for _, kind, _ in closed), "".join(char for _, _, char in closed))
-
     @functools.cached_property
     def spelled(self) -> str:
         """The text with each typed character spelled by its kind
@@ -216,15 +193,6 @@ class GrammarText:
         alphabet in the question's own words is written as :data:`TYPED`,
         so no question can spell a value by typing it."""
         return "".join(_SPELLING[kind] if kind is not None else _UNSPELLED.get(char, char) for char, kind in zip(self.text, self.kinds, strict=True))
-
-
-def words_of(text: str | GrammarText) -> str:
-    """The words a pattern over the words reads: ``text`` itself, or a
-    grammar text's (:attr:`GrammarText.text`).
-
-    .. versionadded:: 6.0.0
-    """
-    return text.text if isinstance(text, GrammarText) else text
 
 
 # The alphabet an Ask spells each kind by, inside the match and nowhere else
@@ -4888,22 +4856,11 @@ def content_words(words: Sequence[Token], names: tuple[str, ...] | list[str], st
 
 
 CONTENT_SPACES = re.compile(r"\s+")
-"""A run of white space, closed to one space where a word was deleted
-(:func:`without_word`), and in a line's stat words before they are looked
-up (``line.read_period_line``).
+"""A run of white space, closed to one space in a line's stat words before
+they are looked up (``line.read_period_line``).
 
 .. versionadded:: 6.0.0
 """
-
-
-def without_word(question: str, start: int, end: int) -> str:
-    """``question`` with the word at ``start``-``end`` deleted and the gap
-    it left closed - the claims ledger's probe, and the one a rule asks
-    itself whether it needed a word by (:func:`~association.query.span.needed`).
-
-    .. versionadded:: 6.0.0
-    """
-    return CONTENT_SPACES.sub(" ", question[:start] + " " + question[end:]).strip()
 
 
 PRESENCE_WORDS = re.compile(r"\b(with|without|when|while)\b", re.IGNORECASE)
