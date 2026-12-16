@@ -2508,6 +2508,56 @@ with nothing to read fills the silence from its own weights), and more data
     none with a different extent, and pinned it over the reader cases
     (`59ed6df1`, watched to fail). 5 tests deleted, 0 moved.
 
+78. **Phase 7, step 4: names read from the parser's tokens; abbreviations
+    in every position; epithets gone (2026-12-16, `150bfacf`, lane
+    `p7-names`, twelve commits).** Bought: the subject reading's private
+    tokenizer is deleted (it reads `lexicon.Token.parts`); a run of two
+    words or more that is one player's name is his and no team's ("PJ
+    Washington" was the Wizards); dotted initials are read typed as one
+    word (`names.initials_joined`); a nickname is read as the subject and
+    after "vs", "with" and "without", and `mpj` and `kcp` joined the table
+    (Jeff's ruling: unambiguous abbreviations supported, ambiguous ones -
+    cj, jb, jjj, tj, jt - never guessed; the two-letter keys that collide
+    with an active player's initials, ad, kd, kg, mj, vc, ai, are held by
+    name in `check_nicknames.py`, Jeff to confirm); a month, weekday,
+    period, versus or stat word is a name only beside another word of the
+    name (call 2); "most ppg without threes" is refused as a figure less
+    one of its parts (#449's cause); a name after with/without/when that
+    nothing places is kept as typed and asked about, never dropped ("when
+    durant, booker and beel played" answered for two). Then, on Jeff's
+    instruction the same day, all 41 epithets left `PLAYER_NICKNAMES` (32,
+    then the nine first kept for cause), with what the removal needed: a
+    span of two words or more, or ONE word, that the model copied and that
+    names nobody and nothing reads is refused by it
+    (`parse._slots_from_names_unknown`, `_read_route_stray`); a model's
+    span is a player's only where each word starts a word of his name
+    ("ant man" was Domantas Sabonis); words led by "the" get no near
+    spelling ("The Glove" offered Dion Glover); a nickname after a versus
+    word is no team it clips ("vs ant" read the Spurs too, a false zero
+    that stood before the lane). Measured by the lead on the frozen
+    warehouse, tip against a fresh run of the base: `8bcdb630` ->
+    `cdeaa654` 5 of 628 corpus and 24 of 2,070 feed answers moved, 27 of
+    2,698 readings, 8 graded (FS209, FS346, FS274, FS318, FS328 to the
+    key's figures; FS380, FS281, FS044 refusal to refusal by a truer
+    cause), 0 regression candidates; `cdeaa654` -> `2c2f6f28` 4 corpus
+    answers (the "The Answer" wordings: three to "No player found
+    matching 'The Answer'", one to the league's scorers, accepted by
+    Jeff), 0 feed, 2 readings, 0 graded. Ledgers, ratchets, the meaning
+    harnesses (0 new, 0 cleared), worded declines 0, grammar drops 26
+    unchanged, widening 0 flags, the suite 4,738. Of the exit table's 16
+    name rows 4 are fixed; the typo rows stand, since no fuzzy matching
+    was loosened. Cost: `src` +515/-176 over seven modules (`subject.py`
+    355 lines changed); `read_route` reads a question twice where a stray word stands
+    (the second reading replaces the first - a guarded exception to one
+    reading per question); held counts grew by named overcounts (feed
+    `asked` 65 to 66, `player` 47 to 49, `span` 25 to 26; corpus
+    `unclaimed` one question, the coach refusal's "road"); three epithet
+    wordings answer wrongly (bubba chuck, half man half amazing after
+    "with", one possessive "The Answer"), filed. One guard shrank (the
+    month logic in `_words_the_grammar_holds`); `NAME_STOPWORDS` and
+    `COMMON_WORDS_THAT_NAME_PLAYERS` stand. 21 tests added, 8 rewritten,
+    0 deleted.
+
 ## AGENTS.md's provenance, folded 2026-10-14
 
 Phase 5, step 7 (Jeff's call, 2026-10-14) compacted `AGENTS.md` to its rules: each rule a short

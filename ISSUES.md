@@ -163,6 +163,46 @@ before that commit needs re-checking against the current warehouse.
 - **Source:** ours.
 - **GitHub:** #568
 
+### A versus name with two near spellings is dropped: "bam vs sabonnis" answers Bam Adebayo's season line
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** feed sample FS108. `subject._versus_word_names_something` accepts any near spelling, so the versus-word refusal is skipped; "sabonnis" is near both Domantas and Arvydas Sabonis, neither is read, and the answer is Adebayo's 2026 line (20.1 points in 73 games) with no word about the second name.
+- **User sees:** one player's season line where two players' meetings were asked.
+- **Next step:** keep the word as typed after the versus word so the entity index asks between the two near spellings, as a name after "with"/"without" is kept since `d2f52c9e`.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+
+### A possessive name the index does not hold is dropped after a versus word: "what is ad vs gianni's head to head" answers Anthony Davis alone
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** four feed wordings ("... head to head", "... average and record", "... stats and record", one with a curly apostrophe). "ad" is read as Anthony Davis; "gianni's" stays unread and Giannis Antetokounmpo is dropped; the answers are Davis's 2026 line or his home/away splits over 20 games.
+- **User sees:** one player's line or splits where a head to head was asked.
+- **Next step:** the same keep-as-typed rule as the entry above, with the possessive taken off before the near-spelling pass ("gianni" is one edit from "giannis").
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+
+### A two-word epithet whose first word is one player's given name is read as that player: "bubba chuck" answers Bubba Wells
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** the lane's epithet harness (each key in six positions, once with the model's name and once copied verbatim): 9 of 12 answer Bubba Wells. "bubba" is a whole word of exactly one player's name, so the question's own words read him, and a model's Allen Iverson is replaced from that word (`Subject.supported`). Epithets left the nickname table by Jeff's ruling of 2026-12-16, who accepted wrong answers on them for the time being.
+- **User sees:** a real player's line the question did not ask for.
+- **Next step:** none cheap: nothing tells "bubba chuck" from two names standing side by side ("jokic embiid"). A second word that names nobody and is unread could refuse the span whole; measure it on the populations first.
+- **Priority:** P1 - a fluent wrong answer (low traffic: an epithet).
+- **Source:** ours.
+
+### A companion phrase holding a period word is dropped: "lakers record with half man half amazing" answers the whole Lakers record
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** the lane's epithet harness, one of twelve positions; "half" is a period word, so the phrase after "with" is neither a name nor a companion and leaves no trace. Three other positions refuse by the period refusal, the wrong cause.
+- **User sees:** a team's whole record where a record with a named player was asked.
+- **Next step:** a phrase after "with"/"without" that no reader places is kept as typed (`d2f52c9e`) - extend that to a phrase the closed-class rule ruled out as a name.
+- **Priority:** P1 - a fluent wrong answer (low traffic: an epithet).
+- **Source:** ours.
+
+### A comparison keeps one player where the model's name for an epithet shares a word with the other: "compare big ticket and kevin durant" answers Durant alone
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** with the model's "Kevin Garnett" for "big ticket": "kevin" supports Garnett (`subject.question_supports`, any one word) and is a word of Durant's name, so `Reading.misread` is empty and the unsupported name is dropped without the by-name refusal. Stood before the lane.
+- **User sees:** one player's line where a comparison was asked, with nothing said about the other.
+- **Next step:** a word of the question supports one name only: where another read name holds it, the model's name is unsupported and rides on `misread`.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+
 ## P2: misleading or incomplete
 
 ### "stats since 2014", "stats with the clippers", "nba stats" answer one combined line where the per-season rows were asked
@@ -1873,12 +1913,6 @@ before that commit needs re-checking against the current warehouse.
 - **Priority note:** P2 (misleading).
 - **GitHub:** #320
 
-### A team's quarter over its last N games is refused as an unknown player: "display the first quarter scores for the Sixers' most recent 10 games" answers "No player found matching 'first quarter'"
-- **Found:** 2026-10-01, reading the subject once (ROADMAP Phase 1), in the stage snapshot of the 628 recorded questions at `7394ac5`; the answer is the same before and after that change.
-- **Evidence:** the reading's scope is `{'player': 'first quarter', 'period': 1, 'order': 'recent', 'limit': 10, 'stat': 'points'}` under `period_split`, a player's intent, though the subject is the team (`kind: team`, Philadelphia 76ers; the normalizer's names were `["Sixers"]`). The answer is "No player found matching 'first quarter' - did you mean Tim Quarterman?". The wording "show sixers first quarter scoring for their last 10 games" answers the team's quarter (`team_quarter_points`).
-- **User sees:** a refusal about a player he never named.
-- **Next step:** find what writes the words "first quarter" into `player` (the parser's last step restores "the one player the question names" for a player-required intent); a team subject with a quarter is `team_quarter_points`, never `period_split`. A case in `tests/query/test_parser.py`.
-- **GitHub:** #314
 
 ### "top 10 players in offensive netpoints per 50 possessions" answers season totals, and the "50" counts as read
 - **Found:** 2026-10-11, the Phase 3 review (`~/association-research/reviews/phase3-2026-10-11/`, finding 3).
@@ -1922,15 +1956,6 @@ The 391 date-only games printed a day early (#76), 2008's team rebound columns
 to this section, re-read the P2s against the P1 definition: that is how both of
 those were found.
 
-### "without threes" is read as the player Tree Rollins: "most ppg without threes" refuses as games without a teammate
-- **Found:** 2026-10-14, the Phase 5 review (the Phase 4 review's #404 class, "without free throws", seen on "threes").
-- **Evidence:** the absence reader ("without X") takes "threes" as a near spelling of Tree Rollins and the question asks for games without that teammate; "without threes"/"without free throws"/"excluding threes" name a stat the figure should leave out (points minus 3-pointers), which nothing reads.
-- **User sees:** a refusal about a teammate nobody named.
-- **Next step:** an absence whose words name a stat (`measure.named` over the span after "without") is no teammate - refuse by name as a figure nothing computes (`fact_not_read`), beside #404; the read (points less a component) is a later shape.
-- **Trialed:** 2026-10-17, lane p6-homographs (applied and reverted): a companion's name that is a stat's own words (`lexicon.STAT_WORDS`, whole) read as no name in `subject._companion_names_segment` turns the refusal into fluent wrong answers - "most ppg without threes" answers "Kon Knueppel led the league in 3-pointers made in the 2026 regular season, at 273" and "most ppg excluding free throws" the free-throws-made ranking, since the measure tagger then reads the stat. So the subject side waits on the cause: a fact `lexicon.ABSENT_FACTS` names - `("a figure less one of its parts", re.compile(r"\b(?:without|excluding|minus|not\s+counting|less)\s+(?:free[\s-]+throws?|fts?|threes|3s|3[\s-]*pointers?|three[\s-]*pointers?|dunks|layups)\b", re.IGNORECASE))`, the `Literal` widened to it - refused as `fact_not_read` before the subject's companion is read (the lexicon lane's file); then the companion segment skips the stat's words, and a test per wording. Held by question in `~/association-research/stages/homographs.py` (three: the two "most ppg" wordings and "Aaron holiday most 2pt fieldgoals without threes").
-- **Priority:** P2 - a refusal naming the wrong cause.
-- **Source:** ours.
-- **GitHub:** #449
 
 ### A postseason NetPoints answer prints the whole season's play-type split under a postseason label
 - **Found:** 2026-09-30, the notes inventory for `ROADMAP-TYPES.md` (an Opus agent reading `011091f`; reported, not re-verified).
@@ -2011,6 +2036,38 @@ those were found.
 - **Priority:** P2 - a fluent answer to a different question.
 - **Source:** ours.
 - **GitHub:** #566
+
+### An unread possessive with no player read triggers nothing: "Display The Answer's average points for me" ranks the league's scorers
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** corpus, moved by `b909986a` (Iverson's career -> the league's 2026 scorers, Luka Doncic first). The recorded model reply names nobody, the key is gone from the table by Jeff's ruling, and nothing reads "Answer's". The other three "The Answer" corpus wordings refuse: "No player found matching 'The Answer'".
+- **User sees:** a league ranking where one player's average was asked. Accepted by Jeff for the time being (2026-12-16).
+- **Next step:** a defaulted cause for an unread possessive word where no player is read; in the populations it would touch this question alone.
+- **Priority:** P2 - a wrong answer on an epithet, accepted for now.
+- **Source:** ours.
+
+### "king" reads the Sacramento Kings: "the king's points last night" is a team question
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** the singular "king" is a team word, so "the king" and "king ..." read the Kings; it did so with the epithet key present as well.
+- **User sees:** the Kings' figure, or a refusal about a team, for a question about a player nobody named.
+- **Next step:** the team word as "kings" only, the singular read as a team where it stands beside another team word or after a versus word; measure the feed for "king" first.
+- **Priority:** P2 - misleading.
+- **Source:** ours.
+
+### A typo of "playoff" is refused as a player: "nba most playpff games with 2+ block and 2+ steals" answers "No player found matching 'playpff'"
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** feed sample FS279, unchanged by the lane.
+- **User sees:** a refusal naming the wrong cause.
+- **Next step:** a near spelling of a season-type word is read as that word before the name index is asked.
+- **Priority:** P2 - a refusal by the wrong cause.
+- **Source:** ours.
+
+### "X vs Y last N games" between two players is answered as X's line over the games they met, not their meetings: "jokic vs ad last 20 season games"
+- **Found:** 2026-12-16, lane `p7-names` (Phase 7 step 4), re-read by the lead on `2c2f6f28` over the frozen warehouse.
+- **Evidence:** feed sample FS353. "ad" is read (the same answer with "anthony davis" spelled out), so this is the shape, not the name.
+- **User sees:** one player's line where both players' lines over their meetings were asked.
+- **Next step:** read with the matchup's shape where a window stands on a versus pair; a D4 question if the pair shape does not take a window.
+- **Priority:** P2 - incomplete.
+- **Source:** ours.
 
 ## P3: refusal or gap
 
@@ -3097,6 +3154,14 @@ those were found.
 - **GitHub:** #565
 
 ## P4: tooling, docs, low impact
+
+### `test_the_rate_limit_is_shared_between_threads` is timing-sensitive
+- **Found:** 2026-12-16, lane `p7-names`: failed once inside `scripts/check_fast.sh` (the suite under `-n auto`), passed alone (23/23) and on the rerun.
+- **Evidence:** `tests/fetch/test_client.py`; one failure in the lane's runs, none in the lead's four runs of the suite that day.
+- **User sees:** nothing; a red gate that passes on a rerun.
+- **Next step:** read what the test times against and give it a clock it controls.
+- **Priority:** P4 - tooling.
+- **Source:** ours.
 
 ### A chart's file name and an average's last digits follow the order of rows no statement orders
 - **Found:** 2026-12-15, the lead, the frozen warehouse against `live_parser33`

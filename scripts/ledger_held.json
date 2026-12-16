@@ -9,7 +9,7 @@
    "opponent": 2,
    "season": 6,
    "season_type": 2,
-   "span": 4,
+   "span": 3,
    "window": 28
   },
   "unclaimed": [
@@ -17,8 +17,8 @@
    "1980 NBA season highest single game points scored",
    "1981 NBA season highest single game points scored",
    "In how many games did Luka score 20+ points and dish out 5+ assists?",
-   "This season, how many games did Luka score 20+ points and dish out 5+ assists?",
    "Nick Nurse's all-time NBA coaching record on the road in December",
+   "This season, how many games did Luka score 20+ points and dish out 5+ assists?",
    "kawhi's highest number of threes in a single game",
    "since 2000-01, how many games have players recorded 33 points, 13 rebounds, 10 assists, 2 blocks, and 2 steals?",
    "which player recorded the highest number of assists in one game this season?",
@@ -32,7 +32,7 @@
    "which players ranked in the top 10 for offensive netpoints per 100 possessions",
    "who were the top 10 players in offensive netpoints per 100 possessions"
   ],
-  "unread_words": 685
+  "unread_words": 684
  },
  "feed": {
   "claimed_unread": {
@@ -99,6 +99,6 @@
    "most rebounds per game by a player since 2019 20most assists per game by a player since 2019-20",
    "tmac 2001 to 2001-02"
   ],
-  "unread_words": 2420
+  "unread_words": 2396
  }
 }
