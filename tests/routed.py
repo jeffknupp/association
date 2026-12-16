@@ -224,7 +224,10 @@ def staged(
     if settled.coach:
         return Staged(settled.asked, claims=claimed(list(settled.claims)))
     scope, claims, _ = parse._tagged(question, settled, companions, lines=lines, side=side, shot_value=shot_value, fields=fields)
-    return Staged(settled.asked, scope, claimed([*settled.claims, *claims]))
+    # What the rules read yields to a tagger's claim on the same words, as
+    # the parser's own assembly has it (parse._asked_yields).
+    others = [*(c for c in settled.claims if c.what != "asked"), *claims]
+    return Staged(settled.asked, scope, claimed([*others, *parse._asked_yields(question, [c for c in settled.claims if c.what == "asked"], others)]))
 
 
 def planned_query(asked: PointShape, scope: Reading) -> Query:

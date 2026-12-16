@@ -3187,9 +3187,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "per"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -3549,9 +3547,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "each"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -12305,8 +12301,6 @@
    },
    "minimum": null,
    "unread": [
-    "games",
-    "where",
     "went",
     "7/14",
     "three"
@@ -12987,7 +12981,8 @@
    },
    "minimum": null,
    "unread": [
-    "all-star"
+    "all-star",
+    "game"
    ],
    "subject": {
     "kind": "player",
@@ -13129,7 +13124,8 @@
    "unread": [
     "shot",
     "all",
-    "star"
+    "star",
+    "games"
    ],
    "subject": {
     "kind": "player",
@@ -13458,9 +13454,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -13834,11 +13828,7 @@
    "minimum": null,
    "unread": [
     "jjj",
-    "stats",
-    "ja",
-    "morant",
-    "desmond",
-    "bane"
+    "stats"
    ],
    "subject": {
     "kind": "everyone",
@@ -17928,9 +17918,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "team"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -29331,9 +29319,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -30102,10 +30088,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game",
-    "log"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -42341,9 +42324,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -49940,9 +49921,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -51494,7 +51473,6 @@
    },
    "minimum": null,
    "unread": [
-    "player",
     "per",
     "game",
     "stats"
@@ -61885,9 +61863,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "per"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -63958,7 +63934,6 @@
    },
    "minimum": null,
    "unread": [
-    "player",
     "per",
     "game",
     "stats"
@@ -64445,9 +64420,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "head"
-   ],
+   "unread": [],
    "subject": {
     "kind": "team",
     "players": [],
@@ -68717,7 +68690,6 @@
    "minimum": null,
    "unread": [
     "record",
-    "both",
     "played"
    ],
    "subject": {
@@ -70208,9 +70180,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -70437,10 +70407,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game",
-    "log"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -75204,8 +75171,7 @@
    },
    "minimum": null,
    "unread": [
-    "stats",
-    "game"
+    "stats"
    ],
    "subject": {
     "kind": "player",
@@ -75403,9 +75369,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -75913,9 +75877,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -81779,9 +81741,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "per"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -81962,9 +81922,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -85119,9 +85077,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -85359,9 +85315,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "doesnt"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -85558,9 +85512,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -91459,7 +91411,6 @@
    "minimum": null,
    "unread": [
     "players",
-    "most",
     "most"
    ],
    "subject": {
@@ -98664,10 +98615,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game",
-    "log"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -98901,10 +98849,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game",
-    "log"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [
@@ -99132,9 +99077,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "game"
-   ],
+   "unread": [],
    "subject": {
     "kind": "player",
     "players": [

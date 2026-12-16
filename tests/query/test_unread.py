@@ -6,13 +6,19 @@ whether the reading moved - checks the Reading's own list from outside."""
 
 from __future__ import annotations
 
+import dataclasses
+import json
+import re
+from pathlib import Path
+
 import duckdb
 import pytest
 
+from association.query import lexicon
 from association.query.entities import names_of
 from association.query.lexicon import content_words, read_by_the_model, tokens, unread_words, without_possessive
-from association.query.parse import read_route
-from association.query.reading import PLAYER_LOG, Reading
+from association.query.parse import grammar_text, read_route
+from association.query.reading import Reading, SubjectKind
 
 
 @pytest.fixture
@@ -93,76 +99,36 @@ def test_a_word_the_model_copied_is_read_though_no_claim_holds_it(con: duckdb.Du
     assert reading.unread == ("average",)
 
 
-# ---------------- the claims cut to what each rule read (span.needed, span.read_by) ----------------
+# ---------------- each rule claims what it matched ----------------
 
 
-def test_a_claim_stops_short_of_a_word_its_rule_did_not_need() -> None:
-    """A tagger's claim keeps the words whose deletion changes what the
-    tagger read: ten games either way without "games" in "last 10 games";
-    "per" reads the rate with "100" or "possessions" gone, so neither is
-    claimed, and the claims ledger counts both unread."""
-    from association.query.point import window_under
-    from association.query.reading import Claim
-    from association.query.span import needed
-    from association.query.window import WindowContext, read_window
+@pytest.mark.parametrize(
+    ("question", "kind", "words"),
+    [
+        # A row's own words.
+        ("show sga fingerprint for this season", "player", ["fingerprint"]),
+        # The words that rule an earlier row out: "compare" keeps a pair off the matchup row.
+        ("compare curry and lebron vs the celtics", "pair", ["compare"]),
+        # A negative lookahead's words: "player" keeps the league's wins off the teams' ranking.
+        ("most wins by player nba 1990s", "everyone", ["player"]),
+        # No wildcard's words: "plot" and "threes" are read, never what stands between them.
+        ("plot every one of curry's threes", "player", ["plot", "threes"]),
+        # Each lookahead's words, none crossed by another's wildcard.
+        ("most games played for the knicks in the 2010s", "team", ["most", "games played"]),
+        # A row ruled in by a word's absence read nothing.
+        ("jokic averages this season", "player", []),
+    ],
+)
+def test_the_parent_grammar_claims_what_its_row_read(question: str, kind: str, words: list[str]) -> None:
+    """The row that names the parent claims what its patterns read
+    (:func:`~association.query.parse.parent_read`), to the character: its
+    words and the words that ruled an earlier row out, never a wildcard's
+    (Phase 7, step 3)."""
+    from association.query.lexicon import claimed_words
+    from association.query.parse import parent_read
 
-    question = "tatum last 10 games"
-    key = PLAYER_LOG
-    read = window_under(key, read_window(question, WindowContext()))
-    assert [question[c.start : c.end] for c in read.claims] == ["last 10 games"]
-    assert [question[c.start : c.end] for c in needed(question, read.claims, lambda q: window_under(key, read_window(q, WindowContext())).window)] == ["last 10"]
-    # A word between two kept ones that the rule did not need splits the claim; a function word between them stays.
-    assert needed("ab cd ef", [Claim(0, 8, "x")], lambda q: ("ab" in q.split(), "ef" in q.split())) == (Claim(0, 2, "x"), Claim(6, 8, "x"))
-    assert needed("ab of ef", [Claim(0, 8, "x")], lambda q: ("ab" in q.split(), "ef" in q.split())) == (Claim(0, 8, "x"),)
-
-
-def test_a_word_outside_every_claim_the_rule_turns_on_is_claimed_beside_them() -> None:
-    """With ``outside``, the rule is asked about every other word too: a
-    word it reads without claiming it (here the possessive that makes "last
-    game" one game of his) is claimed beside the claim, which keeps only the
-    words it needed. The rules that still claim this way are the grammar's,
-    the point reader's and the subject reading's (Phase 7, step 2: a
-    tagger's claim is what it matched)."""
-    from association.query.reading import Claim
-    from association.query.span import needed
-
-    def reads(q: str) -> tuple[bool, bool]:
-        return ("last" in q.split(), "curry's" in q.split())
-
-    question = "chart of curry's last regular season game"
-    start = question.index("last")
-    trimmed = needed(question, [Claim(start, len(question), "window")], reads, outside="window")
-    assert sorted(question[c.start : c.end] for c in trimmed) == ["curry's", "last"]
-
-
-def test_a_word_whose_presence_makes_the_rule_read_less_is_not_claimed() -> None:
-    """``gives_up``: a word outside every claim whose deletion only ADDS to
-    the rule's reading suppressed what it read, and the words it suppressed
-    are unread - claiming it would hide them."""
-    from association.query.span import needed
-
-    def reads(q: str) -> tuple[str | None, ...]:
-        years = [w for w in q.split() if w.isdigit()]
-        return (years[0] if len(years) == 1 else None,)
-
-    question = "2024 and 2025 record"
-    assert needed(question, (), reads, outside="span") != ()
-    assert needed(question, (), reads, outside="span", gives_up=True) == ()
-
-
-def test_a_grammar_over_the_whole_question_claims_the_words_its_decision_turned_on() -> None:
-    """``read_by``: a row written as lookaheads reads the words it wants and
-    the words that rule it out anywhere in the question - "compare" keeps a
-    pair off the matchup row, and is read."""
-    from association.query.parse import parent_asked
-    from association.query.reading import PLAYER_COMPARISON
-    from association.query.span import read_by
-
-    question = "compare curry and lebron vs the celtics"
-    assert parent_asked(question, "pair") == PLAYER_COMPARISON
-    assert [question[c.start : c.end] for c in read_by(question, "asked", lambda q: parent_asked(q, "pair"))] == ["compare"]
-    question = "show sga fingerprint for this season"
-    assert [question[c.start : c.end] for c in read_by(question, "asked", lambda q: parent_asked(q, "player"))] == ["fingerprint"]
+    text = grammar_text(question)
+    assert [question[start:end] for start, end in claimed_words(text, parent_read(text, kind)[1])] == words
 
 
 def test_the_reading_claims_what_the_grammar_its_rules_and_the_point_read(con: duckdb.DuckDBPyConnection) -> None:
@@ -252,3 +218,171 @@ def test_a_stat_a_comparison_reads_past_stays_unread(con: duckdb.DuckDBPyConnect
     reading = _read(con, "compare embiid and maxey in netpts", ["embiid", "maxey"], "netpoints")
     assert reading.measure is None
     assert "netpts" in reading.unread
+
+
+@pytest.mark.parametrize(
+    ("question", "asked", "who", "words"),
+    [
+        # A rule that acts claims what its pattern matched where it acted.
+        ("luka ft log", "player_line", ("player", "luka"), ["log"]),
+        ("Diabate career high assists", "player_line", ("player", "Diabate"), ["career high"]),
+        ("compare fingerprints for embiid vs jokic", "player_comparison", ("pair", "embiid", "jokic"), ["fingerprints"]),
+        ("head coach of the lakers", "team_line", ("team", "lakers"), ["head coach"]),
+        # A rule that does not act claims nothing.
+        ("luka ft average", "player_line", ("player", "luka"), []),
+    ],
+)
+def test_the_grammars_rules_claim_what_the_rule_that_acted_read(question: str, asked: str, who: tuple[str, ...], words: list[str]) -> None:
+    """Each of the grammar's rules claims the words its pattern matched,
+    where it acted (``grammar._read``, Phase 7, step 3)."""
+    from association.query import reading
+    from association.query.grammar import settle as settle_rules
+    from association.query.line import lines_named
+
+    key = {"player_line": reading.PLAYER_LINE, "player_comparison": reading.PLAYER_COMPARISON, "team_line": reading.TEAM_LINE}[asked]
+    kind, *names = who
+    subject = reading.Subject(kind="team", teams=tuple(names)) if kind == "team" else reading.Subject(kind="pair" if kind == "pair" else "player", players=tuple(names))
+    settled = settle_rules(lines_named(question).numbered(question), key, subject=subject)
+    assert [question[c.start : c.end] for c in settled.claims if c.what == "asked"] == words
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "parent", "words"),
+    [
+        # The ask's words, none of what its wildcards crossed ("playoff", "has embiid").
+        ("how many playoff games has embiid won", "player", "player_line", ["how many", "games", "won"]),
+        ("who had the highest total netpoint game this season?", "everyone", "player_ranking", ["highest", "game"]),
+    ],
+)
+def test_a_child_grammar_claims_what_its_ask_read(question: str, kind: SubjectKind, parent: str, words: list[str]) -> None:
+    """The child grammar that names a child claims its ask's words, never a
+    wildcard's (:func:`~association.query.subject.child_read`)."""
+    from association.query import reading
+    from association.query.lexicon import claimed_words
+    from association.query.line import lines_named
+    from association.query.subject import Subject as Read
+    from association.query.subject import child_read
+
+    key = {"player_line": reading.PLAYER_LINE, "player_ranking": reading.PLAYER_RANKING}[parent]
+    marked = lines_named(question).marked(question)
+    named, spans = child_read(Read(kind), key, marked, original=question)
+    assert named is not None
+    assert [question[start:end] for start, end in claimed_words(marked, spans)] == words
+
+
+@pytest.mark.parametrize(
+    ("question", "names", "stat", "family", "words"),
+    [
+        # A ranking word the multi-line games stand aside for, the order a
+        # "fewest" sets, a refusal's own words (Phase 7, step 3).
+        ("most 30 point triple doubles in the last 3 years", [], "", "point", ["most"]),
+        ("fewest points in a game this season", [], "points", "point", ["fewest"]),
+        ("embiid defensive rating 2025", ["embiid"], "", "point", ["defensive rating"]),
+        ("highest single season true shooting percentage for a guard", [], "", "point", ["single season"]),
+        ("show which team won the nba championship for the past 10 years", [], "", "refused", ["championship"]),
+        # The refusal names "draft", so it claims it though "overall picks" would match too.
+        ("2018 nba overall draft picks", [], "", "refused", ["draft"]),
+        ("embiid stats vs phnx", ["embiid"], "", "refused", ["phnx"]),
+    ],
+)
+def test_the_point_reader_and_the_refusals_claim_what_their_rule_read(con: duckdb.DuckDBPyConnection, question: str, names: list[str], stat: str, family: str, words: list[str]) -> None:
+    """The point reader's rules and the refusals claim what the pattern
+    they acted on matched, where they acted (``lexicon.claim``), with no
+    word-deletion probe."""
+    reading = _read(con, question, names, stat)
+    assert [question[c.start : c.end] for c in reading.claims if c.what == family] == words
+
+
+@pytest.mark.parametrize(
+    ("question", "names", "word"),
+    [
+        # "stats" and "log" are each a log's word: the guard turns on neither.
+        ("Centers stats game log vs kings", ["Centers"], "stats"),
+        # "team" and "allowed" each make it the team relation's question.
+        ("nba team points allowed per game 2025", [], "team"),
+    ],
+)
+def test_a_rule_two_matches_would_each_satisfy_claims_neither(con: duckdb.DuckDBPyConnection, question: str, names: list[str], word: str) -> None:
+    """A rule whose pattern matches again with its match blanked turned on
+    no one match, and claims nothing: the word stays unread, as the claims
+    ledger, deleting it, finds it."""
+    reading = _read(con, question, names)
+    assert not [c for c in reading.claims if c.what == "point"]
+    assert word in reading.unread
+
+
+def test_a_refusal_the_teams_own_season_answers_past_claims_nothing(con: duckdb.DuckDBPyConnection) -> None:
+    """A refusal the team's own season answers past ("a quarter or half is
+    the period relation's question", here "half") claimed words the point
+    did not turn on: they stay unread (``point._claim_refusal``)."""
+    reading = _read(con, "most 3 pointers made by a team in a half playoffs game")
+    assert not [c for c in reading.claims if c.what == "point"]
+    assert "half" in reading.unread
+
+
+def test_a_refusals_words_said_twice_are_claimed_by_neither(con: duckdb.DuckDBPyConnection) -> None:
+    """A refusal naming its words claims them whatever else its pattern
+    matches - but not where another match spells the same words: the
+    refusal says "single season" with either one."""
+    reading = _read(con, "highest single season true shooting percentage for a guard single season")
+    assert not [c for c in reading.claims if c.what == "point"]
+
+
+def test_a_companions_phrase_is_claimed_as_read_and_no_word_beside_it(con: duckdb.DuckDBPyConnection) -> None:
+    """The companion reading claims each phrase as it read it - the
+    keyword, the names, the role's words (a denied start) - and nothing
+    outside the phrases: "shoots 4 ft", which no role reads, stays unread
+    and its number is refused by name (Phase 7, step 3)."""
+    denied = "maxey points when embiid doesnt start"  # codespell:ignore doesnt - as typed
+    reading = _read(con, denied, ["maxey", "embiid"], "points")
+    assert [denied[c.start : c.end] for c in reading.claims if c.what == "companion"] == ["when embiid doesnt start"]  # codespell:ignore doesnt - as typed
+    beside = "sixers record when embiid shoots 4 ft"
+    reading = _read(con, beside, ["sixers", "embiid"])
+    assert [beside[c.start : c.end] for c in reading.claims if c.what == "companion"] == ["when embiid"]
+    assert {"shoots", "ft"} <= set(reading.unread)
+
+
+def _lexicon_patterns() -> list[re.Pattern[str]]:
+    """Every compiled pattern the lexicon holds, by its own constants: a
+    pattern, or one inside a tuple, a mapping or a row's fields."""
+    found: dict[int, re.Pattern[str]] = {}
+    seen: set[int] = set()
+
+    def walk(value: object, depth: int) -> None:
+        if id(value) in seen or depth > 6:
+            return
+        seen.add(id(value))
+        if isinstance(value, re.Pattern):
+            found[id(value)] = value
+        elif isinstance(value, dict):
+            for each in [*value.keys(), *value.values()]:
+                walk(each, depth + 1)
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            for each in value:
+                walk(each, depth + 1)
+        elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+            for field in dataclasses.fields(value):
+                walk(getattr(value, field.name, None), depth + 1)
+
+    for name, value in vars(lexicon).items():
+        if not name.startswith("__"):
+            walk(value, 0)
+    return list(found.values())
+
+
+def test_a_pattern_with_its_wildcards_grouped_matches_what_the_pattern_matches() -> None:
+    """A claim is read off the pattern rewritten with each wildcard as a
+    group (``lexicon._gapped``, a rewrite of the regex's SOURCE): a rewrite
+    that moved a match would hand back no claim, or another's, with nothing
+    said. Every pattern the rewrite changes finds the same matches over
+    every reader case's question as the pattern it was written from."""
+    questions = [case["question"] for case in json.loads((Path(__file__).parent / "reader_cases.json").read_text())]
+    rewritten = [(pattern, re.compile(lexicon._gapped(pattern.pattern), pattern.flags)) for pattern in _lexicon_patterns() if lexicon._gapped(pattern.pattern) != pattern.pattern]
+    assert len(rewritten) > 50, "the walk found the lexicon's gapped patterns"
+    matches = 0
+    for pattern, gapped in rewritten:
+        for question in questions:
+            extents = [found.span() for found in pattern.finditer(question)]
+            assert [found.span() for found in gapped.finditer(question)] == extents, (pattern.pattern, question)
+            matches += len(extents)
+    assert matches > 1000, "the questions exercise the rewritten patterns"

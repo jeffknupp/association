@@ -378,10 +378,10 @@ def test_the_subject_reading_reads_the_companions_and_claims_their_phrase(league
     question = "jaylen brown game log without jayson tatum this season"
     subject = read_subject(names_of(league.con), question, PLAYER_LOG, Reading(who=Who(kind="player", players=("Jaylen Brown",))))
     assert subject.conditions == (Companion(player="Jayson Tatum", predicate="absent"),)
-    # The phrase's claim cut to the words the companion reader needed
-    # (span.needed): either of "jayson" and "tatum" names him alone, so the keyword is the one
-    # word it cannot do without; and the season the names are settled in is the reading's too.
-    assert [(c.what, question[c.start : c.end]) for c in subject.claims] == [("companion", "without"), ("season", "season")]
+    # The phrase as the companion reader read it - its keyword and the name
+    # (Phase 7, step 3: no word-deletion probe cuts it) - and the season the
+    # names are settled in, as the season words matched.
+    assert [(c.what, question[c.start : c.end]) for c in subject.claims] == [("companion", "without jayson tatum"), ("season", "this season")]
     reached = read_subject(names_of(league.con), "celtics record when jayson tatum scores 20+ points", LINE_RECORD, Reading(who=Who(kind="team", teams=("Boston Celtics",))))
     assert reached.conditions == (Companion(player="Jayson Tatum", predicate="reached", line=Line(measure="points", value=20, as_typed="20+ points")),)
     # The companions reach the Reading typed, through the one writer, and ride the route's claims.

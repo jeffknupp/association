@@ -1137,10 +1137,11 @@ class Claim:
     ``end`` as a slice of the question, and ``what`` it read them as
     (``season``, ``season_type``, ``career``, ``range``, ``asked`` - what
     the words ask - ...).
-    A tagger claims each span it read once, cut to the words its reading
-    depends on (:func:`~association.query.span.needed`); a rule over the
-    whole question claims the words its decision turned on
-    (:func:`~association.query.span.read_by`). Two claims over one word fold
+    A tagger claims each span it read once, as its patterns matched it; a
+    grammar's row, a rule over the whole question, the point reader and a
+    refusal claim what the pattern that decided matched
+    (:func:`~association.query.lexicon.read_spans`), never a wildcard's
+    characters. Two claims over one word fold
     or join into one (:func:`~association.query.span.claimed`), and the
     content words nothing claimed are the Reading's :attr:`Reading.unread`.
 

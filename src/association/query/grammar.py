@@ -27,8 +27,8 @@ parent), write a name on 84 (the grammar's subject 30, a team's nickname
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
-from typing import Any
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any
 
 from association.query import lexicon, reading
 from association.query.lexicon import BY_QUARTER, GAMES_WORDS, HALF_WORDS, ORDER_WORDS, PAST_N_SEASONS, PERIOD_AS_CONDITION, PERIOD_LEADERS, PERIOD_TOP, QUARTER_WORDS, WHO_RANKS
@@ -62,8 +62,11 @@ from association.query.reading import (
     Period,
     PointShape,
 )
-from association.query.span import range_named, read_by
-from association.query.subject import is_team_name, subject_named_in, team_named_in_text, team_words_in
+from association.query.span import range_named
+from association.query.subject import is_team_name, subject_named_read, team_named_in_text, team_words_in
+
+if TYPE_CHECKING:
+    import re
 
 CODE_ASSIGNED_ASKS: frozenset[PointShape] = frozenset({TEAM_COACH, PERIOD_LOG, PERIOD_RANKING})
 """What the words ask that no model could emit (a coach, a player's quarter,
@@ -93,8 +96,8 @@ class Asked:
     coach's (refused whatever else it asks, so nothing else is read), the
     typed subject with the names the rules read under that key, the team the
     subject is set against, the measure key the words name over the model's
-    (the measure tagger's context), and the words the rules' decisions
-    turned on (:func:`~association.query.span.read_by`, named ``asked``).
+    (the measure tagger's context), and the words the rules that acted
+    read, named ``asked``.
 
     .. versionadded:: 6.0.0
     """
@@ -131,6 +134,19 @@ class _Working:
     #: it - the words ``lexicon.WHEN_REACHES`` read until slice (c), kept
     #: for a clause with no companion in it ("record when he scored 30").
     reached_when: bool = False
+    #: What the grammar's subject was read from (the name and the verb
+    #: beside it, :func:`~association.query.subject.subject_named_read`),
+    #: read by a rule that writes it.
+    grammar_read: lexicon.Spans = ()
+    #: What the rules that acted read (:func:`_read`), claimed as ``asked``.
+    read: list[tuple[int, int]] = field(default_factory=list)
+
+
+def _read(working: _Working, pattern: re.Pattern[str], found: re.Match[str] | None) -> None:
+    """Record what ``found`` - the match of ``pattern`` a rule acted on -
+    read (:func:`~association.query.lexicon.read_spans`): the rule's claim."""
+    if found is not None:
+        working.read.extend(lexicon.read_spans(pattern, found))
 
 
 def settle(
@@ -168,16 +184,14 @@ def settle(
     # The team nicknames the words hold, read ONCE by the subject reading's
     # reader and handed to the rules as the typed subject is (slice (c)):
     # a rule that writes one as the team claims its words below, where
-    # the rules' probe read them again and joined the claim with the
-    # opponent's.
+    # a reading of them here would join the claim with the opponent's.
     team_words = team_words_in(text.text)
     working = _working(text, asked, who, opponent, stat, typed, team_words, reached_when)
     coach = _settle_rules(working, text.text, companions)
-    # What the rules read: the words whose deletion changes the key they
-    # settle or a name they write (span.read_by) - the rules are over the
-    # whole question ("which team", "as a starter", "log"), so what they
-    # read is what their decision turned on.
-    claims = read_by(text, "asked", lambda probed: _settle_read(probed, asked, who, opponent, companions, stat, typed, team_words, reached_when))
+    # What the rules read: each rule that acted claims the words its
+    # patterns matched where it acted ("which team", "as a starter", "log");
+    # a rule that acts on a word's absence claims nothing.
+    claims = tuple(Claim(start, end, "asked") for start, end in lexicon.claimed_words(text, tuple(working.read)))
     return Asked(
         asked=working.asked, coach=coach, subject=working.subject, opponent=working.opponent, stat=working.stat, claims=(*claims, *_team_word_claims(text.text, who, working.subject, team_words))
     )
@@ -208,27 +222,8 @@ def _working(
     the key and the names as handed, the grammar's subject and the team
     nicknames the words hold (:func:`~association.query.subject.subject_named_in`,
     :func:`~association.query.subject.team_words_in`)."""
-    return _Working(asked=asked, subject=subject, opponent=opponent, stat=stat, grammar=subject_named_in(question), team_words=team_words, lines=lines, reached_when=reached_when)
-
-
-def _settle_read(
-    question: lexicon.GrammarText,
-    asked: PointShape | None,
-    subject: reading.Subject,
-    opponent: str | None,
-    companions: tuple[Companion, ...],
-    stat: Any,
-    lines: LinesNamed,
-    team_words: tuple[str, ...],
-    reached_when: bool,
-) -> tuple[Any, ...]:
-    """What the rules settle over ``question`` - the key, whether it is a
-    coach's, the subject and the opponent - as one value, the reading the
-    words they read are claimed by (:func:`settle`). The measure key is the
-    tagger's context, not the rules' reading."""
-    working = _working(question, asked, subject, opponent, stat, lines, team_words, reached_when)
-    coach = _settle_rules(working, question.text, companions)
-    return working.asked, coach, working.subject, working.opponent
+    grammar, grammar_read = subject_named_read(question)
+    return _Working(asked=asked, subject=subject, opponent=opponent, stat=stat, grammar=grammar, team_words=team_words, lines=lines, reached_when=reached_when, grammar_read=grammar_read)
 
 
 def _settle_rules(working: _Working, question: str, companions: tuple[Companion, ...]) -> bool:
@@ -265,9 +260,11 @@ def _coach(working: _Working, question: str) -> bool:
     every other rule and stops them: a coach question is refused whatever
     the model made of it, and reading its names would only risk a team or a
     player reaching the refusal."""
-    if not lexicon.COACH_WORDS.search(question):
+    found = lexicon.COACH_WORDS.search(question)
+    if found is None:
         return False
     working.asked = TEAM_COACH
+    _read(working, lexicon.COACH_WORDS, found)
     return True
 
 
@@ -295,30 +292,41 @@ def _period(working: _Working, question: str) -> None:
     """Fouling out, and a quarter or half: keys code assigns from the
     question's own words."""
     low = question.lower()
-    if lexicon.FOULED_OUT.search(low):
+    fouled = lexicon.FOULED_OUT.search(low)
+    if fouled:
         # The count of a player's foul-outs: the line itself (fouls at six)
         # is the lines tagger's, the stat the measure tagger's.
         working.asked = GAMES_COUNTED
-    if not (QUARTER_WORDS.search(low) or HALF_WORDS.search(low)):
+        _read(working, lexicon.FOULED_OUT, fouled)
+    quarter, half = QUARTER_WORDS.search(low), HALF_WORDS.search(low)
+    if not (quarter or half):
         # No quarter or half named: nothing below applies - and the team a
         # rank word beside no quarter would have named is left unwritten
         # (until slice (c) "gafford v warriors most recent 5 games" had the
         # Warriors written as his team by the check below, run for nothing).
         return
-    ranks_players = PERIOD_LEADERS.search(low) is not None or (PERIOD_TOP.search(low) is not None and not _team_named(working))
-    if (QUARTER_WORDS.search(low) and (ranks_players or not _team_quarter_total(working) or _names_a_period_subject(working))) or HALF_WORDS.search(low):
+    # "top" ranks players only where no team is named (_team_named, which
+    # writes the team it finds, asked only after "top").
+    ranks = PERIOD_LEADERS.search(low) or (top if (top := PERIOD_TOP.search(low)) and not _team_named(working) else None)
+    ranks_players = ranks is not None
+    if (quarter and (ranks_players or not _team_quarter_total(working) or _names_a_period_subject(working))) or half:
         # A named player's quarter or half is the period log's - but only
         # where the question names one and the period is legible, since it
         # answers about a player and nothing else.
+        _read(working, QUARTER_WORDS if quarter else HALF_WORDS, quarter or half)
         period = which_period(question)
-        if period is not None and PERIOD_AS_CONDITION.search(low):
+        as_condition = PERIOD_AS_CONDITION.search(low)
+        if period is not None and as_condition:
             working.asked = None
+            _read(working, PERIOD_AS_CONDITION, as_condition)
             return
         # No second team-quarter check: it means "this key, and NO player",
         # so it can never be true where a player is named. The team's own
         # quarter is already exempted by the outer condition.
         named_player = working.subject.player is not None
         subject = _period_subject(working, period, named_player, ranks_players)
+        if ranks is not None:
+            _read(working, PERIOD_LEADERS if PERIOD_LEADERS.search(low) else PERIOD_TOP, ranks)
         _period_choose(working, question, period, named_player or subject is not None, ranks_players, subject)
 
 
@@ -339,6 +347,7 @@ def _period_subject(working: _Working, period: tuple[Period, Claim] | None, name
     candidate = working.grammar
     if candidate is not None and not is_team_name(candidate):
         working.subject = replace(working.subject, players=(candidate,))
+        working.read.extend(working.grammar_read)
         return candidate
     return None
 
@@ -381,12 +390,14 @@ def _period_choose(working: _Working, question: str, period: tuple[Period, Claim
         # A named player's four quarters side by side (#162): the period
         # log with no period, which its point reads as the breakdown.
         working.asked = PERIOD_LOG
+        _read(working, BY_QUARTER, BY_QUARTER.search(low))
         _period_log_names(working, question, subject)
     elif period is None and not named_player and BY_QUARTER.search(low) and not _team_named(working):
         # Every player's four quarters side by side - the league's; a team's
         # players' breakdown ("knicks points by quarter") reads as the
         # TEAM's by quarter, which is not built, and asks nothing.
         working.asked = PERIOD_RANKING
+        _read(working, BY_QUARTER, BY_QUARTER.search(low))
     else:
         working.asked = None
 
@@ -398,10 +409,12 @@ def _triple_double_abbreviation(working: _Working, question: str) -> None:
     model filed it as nothing asked, and since the 5.0.0 prompt shrink as a
     chart of his twos, so only those two are moved - a ranking or a count
     keeps its key, and a chart stays one where the words ask to draw it."""
-    if not lexicon.TRIPLE_DOUBLE_ABBREVIATION.search(question):
+    found = lexicon.TRIPLE_DOUBLE_ABBREVIATION.search(question)
+    if not found:
         return
     if working.asked in (None, SHOT_CHART) and working.subject.player is not None and not lexicon.DRAW_WORDS.search(question):
         working.asked = PLAYER_LINE
+        _read(working, lexicon.TRIPLE_DOUBLE_ABBREVIATION, found)
 
 
 def _team_named(working: _Working) -> bool:
@@ -435,21 +448,29 @@ _FINGERPRINT_REROUTABLE = frozenset({PLAYER_COMPARISON, PLAYER_LINE, NETPOINTS_R
 def _team_and_player(working: _Working, question: str, companions: tuple[Companion, ...]) -> None:
     """A team where a player ranking was named, a record, a fingerprint with
     no fingerprint words, and a player measured against a team."""
-    if working.asked in _PLAYER_RANKING_ASKS and lexicon.TEAM_SUBJECT.search(question):
+    team_subject = lexicon.TEAM_SUBJECT.search(question)
+    if working.asked in _PLAYER_RANKING_ASKS and team_subject:
         # A team ranking has a reader; a team's single-game record and a
         # count of team games do not, and answering either with players is
         # the substitution this exists to stop.
         working.asked = TEAM_RANKING if working.asked == PLAYER_RANKING else None
-    if working.asked == GAMES_COUNTED and lexicon.RECORD_WORD.search(question):
+        _read(working, lexicon.TEAM_SUBJECT, team_subject)
+    record = lexicon.RECORD_WORD.search(question)
+    if working.asked == GAMES_COUNTED and record:
         working.asked = LINE_RECORD
+        _read(working, lexicon.RECORD_WORD, record)
     _team_and_player_when_reaches(working, question, companions)
     if working.asked == NETPOINTS_FINGERPRINT and not lexicon.FINGERPRINT_WORDS.search(question):
-        working.asked = SHOT_CHART if lexicon.SHOT_WORDS.search(question) else None
-    if working.asked in _FINGERPRINT_REROUTABLE and lexicon.FINGERPRINT_NAMED.search(question):
+        shots = lexicon.SHOT_WORDS.search(question)
+        working.asked = SHOT_CHART if shots else None
+        _read(working, lexicon.SHOT_WORDS, shots)
+    fingerprint = lexicon.FINGERPRINT_NAMED.search(question)
+    if working.asked in _FINGERPRINT_REROUTABLE and fingerprint:
         # The reverse: "compare fingerprints for embiid vs jokic in 2026"
         # arrived as a comparison after the 5.0.0 prompt shrink, and a table
         # of averages is not the radar the word asks for.
         working.asked = NETPOINTS_FINGERPRINT
+        _read(working, lexicon.FINGERPRINT_NAMED, fingerprint)
     listed = _listed(working)
     if working.asked == PLAYER_COMPARISON and sum(map(is_team_name, listed)) == 1 and len(listed) == 2:
         # One player compared with a team is his games against it:
@@ -466,7 +487,8 @@ def _team_and_player_when_reaches(working: _Working, question: str, companions: 
     """A team's games divided by a NUMBER someone reached ("stats for
     sixers when maxey scored 20+ points") is the record over a line,
     whatever was named first - :func:`_team_and_player`'s step for it."""
-    reached = working.reached_when or (lexicon.WHEN_REACHES.search(question) is not None and not any(c.predicate == "reached" for c in companions))
+    when = lexicon.WHEN_REACHES.search(question) if not working.reached_when and not any(c.predicate == "reached" for c in companions) else None
+    reached = working.reached_when or when is not None
     # The with/without split only where nobody beside the subject reached a
     # line himself: "76ers record when they score 120 points when embiid
     # starts" is the team's line (ISSUES.md #246), "maxey points when
@@ -480,6 +502,7 @@ def _team_and_player_when_reaches(working: _Working, question: str, companions: 
         # readers agree before it moves: the "when <someone> scores/has/gets"
         # clause and a threshold in the text.
         working.asked = LINE_RECORD
+        _read(working, lexicon.WHEN_REACHES, when)
 
 
 def _pair_over_seasons(working: _Working, question: str, listed: list[str]) -> None:
@@ -487,32 +510,44 @@ def _pair_over_seasons(working: _Working, question: str, listed: list[str]) -> N
     with no compare word, is the pair relation's meetings (which honor a
     range; a comparison does not, day5). "Luka vs Giannis this year" stays a
     comparison."""
-    if working.asked != PLAYER_COMPARISON or len(listed) != 2 or not lexicon.VERSUS_OR_AGAINST.search(question) or lexicon.COMPARE_WORDS.search(question):
+    versus = lexicon.VERSUS_OR_AGAINST.search(question)
+    if working.asked != PLAYER_COMPARISON or len(listed) != 2 or not versus or lexicon.COMPARE_WORDS.search(question):
         return
-    if range_named(question) is not None or PAST_N_SEASONS.search(question):
+    seasons = PAST_N_SEASONS.search(question)
+    if range_named(question) is not None or seasons:
         working.asked = PLAYER_MEETINGS
+        # The range is the span's to claim; the versus word and the count
+        # of seasons the rule read here.
+        _read(working, lexicon.VERSUS_OR_AGAINST, versus)
+        _read(working, PAST_N_SEASONS, seasons)
 
 
 def _one_player(working: _Working, question: str, listed: list[str]) -> None:
     """A line that is a log, a log that is a count of games, and a line with
     no player that ranks the league."""
-    if working.asked == PLAYER_LINE and lexicon.LOG_WORDS.search(question):
+    log = lexicon.LOG_WORDS.search(question)
+    if working.asked == PLAYER_LINE and log:
         # A game log asked for by name: "luka ft log" was answered with a
         # season average.
         working.asked = PLAYER_LOG
+        _read(working, lexicon.LOG_WORDS, log)
     _pair_over_seasons(working, question, listed)
-    if working.asked == PLAYER_LOG and lexicon.HOW_MANY_GAMES.search(question) and working.stat in GAMES_STATS and not any(p.search(question) for p in ORDER_WORDS.values()):
+    how_many = lexicon.HOW_MANY_GAMES.search(question)
+    if working.asked == PLAYER_LOG and how_many and working.stat in GAMES_STATS and not any(p.search(question) for p in ORDER_WORDS.values()):
         # "how many games did embid play" arrived as a log of his most
         # recent game after the 5.0.0 prompt shrink; the count is the
         # line's ("... in 38 games"), and a log of one game states nothing
         # of the kind. The games key is no measure: the measure tagger
         # drops it.
         working.asked = PLAYER_LINE
-    if working.asked == PLAYER_LINE and not working.subject.players and WHO_RANKS.search(question):
+        _read(working, lexicon.HOW_MANY_GAMES, how_many)
+    who_ranks = WHO_RANKS.search(question)
+    if working.asked == PLAYER_LINE and not working.subject.players and who_ranks:
         # No player named and "who ... the most": the league's ranking, not
         # one player's line - "who attempted the most three pointers this
         # season?" arrived as a line after the 5.0.0 prompt shrink.
         working.asked = PLAYER_RANKING
+        _read(working, WHO_RANKS, who_ranks)
 
 
 def _listed(working: _Working) -> list[str]:
@@ -526,7 +561,7 @@ def _matchup_against_team(working: _Working, question: str, listed: list[str]) -
     """Two players' meetings whose second "player" is a team: his games
     against it, a log where the words ask for games."""
     if working.asked == PLAYER_MEETINGS and any(map(is_team_name, listed)):
-        working.asked = PLAYER_LOG if lexicon.LOG_WORDS.search(question) or GAMES_WORDS.search(question) else PLAYER_LINE
+        working.asked = _matchup_games(working, question)
     if working.asked == PLAYER_MEETINGS and len(listed) < 2 and working.subject.player is not None:
         # The same question, arriving with one player and an opponent:
         # "keon ellis stats vs trailblazers", "Kd games vs wizards" - two
@@ -537,7 +572,18 @@ def _matchup_against_team(working: _Working, question: str, listed: list[str]) -
         teams = working.subject.teams
         against = working.opponent or next(iter(teams if len(teams) >= 2 else ()), None)
         if isinstance(against, str) and is_team_name(against):
-            working.asked = PLAYER_LOG if lexicon.LOG_WORDS.search(question) or GAMES_WORDS.search(question) else PLAYER_LINE
+            working.asked = _matchup_games(working, question)
+
+
+def _matchup_games(working: _Working, question: str) -> reading.PointShape:
+    """A player's games against a team where a log or games word asks for
+    them (claimed as read), else his line."""
+    for pattern in (lexicon.LOG_WORDS, GAMES_WORDS):
+        found = pattern.search(question)
+        if found:
+            _read(working, pattern, found)
+            return PLAYER_LOG
+    return PLAYER_LINE
 
 
 #: What a record "when X and Y played" can arrive as, which the with/without
@@ -556,38 +602,53 @@ def _line_and_record(working: _Working, question: str, companions: tuple[Compani
         # season") with no stat named is the whole line's history (ISSUES.md
         # #387), never one season's line.
         working.asked = PLAYER_LINE
-    if working.asked == PRESENCE_SPLIT and not absent(companions) and not _played(companions) and any(pattern.search(question) for pattern in ORDER_WORDS.values()):
+    order = next(((pattern, found) for pattern in ORDER_WORDS.values() if (found := pattern.search(question))), None)
+    if working.asked == PRESENCE_SPLIT and not absent(companions) and not _played(companions) and order is not None:
         # No teammate named, and "the last 7 games": a team's log, not a
         # split. "KNICKS point differential over the last 7 games" arrived as
         # the split after the 5.0.0 prompt shrink (day5) and answered the
         # last seven REGULAR-season games where the last seven were the
         # Finals - a log reads both types for "last N".
         working.asked = PLAYER_LOG
-    if working.asked in _PLAYED_TOGETHER_REROUTABLE and lexicon.RECORD_WORD.search(question) and working.lines.threshold is None and (_played(companions) or _absent_by_phrase(question, companions)):
+        _read(working, *order)
+    record = lexicon.RECORD_WORD.search(question)
+    if working.asked in _PLAYED_TOGETHER_REROUTABLE and record and working.lines.threshold is None and (_played(companions) or _absent_by_phrase(question, companions)):
         # "PHI record when Embiid and Paul George play" arrived as two teams
         # meeting, the Pacers invented as the opponent, after the 5.0.0
         # prompt shrink; with no threshold it is the with/without split
         # (#156). "record with Embiid out" is the same split, from the
         # other side.
         working.asked = PRESENCE_SPLIT
-    if working.asked == TEAM_RECORD and lexicon.BEST_WORST_RECORD.search(question) and not working.team_words:
+        _read(working, lexicon.RECORD_WORD, record)
+        _read(working, lexicon.ABSENT_NAMED, lexicon.ABSENT_NAMED.search(question) if not _played(companions) else None)
+    best_worst = lexicon.BEST_WORST_RECORD.search(question)
+    if working.asked == TEAM_RECORD and best_worst and not working.team_words:
         # The ranking's metric, the record, is the measure tagger's reading
         # of the same words; a ranking of every team is about no one team.
         working.asked = TEAM_RANKING
         working.subject = replace(working.subject, teams=())
-    if working.asked == PLAYER_LINE and lexicon.CAREER_HIGH.search(question):
+        _read(working, lexicon.BEST_WORST_RECORD, best_worst)
+    career_high = lexicon.CAREER_HIGH.search(question)
+    if working.asked == PLAYER_LINE and career_high:
         # A career high is one game's total, which a line never reports:
         # "Diabate career high assists" was answered with his assists per
         # game.
         working.asked = GAME_HIGHS
+        _read(working, lexicon.CAREER_HIGH, career_high)
 
 
 def _line_and_record_history_is_line(working: _Working, question: str) -> bool:
     """Whether a history is really the line: no stat named and nothing
     asked season by season ("Jokic career averages"), or a career against
     one team."""
-    unmeasured = not names_a_stat(question) and not lexicon.SEASON_BY_SEASON.search(question)
-    return unmeasured or bool(lexicon.VERSUS_OR_AGAINST.search(question) and working.team_words)
+    if not names_a_stat(question) and not lexicon.SEASON_BY_SEASON.search(question):
+        return True
+    versus = lexicon.VERSUS_OR_AGAINST.search(question)
+    if versus and working.team_words:
+        # The rule acts on what it reads: claimed where it reads it.
+        _read(working, lexicon.VERSUS_OR_AGAINST, versus)
+        return True
+    return False
 
 
 def _played(companions: tuple[Companion, ...]) -> tuple[str, ...]:
@@ -627,6 +688,7 @@ def _count(working: _Working, question: str, companions: tuple[Companion, ...]) 
     # names one keeps its key: "Sixers record when Embiid scores 30 points".
     if working.asked == LINE_RECORD and line is None and (_played(companions) or _absent_by_phrase(question, companions)):
         working.asked = PRESENCE_SPLIT
+        _read(working, lexicon.ABSENT_NAMED, lexicon.ABSENT_NAMED.search(question) if not _played(companions) else None)
     if working.asked == GAMES_COUNTED and working.stat in ("games", "game") and line is None:
         # "bam adebayo career games in the month of march" (yardstick-v2
         # F096) arrived as a count of games over no line on the stat
@@ -649,10 +711,12 @@ def _shot_distance_subject(working: _Working, question: str) -> None:
     player is refused separately), and a filler value ("player" on a
     question that names nobody) would otherwise refuse for the WRONG cause
     before the ranking's own refusal (``shot_distance_ranking``) runs."""
-    if working.asked != PLAYER_RANKING or not lexicon.SHOT_DISTANCE_RANKED.search(question):
+    ranked = lexicon.SHOT_DISTANCE_RANKED.search(question)
+    if working.asked != PLAYER_RANKING or not ranked:
         return
     if working.subject.player is not None:
         working.subject = replace(working.subject, players=())
+        _read(working, lexicon.SHOT_DISTANCE_RANKED, ranked)
 
 
 # The keys whose missing subject is read back out of the question's grammar.
@@ -689,3 +753,4 @@ def _grammar_subject(working: _Working) -> None:
     reading is about - where nobody is named yet."""
     if not working.subject.players and working.grammar is not None:
         working.subject = replace(working.subject, players=(working.grammar,))
+        working.read.extend(working.grammar_read)

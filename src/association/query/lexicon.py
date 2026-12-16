@@ -28,6 +28,9 @@ from __future__ import annotations
 
 import functools
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -139,9 +142,7 @@ class GrammarText:
     character where it stands (so a claim's offsets are the question's),
     and :attr:`kinds`, what was typed at each character (``None`` for a
     word's). Built from the question (:meth:`of`) and the taggers' typed
-    values (:meth:`typed_over`); probed one word at a time
-    (:meth:`without`, the claims ledger's probe over the values as well as
-    the words).
+    values (:meth:`typed_over`).
 
     .. versionadded:: 6.0.0
     """
@@ -184,27 +185,6 @@ class GrammarText:
         """Whether a value of one of ``kinds`` stands anywhere."""
         return any(kind in kinds for kind in self.kinds)
 
-    def without(self, start: int, end: int) -> GrammarText:
-        """This text with the word at ``start``-``end`` deleted and the gap
-        closed, as :func:`without_word` closes it in a string - the probe a
-        rule asks itself whether it needed a word by, over the typed values
-        too: each keeps its place among the words left."""
-        kept = [*zip(self.text, self.kinds, self.source, strict=True)]
-        kept = [*kept[:start], (" ", None, " "), *kept[end:]]
-        closed: list[tuple[str, TypedKind | None, str]] = []
-        last = 0
-        joined = "".join(char for char, _, _ in kept)
-        for space in CONTENT_SPACES.finditer(joined):
-            closed.extend(kept[last : space.start()])
-            closed.append((" ", None, " "))
-            last = space.end()
-        closed.extend(kept[last:])
-        while closed and closed[0][0].isspace():
-            closed.pop(0)
-        while closed and closed[-1][0].isspace():
-            closed.pop()
-        return GrammarText("".join(char for char, _, _ in closed), tuple(kind for _, kind, _ in closed), "".join(char for _, _, char in closed))
-
     @functools.cached_property
     def spelled(self) -> str:
         """The text with each typed character spelled by its kind
@@ -213,15 +193,6 @@ class GrammarText:
         alphabet in the question's own words is written as :data:`TYPED`,
         so no question can spell a value by typing it."""
         return "".join(_SPELLING[kind] if kind is not None else _UNSPELLED.get(char, char) for char, kind in zip(self.text, self.kinds, strict=True))
-
-
-def words_of(text: str | GrammarText) -> str:
-    """The words a pattern over the words reads: ``text`` itself, or a
-    grammar text's (:attr:`GrammarText.text`).
-
-    .. versionadded:: 6.0.0
-    """
-    return text.text if isinstance(text, GrammarText) else text
 
 
 # The alphabet an Ask spells each kind by, inside the match and nowhere else
@@ -275,6 +246,12 @@ class Ask:
         """The first match in ``text``, as :meth:`re.Pattern.search`."""
         return self.pattern.search(_spelled(text))
 
+    def matched(self, found: re.Match[str]) -> Spans:
+        """What ``found`` (a match of this ask) read: its characters less
+        every wildcard's, each positive lookahead's words with them
+        (:func:`matched_spans`)."""
+        return matched_spans(_gapped_pattern(self.pattern), found.string, found.start())
+
     def finditer(self, text: str | GrammarText) -> list[re.Match[str]]:
         """Every match in ``text``, as :meth:`re.Pattern.finditer`."""
         return list(self.pattern.finditer(_spelled(text)))
@@ -287,6 +264,262 @@ def ask(source: str, flags: int = 0) -> Ask:
     .. versionadded:: 6.0.0
     """
     return Ask(re.compile(source, flags))
+
+
+Spans = tuple[tuple[int, int], ...]
+"""Stretches of a question's characters, each ``(start, end)``, in order:
+what a pattern read (:func:`matched_spans`).
+
+.. versionadded:: 7.0.0
+"""
+
+
+def _gapped(source: str) -> str:
+    """``source`` with each wildcard - a ``.``, ``\\w`` or ``\\S`` under a
+    quantifier, or a lone ``.`` - wrapped as a group named ``_gapN`` and
+    each positive lookahead's content as a group named ``_seenN``: the
+    groups :func:`matched_spans` reads what a match READ by. Matches the
+    same strings at the same places as ``source``; only its groups are
+    added (so a numbered group's number moves, and nothing here reads one)."""
+    out: list[str] = []
+    lookaheads: list[int | None] = []
+    at, count, in_class = 0, 0, False
+    while at < len(source):
+        char = source[at]
+        if in_class:
+            step = 2 if char == "\\" else 1
+            in_class = char != "]"
+            out.append(source[at : at + step])
+            at += step
+            continue
+        if char == "\\":
+            escape = source[at : at + 2]
+            quantifier = _quantifier(source, at + 2)
+            if escape in ("\\w", "\\S") and quantifier:
+                out.append(f"(?P<_gap{count}_{_gap_owner(lookaheads)}>{escape}{quantifier})")
+                count += 1
+                at += 2 + len(quantifier)
+                continue
+            out.append(escape)
+            at += 2
+        elif char == "[":
+            # A "]" first in the class, after a "^" or not, is the character.
+            head = 2 if source.startswith("[^", at) else 1
+            head += 1 if source[at + head : at + head + 1] == "]" else 0
+            out.append(source[at : at + head])
+            at += head
+            in_class = True
+        elif char == ".":
+            quantifier = _quantifier(source, at + 1)
+            out.append(f"(?P<_gap{count}_{_gap_owner(lookaheads)}>.{quantifier})")
+            count += 1
+            at += 1 + len(quantifier)
+        elif source.startswith("(?=", at):
+            out.append(f"(?=(?P<_seen{count}>")
+            lookaheads.append(count)
+            count += 1
+            at += 3
+        elif char == "(":
+            out.append(char)
+            lookaheads.append(None)
+            at += 1
+        elif char == ")":
+            out.append(")" if lookaheads.pop() is None else "))")
+            at += 1
+        else:
+            out.append(char)
+            at += 1
+    return "".join(out)
+
+
+def _lookaheads(source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    """A row written as lookaheads over the whole question (``\\A(?=...)(?!...)``)
+    as the content of its positive lookaheads and of its negative ones, or
+    None for any other row."""
+    if not source.startswith(r"\A(?"):
+        return None
+    wanted: list[str] = []
+    unwanted: list[str] = []
+    at = 2
+    while at < len(source):
+        if not source.startswith(("(?=", "(?!"), at):
+            return None
+        end = _group_end(source, at)
+        (wanted if source[at + 2] == "=" else unwanted).append(source[at + 3 : end])
+        at = end + 1
+    return tuple(wanted), tuple(unwanted)
+
+
+def _group_end(source: str, at: int) -> int:
+    """Where the group opened at ``at`` in a pattern's source closes."""
+    depth, in_class = 0, False
+    while at < len(source):
+        char = source[at]
+        if char == "\\":
+            at += 2
+            continue
+        if in_class:
+            in_class = char != "]"
+        elif char == "[":
+            in_class = True
+            at += 2 if source.startswith(("[]", "[^"), at) else 1
+            continue
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return at
+        at += 1
+    return at
+
+
+def _gap_owner(lookaheads: list[int | None]) -> str:
+    """Which stretch a wildcard is part of: the innermost positive
+    lookahead open around it (its number), or the match itself (``m``)."""
+    return next((str(each) for each in reversed(lookaheads) if each is not None), "m")
+
+
+def _quantifier(source: str, at: int) -> str:
+    """The quantifier standing at ``at`` in a pattern's source (``*``,
+    ``+``, ``?`` or a ``{m,n}``, lazy or possessive), or ""."""
+    found = _QUANTIFIER.match(source, at)
+    return found.group() if found is not None else ""
+
+
+_QUANTIFIER = re.compile(r"(?:[*+?]|\{\d*(?:,\d*)?\})[?+]?")
+
+
+@functools.lru_cache(maxsize=512)
+def _gapped_pattern(pattern: re.Pattern[str]) -> re.Pattern[str]:
+    """``pattern`` with its wildcards and lookaheads as groups (:func:`_gapped`)."""
+    return re.compile(_gapped(pattern.pattern), pattern.flags)
+
+
+def matched_spans(gapped: re.Pattern[str], string: str, start: int) -> Spans:
+    """What the match of ``gapped`` (a pattern built by :func:`_gapped`)
+    at ``start`` in ``string`` read: the characters the match spans and the
+    ones each positive lookahead in it read, less every wildcard's - "record
+    when he scored 30+" reads "record" and "when" and none of the words a
+    ``.*`` crossed between them. A wildcard is no word the pattern read; a
+    lookahead is (written as one, a row reads its words anywhere).
+
+    .. versionadded:: 7.0.0
+    """
+    found = gapped.match(string, start)
+    if found is None:
+        return ()
+    # Each stretch - the match, each lookahead - less its own wildcards: a
+    # lookahead's ".*" crosses words another lookahead read.
+    stretches = {"m": set(range(found.start(), found.end()))}
+    for name in gapped.groupindex:
+        if name.startswith("_seen") and found.start(name) >= 0:
+            stretches[name.removeprefix("_seen")] = set(range(found.start(name), found.end(name)))
+    for name in gapped.groupindex:
+        owner = name.rpartition("_")[2]
+        if name.startswith("_gap") and found.start(name) >= 0 and owner in stretches:
+            stretches[owner].difference_update(range(found.start(name), found.end(name)))
+    return _runs(sorted(set().union(*stretches.values())))
+
+
+def read_spans(pattern: re.Pattern[str], found: re.Match[str]) -> Spans:
+    """What ``found``, a match of ``pattern``, read (:func:`matched_spans`:
+    no wildcard's characters, each positive lookahead's words) - what a
+    grammar's rule that decided by ``pattern`` claims.
+
+    .. versionadded:: 7.0.0
+    """
+    return matched_spans(_gapped_pattern(pattern), found.string, found.start())
+
+
+# What a reading's rules read of the question while one is read
+# (:func:`claiming`): a rule that acts on a word claims what its pattern
+# matched, where it acts (:func:`claim`), as the grammar's rules do.
+_READ: ContextVar[list[tuple[int, int]] | None] = ContextVar("read", default=None)
+
+
+@contextmanager
+def claiming() -> Iterator[list[tuple[int, int]]]:
+    """While open, the stretches of the question the rules read (each
+    ``(start, end)``: what a rule's pattern matched where the rule acted,
+    :func:`claim`) are collected in the list handed back - the point
+    reader's and the refusals', read by the parser's last step as their
+    claims. Nested, the inner one collects alone.
+
+    .. versionadded:: 7.0.0
+    """
+    found: list[tuple[int, int]] = []
+    token = _READ.set(found)
+    try:
+        yield found
+    finally:
+        _READ.reset(token)
+
+
+def claim(pattern: re.Pattern[str], found: re.Match[str] | None, *, named: bool = False) -> None:
+    """Record what ``found`` - the match of ``pattern`` a rule acted on -
+    read (:func:`read_spans`), where :func:`claiming` collects it; nothing
+    outside one, or for no match. Nothing either where the pattern matches
+    again with ``found``'s characters blanked: a rule two matches would
+    each satisfy turned on neither ("stats" beside "game log", both a log's
+    words), and its words are left to the claims that need them - unless
+    what the rule comes to names ``found``'s own words (``named``: a
+    refusal's ``words`` fact), which turns on them wherever no other match
+    spells them the same ("single season" twice).
+
+    .. versionadded:: 7.0.0
+    """
+    if found is None:
+        return
+    text = found.string
+    again = pattern.search(text[: found.start()] + " " * (found.end() - found.start()) + text[found.end() :])
+    if again is not None and (not named or again.group(0).casefold() == found.group(0).casefold()):
+        return
+    claim_spans(read_spans(pattern, found))
+
+
+def claim_spans(spans: Spans) -> None:
+    """Record ``spans`` - characters of the question a rule acted on - where
+    :func:`claiming` collects them.
+
+    .. versionadded:: 7.0.0
+    """
+    sink = _READ.get()
+    if sink is not None:
+        sink.extend(spans)
+
+
+def _runs(at: list[int]) -> Spans:
+    """Each run of consecutive positions in ``at`` (sorted) as one stretch."""
+    out: list[tuple[int, int]] = []
+    for each in at:
+        if out and out[-1][1] == each:
+            out[-1] = (out[-1][0], each + 1)
+        else:
+            out.append((each, each + 1))
+    return tuple(out)
+
+
+def claimed_words(text: str | GrammarText, spans: Spans) -> Spans:
+    """What a grammar's row or rule claims by what its patterns read
+    (``spans``): those characters less any a tagger typed - the typed
+    values are their taggers' to claim - each stretch trimmed of the white
+    space at its ends, and none that holds no letter or digit. A claim is
+    what was matched, to the character: a tagger's claim around it ("1-3rd
+    quarter" around a rule's "3rd quarter") holds it whole.
+
+    .. versionadded:: 7.0.0
+    """
+    grammar = GrammarText.of(text)
+    at = sorted({each for start, end in spans for each in range(start, end) if 0 <= each < len(grammar.text) and grammar.kind_at(each) is None})
+    out: list[tuple[int, int]] = []
+    for run_start, run_end in _runs(at):
+        piece = grammar.text[run_start:run_end]
+        start = run_start + len(piece) - len(piece.lstrip())
+        end = run_end - (len(piece) - len(piece.rstrip()))
+        if any(char.isalnum() for char in grammar.text[start:end]):
+            out.append((start, end))
+    return tuple(out)
 
 
 def _spelled(text: str | GrammarText) -> str:
@@ -314,7 +547,29 @@ class Words:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether the words are there."""
-        return self.pattern.search(text.text) is not None
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """What the words read where they are there (:func:`matched_spans`:
+        no wildcard's characters), or None."""
+        found = self.pattern.search(text.text)
+        return None if found is None else matched_spans(_gapped_pattern(self.pattern), text.text, found.start())
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """Where the words are written as lookaheads over the whole
+        question and only a negative one fails them, the words it found -
+        "players" keeps "most wins by player" off the teams' ranking - or
+        None."""
+        split = _lookaheads(self.pattern.pattern)
+        if split is None or self.pattern.search(text.text) is not None:
+            return None
+        wanted, unwanted = split
+        if re.compile(r"\A" + "".join(f"(?={part})" for part in wanted), self.pattern.flags).match(text.text) is None:
+            return None
+        out: list[tuple[int, int]] = []
+        for part in unwanted:
+            out.extend(matched_spans(_gapped_pattern(re.compile(part, self.pattern.flags)), text.text, 0))
+        return tuple(sorted(out)) or None
 
 
 @dataclass(frozen=True)
@@ -329,7 +584,16 @@ class Stands:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether one stands."""
-        return text.holds(self.kinds)
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """No words where one stands - the value is its tagger's to claim -
+        or None."""
+        return () if text.holds(self.kinds) else None
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """None: where this part does not hold, no word stands in its way."""
+        return None
 
 
 @dataclass(frozen=True)
@@ -345,12 +609,21 @@ class StandsAfter:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether some match of the words ends where such a value starts."""
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """The words of the first match that ends where such a value
+        starts, or None."""
         at = 0
         while (found := self.words.search(text.text, at)) is not None:
             if text.kind_at(found.end()) in self.kinds:
-                return True
+                return matched_spans(_gapped_pattern(self.words), text.text, found.start())
             at = found.start() + 1
-        return False
+        return None
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """None: where this part does not hold, no word stands in its way."""
+        return None
 
 
 @dataclass(frozen=True)
@@ -366,7 +639,18 @@ class StandsBefore:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether the words follow a character of such a value."""
-        return any(kind in self.kinds and self.words.match(text.text, at + 1) is not None for at, kind in enumerate(text.kinds))
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """The words that first follow a character of such a value, or None."""
+        for at, kind in enumerate(text.kinds):
+            if kind in self.kinds and self.words.match(text.text, at + 1) is not None:
+                return matched_spans(_gapped_pattern(self.words), text.text, at + 1)
+        return None
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """None: where this part does not hold, no word stands in its way."""
+        return None
 
 
 @dataclass(frozen=True)
@@ -380,7 +664,25 @@ class AnyOf:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether one holds."""
-        return any(part.holds(text) for part in self.parts)
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """What the first part that holds read, or None: one is enough, so
+        a later part's words decide nothing."""
+        for part in self.parts:
+            found = part.matched(text)
+            if found is not None:
+                return found
+        return None
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """Where no part holds, the words standing in the way of each part
+        that some word blocks (:meth:`AllOf.blocked`), together - or None
+        where no part is blocked by a word, or one holds."""
+        if self.holds(text):
+            return None
+        found = [spans for part in self.parts if (spans := part.blocked(text)) is not None]
+        return tuple(sorted(span for spans in found for span in spans)) if found else None
 
 
 @dataclass(frozen=True)
@@ -394,7 +696,34 @@ class AllOf:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether every one holds."""
-        return all(part.holds(text) for part in self.parts)
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """What every part read, together, or None where one does not hold."""
+        out: list[tuple[int, int]] = []
+        for part in self.parts:
+            found = part.matched(text)
+            if found is None:
+                return None
+            out.extend(found)
+        return tuple(sorted(out))
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """Where every part that does not hold is held off by words that
+        stand in its way (a :class:`NoneOf`'s), those words - what kept the
+        row from naming its shape ("compare" keeps a pair off the matchup
+        row) - or None."""
+        if self.holds(text):
+            return None
+        out: list[tuple[int, int]] = []
+        for part in self.parts:
+            if part.holds(text):
+                continue
+            spans = part.blocked(text)
+            if spans is None:
+                return None
+            out.extend(spans)
+        return tuple(sorted(out))
 
 
 @dataclass(frozen=True)
@@ -408,7 +737,18 @@ class NoneOf:
 
     def holds(self, text: GrammarText) -> bool:
         """Whether none holds."""
-        return not any(part.holds(text) for part in self.parts)
+        return self.matched(text) is not None
+
+    def matched(self, text: GrammarText) -> Spans | None:
+        """Nothing where none holds - a row ruled in by a word's absence
+        read no word - or None."""
+        return None if any(part.holds(text) for part in self.parts) else ()
+
+    def blocked(self, text: GrammarText) -> Spans | None:
+        """What the parts that hold read, where one does: the words that
+        rule the row out - or None where none holds."""
+        found = [spans for part in self.parts if (spans := part.matched(text)) is not None]
+        return tuple(sorted(span for spans in found for span in spans)) if found else None
 
 
 GrammarRow = Words | Stands | StandsAfter | StandsBefore | AnyOf | AllOf | NoneOf
@@ -4516,22 +4856,11 @@ def content_words(words: Sequence[Token], names: tuple[str, ...] | list[str], st
 
 
 CONTENT_SPACES = re.compile(r"\s+")
-"""A run of white space, closed to one space where a word was deleted
-(:func:`without_word`), and in a line's stat words before they are looked
-up (``line.read_period_line``).
+"""A run of white space, closed to one space in a line's stat words before
+they are looked up (``line.read_period_line``).
 
 .. versionadded:: 6.0.0
 """
-
-
-def without_word(question: str, start: int, end: int) -> str:
-    """``question`` with the word at ``start``-``end`` deleted and the gap
-    it left closed - the claims ledger's probe, and the one a rule asks
-    itself whether it needed a word by (:func:`~association.query.span.needed`).
-
-    .. versionadded:: 6.0.0
-    """
-    return CONTENT_SPACES.sub(" ", question[:start] + " " + question[end:]).strip()
 
 
 PRESENCE_WORDS = re.compile(r"\b(with|without|when|while)\b", re.IGNORECASE)

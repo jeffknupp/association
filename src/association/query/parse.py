@@ -51,7 +51,6 @@ from association.query.reading import (
     PLAYER_RANKING,
     PLAYER_SPLITS,
     PLAYERS_COUNTED,
-    POINT_FIELDS,
     PRESENCE_SPLIT,
     SHOT_CHART,
     TEAM_COACH,
@@ -81,14 +80,14 @@ from association.query.reading import (
 )
 from association.query.reading import Subject as ReadSubject
 from association.query.season_text import season_label
-from association.query.span import SpanContext, SpanRead, read_by, read_span
+from association.query.span import SpanContext, SpanRead, read_span
 from association.query.span import claimed as claimed_once
 from association.query.split import OWN_READ_ROLES, read_split, role_phrases
 from association.query.subject import (
     Subject,
     _edit_distance,
     apply_subject,
-    child_named,
+    child_read,
     compared_but_unmatched,
     is_team_name,
     nicknames_in,
@@ -257,10 +256,10 @@ def parent_asked(question: str | lexicon.GrammarText, kind: str, companions: boo
     kind no row holds); ``companions`` says the reading found a player
     named beside the subject with a role, which the ``<kind>+companions``
     rows require ("when playing away" and "when he started" name nobody).
-    What the grammar read is claimed by its decision
-    (:func:`~association.query.span.read_by`, in :func:`read_route`): a row
-    written as lookaheads reads the whole question for the words it wants
-    and the words that rule it out.
+    What the grammar read is claimed by the row that matched
+    (:func:`parent_read`): a row written as lookaheads reads the whole
+    question for the words it wants, and the words an earlier row was ruled
+    out by.
 
     .. versionadded:: 6.0.0
 
@@ -268,11 +267,29 @@ def parent_asked(question: str | lexicon.GrammarText, kind: str, companions: boo
        Takes the grammar's text (:class:`~association.query.lexicon.GrammarText`)
        as well as a plain question (Phase 4, step 6).
     """
+    return parent_read(question, kind, companions)[0]
+
+
+def parent_read(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> tuple[PointShape | None, lexicon.Spans]:
+    """The parent :func:`parent_asked` names, with what the row that named
+    it read (:meth:`~association.query.lexicon.Words.matched`): its words,
+    never a wildcard's, a typed value's or a word whose absence ruled the
+    row in - and the words that ruled an earlier row out
+    (:meth:`~association.query.lexicon.AllOf.blocked`).
+
+    .. versionadded:: 7.0.0
+    """
     text = lexicon.GrammarText.of(question)
+    blocked: list[tuple[int, int]] = []
     for kinds, predicate, parent in PARENT_GRAMMAR:
-        if (kind in kinds or (companions and f"{kind}+companions" in kinds)) and predicate.holds(text):
-            return parent
-    return None
+        if kind in kinds or (companions and f"{kind}+companions" in kinds):
+            found = predicate.matched(text)
+            if found is not None:
+                return parent, (*blocked, *found)
+            # A row passed over for the words that rule it out read them:
+            # "compare" keeps a pair off the matchup row.
+            blocked.extend(predicate.blocked(text) or ())
+    return None, tuple(blocked)
 
 
 def classify_span(index: names.NameIndex, text: str) -> str | None:
@@ -458,12 +475,33 @@ def _two_teams(subject: Subject, question: str | lexicon.GrammarText, slots: dic
     typed them."""
     if subject.kind != "team" or subject.players or not subject.teams:
         return subject
-    other = subject.opponent or (slots.get("opponent") if isinstance(slots.get("opponent"), str) else None)
-    text = lexicon.GrammarText.of(question)
-    one_teams_games = lexicon.TWO_TEAMS_LOG_WORDS.search(text.text) or (lexicon.LOG_OR_WINDOW_WORDS.holds(text) and not lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text))
-    if not other or other == subject.teams[0] or not lexicon.MEETING_WORDS.holds(text) or one_teams_games:
+    other = _two_teams_other(subject, slots)
+    if other is None or _two_teams_read(subject, question, slots) is None:
         return subject
     return replace(subject, kind="teams", teams=(subject.teams[0], other), opponent=None)
+
+
+def _two_teams_other(subject: Subject, slots: dict[str, Any]) -> str | None:
+    """The second team a team subject is set against, or None."""
+    other = subject.opponent or (slots.get("opponent") if isinstance(slots.get("opponent"), str) else None)
+    return other if other and other != subject.teams[0] else None
+
+
+def _two_teams_read(subject: Subject, question: str | lexicon.GrammarText, slots: dict[str, Any]) -> lexicon.Spans | None:
+    """The meeting word that sets two teams meeting (:func:`_two_teams`) -
+    what the kind read, nothing where the meeting is a typed opponent's
+    versus word - or None where they do not meet."""
+    if subject.kind != "team" or subject.players or not subject.teams or _two_teams_other(subject, slots) is None:
+        return None
+    text = lexicon.GrammarText.of(question)
+    one_teams_games = lexicon.TWO_TEAMS_LOG_WORDS.search(text.text) or (lexicon.LOG_OR_WINDOW_WORDS.holds(text) and not lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text))
+    meeting = lexicon.MEETING_WORDS.matched(text)
+    if meeting is None or one_teams_games:
+        return None
+    # A record word over a window keeps the two teams' meetings ("lakers
+    # vs mavs record last 10 home games"): it read that much.
+    record = lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text) if lexicon.LOG_OR_WINDOW_WORDS.holds(text) else None
+    return (*meeting, *(((record.start(), record.end()),) if record is not None else ()))
 
 
 def _read_route_names(subject: Subject, slots: dict[str, Any]) -> tuple[ReadSubject, str | None]:
@@ -701,14 +739,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
         opponent=opponent,
         conditions=read.conditions,
     )
-    parent = parent_asked(prepared, subject.kind, beside)
-    # What the grammar read: the words whose deletion names another parent
-    # (span.read_by) - a row's own words ("fingerprint", "record"), a word
-    # that rules an earlier row out ("compare" keeps a pair off the matchup
-    # row), the meeting word that makes two teams the kind it reads ("how
-    # many times did the 76ers play boston"); not the "game" of "game log",
-    # which "log" names alone.
-    parent_claims = read_by(prepared, "asked", lambda probed: parent_asked(probed, _two_teams(read, probed, slots).kind, beside))
+    parent, parent_claims = _read_route_parent(prepared, read, subject, slots, beside)
     # The rules are handed what the phrases typed, never their words: a
     # record "when <someone> scored N" is a reached companion led by "when".
     reached_when = any(predicate == "reached" and question[start:end].lower().startswith("when") for start, end, predicate in read.companion_phrases)
@@ -733,8 +764,40 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     settled = settle_subject(read, final, parent=parent, words=words)
     # The companions' phrases are the subject reading's claims, the line in
     # a quarter the parser's; the rules' and the taggers' read first.
-    claims = claimed_once([*claimed_once([*settled_ask.claims, *tagger_claims]), *child_claims, *period_claims, *read.claims, *parent_claims])
+    # What the grammars and the rules read yields to what a tagger or the
+    # subject reading claims of the same words (_asked_yields).
+    others = [c for c in settled_ask.claims if c.what != "asked"]
+    # A companion's phrase yields the same way to a tagger's claim inside
+    # it ("15+ points?" in "when maxey scored 15+ points?").
+    subject_read = [c for c in read.claims if c.what != "companion"]
+    subject_read += _asked_yields(question, [c for c in read.claims if c.what == "companion"], [*others, *tagger_claims, *period_claims, *subject_read], what="companion")
+    asked_claims = _asked_yields(question, [c for c in (*settled_ask.claims, *child_claims, *parent_claims) if c.what == "asked"], [*others, *tagger_claims, *period_claims, *subject_read])
+    claims = claimed_once([*claimed_once([*others, *tagger_claims]), *period_claims, *subject_read, *asked_claims])
     return _reading(index, asked, final, scope, settled, tokens=tokens, decisions=decisions, claims=claims, model_names=given, model_stat=stat)
+
+
+def _read_route_parent(prepared: lexicon.GrammarText, read: Subject, subject: Subject, slots: dict[str, Any], beside: bool) -> tuple[PointShape | None, tuple[Claim, ...]]:
+    """The parent the grammar names (:func:`parent_read`) and what it read,
+    claimed as ``asked``: the row's own words ("fingerprint", "record"), and
+    the meeting word that made two teams the kind it reads ("how many times
+    did the 76ers play boston", :func:`_two_teams_read`)."""
+    parent, spans = parent_read(prepared, subject.kind, beside)
+    kind_spans = (_two_teams_read(read, prepared, slots) or ()) if subject.kind == "teams" else ()
+    return parent, tuple(Claim(start, end, "asked") for start, end in lexicon.claimed_words(prepared, (*spans, *kind_spans)))
+
+
+def _asked_yields(text: str, asked: list[Claim], others: list[Claim], *, what: str = "asked") -> tuple[Claim, ...]:
+    """The ``asked`` claims - what the grammars and the rules read - less
+    the characters another claim holds: "in a single game" names a single
+    game's high and "a single game this season" is the span's, so the
+    grammar keeps "in" and the span the rest, and no word stands in two
+    readings' claims (``span.claimed`` would join them, which the claims
+    ledger fails as a word two readings both claim). The point reader's
+    and the refusals' claims yield the same way, under their own name
+    (``what``)."""
+    held = [(c.start, c.end) for c in others]
+    spans = tuple((at, at + 1) for c in asked for at in range(c.start, c.end) if not any(start <= at < end for start, end in held))
+    return tuple(Claim(start, end, what) for start, end in lexicon.claimed_words(text, spans))
 
 
 def _inactive(index: names.NameIndex, players: tuple[str, ...]) -> bool:
@@ -832,14 +895,12 @@ def _read_route_staged(
     question's own, where they stand."""
     lines = lines if lines is not None else lines_named(question)
     marked, numbered = lines.marked(question), lines.numbered(question)
-    named = child_named(read, parent, marked, original=question)
+    named, child_spans = child_read(read, parent, marked, original=question)
     companions = read.conditions
     decisions: list[Decision] = []
-    # The words the child grammars read, whether a child stands or the
-    # rules decline it (the decision records them either way): the words
-    # whose deletion names another child, or its words otherwise (a child's
-    # words are said in its reason) - span.read_by.
-    child_claims = read_by(marked, "asked", lambda probed: child_named(read, parent, probed))
+    # The words the child grammar read, whether the child stands or the
+    # rules decline it (the decision records them either way).
+    child_claims = tuple(Claim(start, end, "asked") for start, end in lexicon.claimed_words(marked, child_spans))
     if named is not None:
         child, words = named
         staged = settle(numbered, child, subject=who, opponent=opponent, companions=companions, stat=stat, lines=lines, reached_when=reached_when)
@@ -906,7 +967,7 @@ def _tagged(
 
     .. versionchanged:: 7.0.0
        A tagger's claims are what it matched, no longer cut by
-       :func:`~association.query.span.needed`.
+       ``span.needed``'s word-deletion probe (since deleted).
     """
     asked = settled.asked
     stated, typed = minimum if minimum is not None else (read_minimum(question), question)
@@ -1134,33 +1195,27 @@ def _reading(
         misread=tuple(applied.dropped),
         claims=claimed_once(found),
     )
-    pointed, high_claims = _reading_high_by_points(
-        question, tokens, reading, with_point(question, reading), found, (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked)), model_stat
-    )
+    # What the point reader's rules read, where each acted (lexicon.claim):
+    # "most", "in a game", "how many ... won", a period it hands on.
+    with lexicon.claiming() as point_read:
+        first = with_point(question, reading)
+    pointed, high_claims = _reading_high_by_points(question, tokens, reading, first, found, (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked)), model_stat)
     found += high_claims
+    # The point reader reads its tables over the whole question, as the
+    # grammars do, and its claims yield to the characters a tagger's or the
+    # subject's claim holds, as the grammar's do.
+    found += _asked_yields(question, [Claim(start, end, "point") for start, end in point_read], found, what="point")
     # What the words name that nothing reads, read once, here: a refusal
     # said before any reader runs, and the shapes recognized and read by
     # nothing, said where the answer side declines (the question as it was
     # asked, unfolded).
-    players, teams = index.players, index.teams
-    refused = _reading_from_route_refused(players, teams, asked, pointed)
-    unsupported = _reading_from_route_unsupported(asked, pointed)
-    left_out = _reading_from_route_left_out(players, asked, pointed)
-    # What the point reader's word tables and the refusals read, by their
-    # decisions (span.read_by): "most", "at least 400 attempts", "per game",
-    # a championship. The point reader reads its tables over the whole
-    # question, as the grammars do.
-    found += read_by(question, "point", lambda probed: _reading_from_route_point(with_point(probed, reading)))
-    found += read_by(
-        asked,
-        "refused",
-        lambda probed: (_reading_from_route_refused(players, teams, probed, pointed), _reading_from_route_unsupported(probed, pointed), _reading_from_route_left_out(players, probed, pointed)),
-    )
+    refused, unsupported, left_out, refused_claims = _reading_said(index, asked, question, pointed, found)
+    found += refused_claims
     found = list(claimed_once(found))
     # An unread word that carries a meaning the reading
     # defaulted past is a refusal by name, and the refusal claims its words
-    # (so the ledger reads them, and the deletion probe agrees: without the
-    # word there is no refusal).
+    # (so the ledger reads them, and its deletion agrees: without the word
+    # there is no refusal).
     read_by_model = (*model_names, *_reading_from_route_names(applied.scope, subject, applied.asked))
     defaulted, defaulted_claims = _reading_from_route_defaulted(tokens, pointed, [(c.start, c.end) for c in found], read_by_model, model_stat)
     if refused is None and not unsupported and defaulted is not None and defaulted.kind == "ranking_needs_stat":
@@ -1365,12 +1420,19 @@ def _reading_high_by_points(question: str, tokens: tuple[lexicon.Token, ...], re
     return with_point(question, replace(reading, measure=Measure(key="points", as_typed="points"), decisions=(*reading.decisions, decided))), []
 
 
-def _reading_from_route_point(reading: Reading) -> tuple[object, ...]:
-    """What the point reader wrote: its verdict, and the point it read - its
-    filters, its own fields (:data:`~association.query.reading.POINT_FIELDS`)
-    and its evidence - which a read of the question with a word deleted is
-    compared by."""
-    return (reading.point_verdict, reading.filters(), *(getattr(reading, name) for name in POINT_FIELDS), reading.evidence)
+def _reading_said(index: names.NameIndex, asked: str, question: str, pointed: Reading, found: list[Claim]) -> tuple[Cause | None, tuple[Cause, ...], LeftOut | None, tuple[Claim, ...]]:
+    """What the words name that nothing reads, read once (the question as
+    it was ``asked``, unfolded): a refusal said before any reader runs, the
+    shapes recognized and read by nothing, said where the answer side
+    declines, and a fingerprint's name left out - with the claims of what
+    the refusals read, where each rule acted (a championship, a fact no
+    table holds), yielding to the characters ``found`` holds."""
+    players, teams = index.players, index.teams
+    with lexicon.claiming() as read:
+        refused = _reading_from_route_refused(players, teams, asked, pointed)
+        unsupported = _reading_from_route_unsupported(asked, pointed)
+        left_out = _reading_from_route_left_out(players, asked, pointed)
+    return refused, unsupported, left_out, _asked_yields(question, [Claim(start, end, "refused") for start, end in read], found, what="refused")
 
 
 def _reading_from_route_names(scope: Filtered, subject: Subject, asked: PointShape | None) -> tuple[str, ...]:
@@ -1513,7 +1575,9 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
         # championship in miami" asks an age, which no table holds, and the
         # title is derivable from the games.
         return fact
-    if lexicon.CHAMPIONSHIP.search(question) and not lexicon.TITLE_ODDS.search(question):
+    championship = lexicon.CHAMPIONSHIP.search(question)
+    if championship and not lexicon.TITLE_ODDS.search(question):
+        lexicon.claim(lexicon.CHAMPIONSHIP, championship)
         return Cause(kind="championship", facts={"shape": reading.asked})
     fact = _refused_play_type_points(question, reading)
     if fact is not None:
@@ -1523,15 +1587,19 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
         return coach
     ends = contradicting_ends(question)
     if ends:
+        _refused_claim_each(ends)
         return Cause(kind="window_ends_contradict", facts={"ends": [question[claim.start : claim.end] for claim in ends]})
     per_season = per_season_window(question)
     if per_season:
+        _refused_claim_each(per_season)
         return Cause(kind="window_per_season", facts={"window": question[per_season[0].start : per_season[0].end], "per": question[per_season[1].start : per_season[1].end]})
     own = own_seasons_window(question)
     if own:
+        _refused_claim_each(own)
         return Cause(kind="own_seasons_window", facts={"seasons": [question[claim.start : claim.end] for claim in own]})
     together = periods_together(question)
     if together is not None:
+        _refused_claim_words(question, together)
         return Cause(kind="periods_together", facts={"words": together})
     aligned = own_alignment(reading.asked, reading.cuts)
     if aligned is not None and not _reading_from_route_unsupported(question, reading):
@@ -1552,6 +1620,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
         # ISSUES.md #436: a team named beside a player that
         # no read placed - his tenure, the opponent - is refused by name,
         # never answered over every game.
+        _refused_claim_words(question, unplaced[0])
         return Cause(kind="team_not_read", facts={"words": unplaced[0], "team": unplaced[1], "shape": reading.asked})
     if reading.asked not in TEAM_ONLY_ASKS:
         return None
@@ -1622,7 +1691,21 @@ def _refused_own_best_season(players: names.PlayerIndex, question: str, reading:
     matched = find_players(players, typed, limit=None)
     if len(matched) != 1 or not set(typed.casefold().split()) <= set(matched[0].name.casefold().split()):
         return None
+    lexicon.claim(lexicon.OWN_BEST_SEASON, found, named=True)
     return Cause(kind="own_best_season", facts={"words": found.group(0), "player": matched[0].name})
+
+
+def _refused_claim_each(claims: list[Claim] | tuple[Claim, ...]) -> None:
+    """Claim the characters each of a reader's ``claims`` holds, which the refusal turns on."""
+    lexicon.claim_spans(tuple((claim.start, claim.end) for claim in claims))
+
+
+def _refused_claim_words(question: str, words: str) -> None:
+    """Claim the words a refusal names (``words``, as a reader handed them
+    back without their place) where they first stand in ``question``."""
+    at = question.casefold().find(words.casefold())
+    if at >= 0:
+        lexicon.claim_spans(((at, at + len(words)),))
 
 
 def _refused_fact_not_read(question: str) -> Cause | None:
@@ -1632,6 +1715,7 @@ def _refused_fact_not_read(question: str) -> Cause | None:
     for fact, pattern in lexicon.ABSENT_FACTS:
         match = pattern.search(question)
         if match is not None:
+            lexicon.claim(pattern, match, named=True)
             return Cause(kind="fact_not_read", facts={"fact": fact, "words": match.group(0)})
     return None
 
@@ -1648,6 +1732,7 @@ def _refused_play_type_points(question: str, reading: Reading) -> Cause | None:
     for metric, pattern in lexicon.PLAY_TYPE_POINTS:
         match = pattern.search(question)
         if match is not None and (metric is None or metric != read):
+            lexicon.claim(pattern, match, named=True)
             return Cause(kind="fact_not_read", facts={"fact": "points by play", "words": match.group(0)})
     return None
 
@@ -1671,6 +1756,7 @@ def _refused_coach_under(teams: names.TeamIndex, question: str) -> Cause | None:
             kept += 1
             end = start + piece.end()
         if kept >= 2:
+            lexicon.claim_spans(((match.start(), end),))
             return Cause(kind="no_coach_table", facts={"unanswerable": "coach", "words": question[match.start() : end]})
     return None
 
@@ -1700,6 +1786,7 @@ def _reading_from_route_denied(question: str, reading: Reading) -> Cause | None:
         denial = lexicon.DENIED_ROLE.search(match.group(2))
         if denial:
             player = _denied_companion(roles, predicate, match.group(2)[: denial.start()])
+            lexicon.claim_spans(((match.start(), match.end()),))
             return Cause(
                 kind="denied_role", facts={"player": player, "words": question[match.start() : match.end()].strip(), "role": "start" if predicate == "started" else "bench", "shape": reading.asked}
             )
@@ -2031,8 +2118,11 @@ def _unsupported_period_as_condition(question: str, reading: Reading) -> Cause |
     it cannot read is kept off the period shapes
     (``lexicon.PERIOD_AS_CONDITION``), and a period read of it would answer
     his first-quarter threes, fluently and wrongly."""
-    if any(line.period is not None for line in reading.lines) or not (lexicon.PERIOD_AS_CONDITION.search(question) and lexicon.PERIOD_WORD.search(question)):
+    condition, period = lexicon.PERIOD_AS_CONDITION.search(question), lexicon.PERIOD_WORD.search(question)
+    if any(line.period is not None for line in reading.lines) or not (condition and period):
         return None
+    lexicon.claim(lexicon.PERIOD_AS_CONDITION, condition)
+    lexicon.claim(lexicon.PERIOD_WORD, period)
     return Cause(kind="period_as_condition", facts={"shape": reading.asked})
 
 
@@ -2061,7 +2151,11 @@ def _unsupported_bench_points(question: str, reading: Reading) -> Cause | None:
     # beside the one word this reads (slice (c): it read "bench points" as
     # words, and the measure's "points" twice over).
     named = reading.measure is not None and reading.measure.key == "points" and any(c.what == "measure" for c in reading.claims)
-    return Cause(kind="bench_points", facts={"shape": reading.asked}) if named and lexicon.BENCH_WORD.search(question) else None
+    bench = lexicon.BENCH_WORD.search(question) if named else None
+    if bench is None:
+        return None
+    lexicon.claim(lexicon.BENCH_WORD, bench)
+    return Cause(kind="bench_points", facts={"shape": reading.asked})
 
 
 def _reading_from_route_left_out(players: names.PlayerIndex, question: str, reading: Reading) -> LeftOut | None:
