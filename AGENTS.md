@@ -666,8 +666,14 @@ for what follows, the third the one first got wrong:
   two words or more, none a team's, a stat's, a closed class's or one the
   question's own words read a player from ("the glove") - is kept as typed
   and refused by its name (`parse._slots_from_names_unknown`), never
-  dropped. (history: the fall-through agent that drew a fingerprint for a
-  player who does not exist.)
+  dropped. One such word alone ("flash", "zzyzx") is kept the same way
+  where the reading, read with it dropped, leaves it to no reader
+  (`parse._read_route_stray`, by the ledger's rule of unread): refused by
+  it, or asked about where near spellings stand ("alien": Grayson or
+  Jarrett Allen); a word a reader reads ("home", "team") and a compared
+  name the answer says it left out ("embiid vs jolic") are not. (history:
+  the fall-through agent that drew a fingerprint for a player who does not
+  exist.)
 
 **The nickname table holds abbreviations and short forms of a name, never
 an epithet** (Jeff, 2026-12-16; `entities.PLAYER_NICKNAMES`): "sga", "kat",

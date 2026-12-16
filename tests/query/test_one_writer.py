@@ -294,3 +294,16 @@ def test_an_epithet_led_by_the_is_no_near_spelling_of_anybody(tmp_path: Path) ->
     with names.loaded():
         assert suggest_players(names_of(con), "The Glove") == []
         assert [e.name for e in suggest_players(names_of(con), "Dion Glovr")] == ["Dion Glover"]
+
+
+def test_one_word_the_model_copied_that_names_nobody_and_nothing_reads_is_kept(ask: Any) -> None:
+    """One word the model copied as a name, naming nobody on record, was
+    dropped like a typo, and the question was answered as though no player
+    had been named: "how many points did zzyzx average in 2001" ranked the
+    league, "compare zzyzx and joel embiid" gave Embiid alone. Where the
+    reading, read with the word dropped, leaves it to no reader, it is kept
+    as typed and refused by that name. A word a reader reads is not kept:
+    "home" is the venue, read with the word dropped as well."""
+    assert ask("how many points did zzyzx average in 2001", ["zzyzx"], "points") == [(PLAYER_LINE, "zzyzx", ())]
+    assert ask("compare zzyzx and joel embiid", ["zzyzx", "Joel Embiid"]) == [(PLAYER_COMPARISON, None, ("zzyzx", "Joel Embiid"))]
+    assert ask("joel embiid stats at home", ["Joel Embiid", "home"]) == [(PLAYER_LINE, "Joel Embiid", ())]

@@ -416,11 +416,16 @@ def _as_typed_close(typed: str, wanted: str) -> bool:
     return _edit_distance(typed, wanted) <= budget or (len(typed) > 3 and typed.endswith("s") and _edit_distance(typed[:-1], wanted) <= budget)
 
 
-def _slots_from_names(index: names.NameIndex, names: list[str], stat: str, question: str = "") -> dict[str, Any]:
+def _slots_from_names(index: names.NameIndex, names: list[str], stat: str, question: str = "", keep: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The names as the slot shape the readers take today: ``player`` /
-    ``players``, ``team`` and a second team as ``opponent``, ``stat``."""
+    ``players``, ``team`` and a second team as ``opponent``, ``stat``; a
+    one-word name in ``keep`` (:func:`_read_route_stray`) kept as typed."""
     teams = [n for n in names if classify_span(index, n) == "team"]
-    players = [n if classify_span(index, n) == "player" else _slots_from_names_shared(index, n) or _slots_from_names_unknown(index, question, n) for n in names if n not in teams]
+    players = [
+        n if classify_span(index, n) == "player" else _slots_from_names_shared(index, n) or _slots_from_names_unknown(index, question, n) or _slots_from_names_kept(n, keep)
+        for n in names
+        if n not in teams
+    ]
     players = [n for n in players if n]
     slots: dict[str, Any] = {}
     if len(players) == 1:
@@ -496,6 +501,51 @@ def _slots_from_names_unknown_nobody(index: names.NameIndex, spelled: list[str])
         if key_of(word)[0] is not None or is_team_name(word):
             return False
     return not lexicon.SITUATION.search(" ".join(spelled)) and not players_named_in(index.players, " ".join(spelled))
+
+
+def _slots_from_names_kept(name: str, keep: frozenset[str]) -> str | None:
+    """``name`` as typed where it is one of the one-word names in ``keep``
+    (:func:`_read_route_stray`), or None."""
+    return name.strip() if _slots_from_names_one_word(name) in keep else None
+
+
+def _slots_from_names_one_word(name: str) -> str | None:
+    """The one plain word ``name`` is, possessive off and folded - or None
+    where it is more words than one, or a word of another kind (a number, a
+    period, a month)."""
+    words = [token for token in lexicon.tokens(name.casefold()) if token.word]
+    if len(words) != 1 or words[0].kinds - {"word", "possessive"}:
+        return None
+    return _slots_from_names_bare(words[0].word)
+
+
+def _read_route_stray(index: names.NameIndex, question: str, names: list[str], reading: Reading) -> frozenset[str]:
+    """The one-word names the model copied out of ``question`` that the
+    reading left read by nothing - each plain word the question holds as
+    typed, naming no player or team, with no near spelling on record, no
+    word another reader reads (:func:`_slots_from_names_unknown_nobody`) and,
+    by the claims ledger's rule (:func:`~association.query.lexicon.unread_words`,
+    the model's names not counted), unread. Dropped, "flash stats this
+    season" with the model's "flash" was read with no player and ranked the
+    league - an answer that ignored the name; kept, it is refused by it, or
+    asked about where near spellings stand ("alien": Grayson Allen or
+    Jarrett Allen). None where the reading says a compared name was left out
+    (:attr:`~association.query.reading.Reading.left_out`: "embiid vs jolic"
+    draws Embiid and says it), and not a word a reader read ("team", "west")."""
+    if reading.left_out is not None:
+        return frozenset()
+    folded = _read_route_folded(question)
+    tokens = lexicon.tokens(folded)
+    unread = {_slots_from_names_bare(word) for word in lexicon.unread_words(tokens, [(c.start, c.end) for c in reading.claims], (), "")}
+    stray: set[str] = set()
+    for name in names:
+        word = _slots_from_names_one_word(_read_route_folded(name))
+        if word is None or word not in unread or classify_span(index, name) is not None or not _slots_from_names_unknown_nobody(index, [word]):
+            continue
+        if any(pattern.fullmatch(word) for pattern, _ in lexicon.POSITION_WORDS):
+            continue
+        stray.add(word)
+    return frozenset(stray)
 
 
 def _slots_from_names_bare(word: str) -> str:
@@ -736,6 +786,18 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
        then, and ``reading_from_route`` - folded in here - wrote the Reading
        from the Route.
     """
+    reading = _read_route_once(index, question, names, stat)
+    # A word the model copied as a name that names nobody, with nothing near
+    # it, and that the reading - read with the name dropped - leaves to no
+    # reader, is the name the answer would ignore: read again with the word
+    # kept as the model gave it, refused by that name.
+    stray = _read_route_stray(index, question, names or [], reading)
+    return _read_route_once(index, question, names, stat, keep=stray) if stray else reading
+
+
+def _read_route_once(index: names.NameIndex, question: str, names: list[str] | None, stat: str, keep: frozenset[str] = frozenset()) -> Reading:
+    """The Reading of ``question`` (:func:`read_route`), with the one-word
+    names in ``keep`` (:func:`_read_route_stray`) kept as players."""
     # The model's reply as given: the words it accounts for are no unread
     # words (Reading.unread, by the claims ledger's rule).
     given = tuple(names or ())
@@ -745,7 +807,7 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     tokens = lexicon.tokens(asked)
     question = _read_route_folded(question)
     names = [_read_route_folded(name) for name in names or []]
-    slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat, question)
+    slots = _slots_from_names(index, [_as_typed_part(index.players, question, _as_typed(question, name)) for name in names], stat, question, keep)
     # THE reading of who the question is about: everything after this
     # settles it (subject.settle_subject), nothing reads the names again -
     # not even to ask which words it read (its claims are its own, below).
