@@ -2001,6 +2001,7 @@ those were found.
 - **Next step:** a `fact_not_read` entry for the game, with its phrase; prove on the feed that only All-Star wordings move.
 - **Priority:** P2 - a fluent answer to a different question.
 - **Source:** ours.
+- **GitHub:** #566
 
 ## P3: refusal or gap
 
@@ -4403,3 +4404,4 @@ those were found.
 - **Next step:** fold into #563's sweep of gapped patterns (claim by named group).
 - **Priority:** P4 - held ledger entries.
 - **Source:** ours.
+- **GitHub:** #567
