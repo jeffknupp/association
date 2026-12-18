@@ -46,6 +46,14 @@ before that commit needs re-checking against the current warehouse.
 
 ## P1: wrong answer
 
+### A line's comparison word after its stat, or "maximum", is read as "N or more": "stephen curry games with 10 points or fewer" counts his 10+ point games
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 1; the first case re-run by the lead on `5e9d1db0`, frozen warehouse.
+- **Evidence:** through the agent with names `["stephen curry"]`, stat `points`: the reading keys `points >= 10`, "fewer" stands in `Reading.unread`, and the answer is "1008 games with 10+ points"; the reviewer counts 125 games at `<= 10` in `player_game_log`. Same family: "jokic games with a maximum of 10 rebounds" (527 answered, 370 true), "jokic record in games with 10 rebounds or less" (narrows to 10+), and the recorded feed wordings "myles tirner games with maximum 5 points" (670 answered, 64 true) and "rudy gobert games with maximum 2 points", both held in `scripts/ledger_held.json`'s `unclaimed`. "10 or fewer points" and "at most 5 points" (the comparison before the stat) read rightly. This is the road by which #410 (every reader compares a keyed line with `>=`) is live.
+- **User sees:** the opposite count or record, fluently.
+- **Next step:** `line.read_lines` reads the comparison where it follows the stat and "maximum|max of N"; the readers compare by the line's own `op` (#410), or the point refuses a comparison its shape does not say; until then an unread comparison word is a `Reading.defaulted` class, so nothing answers past it.
+- **Priority:** P1 - a fluent opposite answer on a common wording.
+- **Source:** ours.
+
 ### Several named stats outside the fixed line, or a sum beyond a log, are still not read: "stephen curry ts% and efg% this season" is refused "ask about one stat"
 - **Found:** 2026-10-23, the lead, measuring the feed's multi-stat questions (#540); **lane p6-stats fixed the rest** (merged after `e78e1770`): every named stat on a line, a log and a period log is read in the words' order and shown leading, a sum ("points + rebounds + assists") is a column on a log, the period floor and bounds read the named columns (the Giannis log answered: 439 first-half points over 37 games), and "pippen ppg, rpg apg for the bulls" reads Scottie Pippen (376 games, 19.6/6.9/5.4).
 - **Evidence:** what remains - several advanced stats together (TS%, eFG%, usage) are refused "ask about one stat" (`point._WHOLE_LINES[PLAYER_LINE]` lacks them and the season line's advanced reader reads one stat per Result); a sum on a line or a quarter ("lebron pts+reb+ast vs boston") is refused `measures_combined` (the season line has no PRA figure); a list on the by-quarter split reads its first stat only; "lebron pra game log" is the compiler's own sentence, not the log reader.
@@ -210,6 +218,30 @@ before that commit needs re-checking against the current warehouse.
 
 ## P2: misleading or incomplete
 
+### A relation word nothing reads answers a season comparison: "were lebron and kyrie teammates", "did kobe and shaq play together", "is lebron older than curry"
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 4.
+- **Evidence:** each reads `player_seasons/comparison/subject` with the relation word ("teammates", "together", "older") in `Reading.unread`; nothing refuses on it.
+- **User sees:** a 2026 comparison table (all dashes for two retired players) where a yes/no was asked.
+- **Next step:** a closed class of relation words in the lexicon's `MEANING_*` classes, refused by name as `Reading.defaulted` is; `unread_meaning.py` gains the class.
+- **Priority:** P2 - the table is visibly not the answer.
+- **Source:** ours.
+
+### "celtics all-time record vs eastern conference including playoffs since september 11th 2001" is refused as "a career span and a single season at once"
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 12.
+- **Evidence:** the date range "since september 11th 2001" is not read ("11th" is unread, held among the feed's unread numbers), so "all-time" and "2001" read as a contradiction.
+- **User sees:** a refusal naming a contradiction the question does not hold.
+- **Next step:** the cuts tagger reads "since <month> <ordinal> <year>" as a dated range; a career beside a since-date is the range.
+- **Priority:** P2 - a false cause.
+- **Source:** ours.
+
+### The first quarter's scoring leader answers the per-game leader where the single quarter's high was asked: "most points scored in the 1st quarter by a player this season"
+- **Found:** 2026-12-18, the feed sample's blind re-grade (FS387, `grades_R3.jsonl`).
+- **Evidence:** the answer ranks 1st-quarter points per game (Doncic, 12.0); the key reads the most in one first quarter (Bam Adebayo, 31 on 2026-03-10 vs WSH). Graded wrong by the blind grader; the wording admits both readings and the answer states which it took.
+- **User sees:** a per-game leader, labeled as such, where a single-quarter high is the likelier meaning.
+- **Next step:** decide the default for "most <stat> in the <period>" with no "per game" (the single game's high has a reader on whole games; a quarter's high has none), and offer the other as an alternative.
+- **Priority:** P2 - the scope is stated; the default is arguable.
+- **Source:** ours.
+
 ### "stats since 2014", "stats with the clippers", "nba stats" answer one combined line where the per-season rows were asked
 - **Found:** 2026-10-23, lane p6-rows (D24)
 - **Evidence:** the sample's FS096, FS126, FS282, FS378, FS400 are graded partial for "the season-by-season rows asked for are missing".
@@ -331,7 +363,7 @@ before that commit needs re-checking against the current warehouse.
 - **User sees:** nothing yet; once a keyed line under a number is read, "maxey record when he scores 10 or fewer points" would answer his 10+ point games. Since #325's reading half (2026-10-13, lane L's `sweep-L-325`) the reader keys a line under a number on a TEAM's record alone (`point._team_record_own_line`), the one reader that reads the comparison; a player's record keeps the line as a narrowing beside its keyed `>=`, as before.
 - **Next step:** read the keyed line whole (`threshold_line`) where a reader compares, as `compile_team_line` does, or refuse a comparison the shape does not say (a cause naming the line) - in the same change that first writes a keyed line other than `>=`, with a test per shape.
 - **Source:** ours.
-- **Priority:** P2 - latent: a wrong answer the moment a tagger keys a line under a number.
+- **Priority:** P2 - no longer latent (2026-12-18): the P1 entry "A line's comparison word after its stat..." is the road by which it answers wrong; fix the two together.
 - **GitHub:** #410
 
 ### A team's stat asked under a companion's line or presence answers the team's record: "how many fgm did the celtics make when tatum scored 30" answers the Celtics' record when Tatum had 30+ points
@@ -2080,6 +2112,22 @@ those were found.
 
 ## P3: refusal or gap
 
+### A second window on one question is dropped with nothing said: "luka points last 5 games and last 10 games" reads the last 5
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 11.
+- **Evidence:** one window is read; the second leaves no trace on the Reading or the answer.
+- **User sees:** half of what was asked, the half shown labeled.
+- **Next step:** refuse two windows by a cause, as two ends of a span are (`window.contradicting_ends`), or answer both.
+- **Priority:** P3.
+- **Source:** ours.
+
+### The subject reading still tokenizes for itself in eleven places
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 9.
+- **Evidence:** `subject.py:434, 491, 963, 972, 981, 999, 1035, 2304, 2310, 2395, 2420` (`NAME_PIECES.findall`, substring `low.find`, `.split()`); `parse.py:34` imports `entities._words`. AGENTS.md says the subject reading reads the parser's tokens, never a tokenizer of its own.
+- **User sees:** nothing; two tokenizers that disagree are how a claim lands off a word.
+- **Next step:** port each to `lexicon.Token.parts`, or say in AGENTS.md what stays and why.
+- **Priority:** P3.
+- **Source:** ours.
+
 ### A position group's log against a team reads the career or the current season by whether the model's position word is near one player's surname
 - **Found:** 2026-12-15, the lead, `live_parser34` against `live_parser33` (no reader code between them)
 - **Evidence:** "Centers stats game log vs kings" (F153) read the career at parser33 and the 2026 season at parser34, the model's reply the same (`names=['Centers']`). `parse.classify_span` filed "Centers" as a player while it was one edit from exactly one surname (Alec Peters); the 2026-27 pull added Lamar Peters, two near spellings are nobody's, and the span is dropped before `subject._filler_names` sees it. The career of decision D13 stood only while the span was among the model's players (`Subject.filler`), so the span of a question with no player in it turns on the players table.
@@ -3163,6 +3211,22 @@ those were found.
 - **GitHub:** #565
 
 ## P4: tooling, docs, low impact
+
+### The meaning harnesses hold no lists, and `grammar_rows.py` no longer runs
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 7.
+- **Evidence:** `~/association-research/stages/grammar_rows_dropped.py` holds no list, reads 2,695 questions (not 2,698) and reports 30 drops where `ROADMAP.md` says 26 (it skipped 582 readings until research `dfdcdbb`); `worded_declines.py` holds no list; `grammar_rows.py` binds the deleted `parse.parent_asked` (line 29), swallows exceptions (line 47) and reads the live `nba.duckdb` (line 16); `reader_pop.py:75` records an error without counting it (0 today); `unread_meaning.py` skips every four-digit year and has no class for a comparison word, a relation word or a name. AGENTS.md says each harness holds its list and fails on a question new to it.
+- **User sees:** nothing; a harness that cannot fail.
+- **Next step:** give each a held list and a non-zero exit on a raised reading, delete or port `grammar_rows.py`, and correct the 26.
+- **Priority:** P4 - tooling.
+- **Source:** ours.
+
+### `scripts/stage_snapshots.py run` asks the ollama server for its version and model list on every run
+- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 8: the reviewer's feed run reached ollama once during `live_parser35` (no generation; the run scored identically to parser34).
+- **Evidence:** `_ollama`, `scripts/stage_snapshots.py:104-117`, for the meta line.
+- **User sees:** nothing; a second ollama client beside a live run, which the one-caller rule forbids.
+- **Next step:** read the version without the server (the binary alone), or skip it under a flag the harnesses pass.
+- **Priority:** P4 - tooling.
+- **Source:** ours.
 
 ### `claims_ledger.py run` from a worktree with no `--db-path` writes nothing, and `report` then crashes on the missing file
 - **Found:** 2026-12-18, lane `p7-sweep`.
