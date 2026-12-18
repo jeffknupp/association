@@ -2871,6 +2871,15 @@ def question_derived_player(players: names.PlayerIndex, question: str, name: str
 
     .. versionadded:: 6.0.0
     """
+    nickname = PLAYER_NICKNAMES.get(name.strip().casefold())
+    if nickname is not None and nickname in nicknames_in(question):
+        # The nickname table goes first: a key the model copied ("shaq",
+        # "melo", "russ") is the player it names, never whoever holds it as
+        # a word of his own name - "shaq career rebounds" answered Shaq
+        # Buchanan's two games. A key the question does not hold is left to
+        # the checks below, as any name the model gave.
+        held = [entity for entity in find_players(players, nickname) if entity.name == nickname]
+        return held[0] if len(held) == 1 else None
     q_words = _words(question)
     name_words = [w for w in _words(name) if w]
     if not q_words or not name_words:
