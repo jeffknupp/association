@@ -51,7 +51,7 @@ from association.query.point import default_point
 from association.query.reading import PLAYER_RANKING, Claim, Companion, Line, Measure, PointShape, Reading, Subject, SubjectKind, Unsupported
 from association.query.span import claimed
 from association.query.subject import Subject as ReadSubject
-from association.query.subject import child_named, read_subject, settle_subject
+from association.query.subject import child_read, read_subject, settle_subject
 
 
 def _index(con: duckdb.DuckDBPyConnection | NameIndex) -> NameIndex:
@@ -83,16 +83,16 @@ def with_subject(con: duckdb.DuckDBPyConnection | NameIndex, question: str, rout
     """``route`` carrying who ``question`` is about, read as ``read_route``
     reads it - under no key, from the reading's own scope - and settled
     under the reading's key, or under the child the subject's shape names
-    for it (``subject.child_named``), which the reading then carries. The
+    for it (``subject.child_read``), which the reading then carries. The
     grammar's rules do not run here: a child they would decline stands."""
     if route.subject is not None:
         return route
     read = read_subject(_index(con), question, None, route.scope)
     # The child grammars read the lines as the lines tagger types them, as
     # the parser hands them (``parse.read_route``).
-    named = child_named(read, route.asked, lines_named(question).marked(question), original=question)
+    named = child_read(read, route.asked, lines_named(question).marked(question), original=question)[0]
     chosen, words = named if named is not None else (route.asked, None)
-    return replace(route, asked=chosen, subject=settle_subject(read, chosen, parent=route.asked, words=words))
+    return replace(route, asked=chosen, subject=settle_subject(read, chosen, words=words))
 
 
 def reading_of(con: duckdb.DuckDBPyConnection | NameIndex, question: str, route: Routed) -> Reading:
@@ -207,15 +207,11 @@ def staged(
     who: Subject | None = None,
     opponent: str | None = None,
     stat: str | None = None,
-    side: str | None = None,
-    shot_value: int | None = None,
-    fields: tuple[str, ...] = (),
 ) -> Staged:
     """The grammar's rules then the taggers over ``question``, under the key
     ``asked`` (``grammar.settle``, then ``parse._tagged``): who the subject
     reading hands the rules (``who``, the ``opponent``) and the companions,
-    typed, and the model's stat (a test's side, shot value and columns) the
-    measure tagger's context."""
+    typed, and the model's stat the measure tagger's context."""
     stat = stat if stat is not None and stat.strip() else None
     # The rules read the lines as the parser hands them: each number
     # marked, the typed lines beside it (parse._read_route_staged).
@@ -223,7 +219,7 @@ def staged(
     settled = grammar.settle(named_lines.numbered(question), asked, subject=who or Subject(), opponent=opponent, companions=companions, stat=stat, lines=named_lines)
     if settled.coach:
         return Staged(settled.asked, claims=claimed(list(settled.claims)))
-    scope, claims, _ = parse._tagged(question, settled, companions, lines=lines, side=side, shot_value=shot_value, fields=fields)
+    scope, claims, _ = parse._tagged(question, settled, companions, lines=lines)
     # What the rules read yields to a tagger's claim on the same words, as
     # the parser's own assembly has it (parse._asked_yields).
     others = [*(c for c in settled.claims if c.what != "asked"), *claims]

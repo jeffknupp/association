@@ -2631,9 +2631,9 @@ def measure_under(asked: PointShape | None, words: MeasureWords, context: Measur
         of_wins = words.losing is None
         if words.losing is not None:
             claims.append(Claim(words.losing.start(), words.losing.end(), "measure"))
-    side = _measure_side(asked, words, context, claims)
-    shot_value = _measure_shot_value(asked, words, context, claims)
-    beside = listed_beside or _measure_beside(asked, words, context, claims)
+    side = _measure_side(asked, words, claims)
+    shot_value = _measure_shot_value(asked, words, claims)
+    beside = listed_beside or _measure_beside(asked, words, claims)
     # One claim per stretch read: the grammar and a rule may read the same
     # words ("ts%" is the grammar's key and the advanced metric's word).
     distinct = tuple(dict.fromkeys(claim for claim in claims if claim.end > claim.start))
@@ -2957,39 +2957,32 @@ def _measure_rate(asked: PointShape | None, words: MeasureWords, key: str | None
     return key, unit
 
 
-def _measure_side(asked: PointShape | None, words: MeasureWords, context: MeasureContext, claims: list[Claim]) -> MeasureSide | None:
-    """The side of the ball a fingerprint asked for: the words first
-    (exactly one side named; both is the whole radar), the model's where
-    the words say nothing."""
+def _measure_side(asked: PointShape | None, words: MeasureWords, claims: list[Claim]) -> MeasureSide | None:
+    """The side of the ball a fingerprint asked for: exactly one side
+    named (both is the whole radar)."""
     if asked != NETPOINTS_FINGERPRINT:
         return None
     if len(words.sides) == 1:
         name, match = words.sides[0]
         claims.append(Claim(match.start(), match.end(), "measure"))
         return name  # type: ignore[return-value]
-    return context.side if context.side in ("offense", "defense", "total") else None  # type: ignore[return-value]
+    return None
 
 
-def _measure_shot_value(asked: PointShape | None, words: MeasureWords, context: MeasureContext, claims: list[Claim]) -> Literal[1, 2, 3] | None:
-    """Which shots a distance or a chart is about: the model's value where
-    it filed one, else exactly one value named ("twos and threes" is
-    neither); never beside "td3s", a triple-double the model read as a three."""
-    if asked not in _MEASURE_SHOT_VALUE or words.td3:
-        return None
-    if isinstance(context.shot_value, int) and not isinstance(context.shot_value, bool):
-        return context.shot_value  # type: ignore[return-value]
-    if len(words.shot_values) != 1:
+def _measure_shot_value(asked: PointShape | None, words: MeasureWords, claims: list[Claim]) -> Literal[1, 2, 3] | None:
+    """Which shots a distance or a chart is about: exactly one value named
+    ("twos and threes" is neither); never beside "td3s", a triple-double
+    the model read as a three."""
+    if asked not in _MEASURE_SHOT_VALUE or words.td3 or len(words.shot_values) != 1:
         return None
     value, match = words.shot_values[0]
     claims.append(Claim(match.start(), match.end(), "measure"))
     return value  # type: ignore[return-value]
 
 
-def _measure_beside(asked: PointShape | None, words: MeasureWords, context: MeasureContext, claims: list[Claim]) -> tuple[str, ...]:
-    """The columns a ranking asks to see beside its measure - a test's own
-    where it hands them, on any key - and the words' on a ranking alone."""
-    if context.fields:
-        return tuple(context.fields)
+def _measure_beside(asked: PointShape | None, words: MeasureWords, claims: list[Claim]) -> tuple[str, ...]:
+    """The columns a ranking asks to see beside its measure, on a ranking
+    alone."""
     if asked != PLAYER_RANKING:
         return ()
     fields, read = words.beside

@@ -599,10 +599,7 @@ class MeasureContext:
     argument): the model's
     key (``key``), CONTEXT the words may confirm and never the value's
     source where the words name one - and where they name none, the key
-    stands as it did, so no answer moves; the model's ``side`` and
-    ``shot_value`` where a test hands them (the normalizer files neither);
-    the columns a test hands beside a ranking (``fields``, kept as given
-    whatever the words ask, as the slot was); the stat the lines tagger read beside a line (``line_stat``: "scores
+    stands as it did, so no answer moves; the stat the lines tagger read beside a line (``line_stat``: "scores
     30" is points; one "N+ stat" pair under a count or a record is that
     word's column); whether a line is keyed (a record over one reads the
     games won or lost only where none is); and whether a game of ordering
@@ -612,9 +609,6 @@ class MeasureContext:
     """
 
     key: str | None = None
-    side: str | None = None
-    shot_value: int | None = None
-    fields: tuple[str, ...] = ()
     line_stat: str | None = None
     #: The characters the lines tagger claimed: a stat named inside one is
     #: the line's own ("15+ fga", a filter), never a stat a line or a log

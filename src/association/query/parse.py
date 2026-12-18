@@ -250,35 +250,21 @@ it by the subject reading.
 # take it as their context (grammar.settle).
 
 
-def parent_asked(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> PointShape | None:
+def parent_read(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> tuple[PointShape | None, lexicon.Spans]:
     """The parent :data:`PARENT_GRAMMAR` names for ``question`` read as a
     subject of ``kind`` - what the words ask, or ``None`` where no row names
     a shape (every kind's rows end in one that matches any words, so only a
     kind no row holds); ``companions`` says the reading found a player
     named beside the subject with a role, which the ``<kind>+companions``
     rows require ("when playing away" and "when he started" name nobody).
-    What the grammar read is claimed by the row that matched
-    (:func:`parent_read`): a row written as lookaheads reads the whole
-    question for the words it wants, and the words an earlier row was ruled
-    out by.
-
-    .. versionadded:: 6.0.0
-
-    .. versionchanged:: 6.0.0
-       Takes the grammar's text (:class:`~association.query.lexicon.GrammarText`)
-       as well as a plain question (Phase 4, step 6).
-    """
-    return parent_read(question, kind, companions)[0]
-
-
-def parent_read(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> tuple[PointShape | None, lexicon.Spans]:
-    """The parent :func:`parent_asked` names, with what the row that named
-    it read (:meth:`~association.query.lexicon.Words.matched`): its words,
-    never a wildcard's, a typed value's or a word whose absence ruled the
-    row in - and the words that ruled an earlier row out
+    Beside it, what the row that named it read
+    (:meth:`~association.query.lexicon.Words.matched`): its words, never a
+    wildcard's, a typed value's or a word whose absence ruled the row in -
+    and the words that ruled an earlier row out
     (:meth:`~association.query.lexicon.AllOf.blocked`).
 
     .. versionadded:: 7.0.0
+       Replaces ``parent_asked``, which returned the parent alone.
     """
     text = lexicon.GrammarText.of(question)
     blocked: list[tuple[int, int]] = []
@@ -826,9 +812,8 @@ def _read_route_once(index: names.NameIndex, question: str, names: list[str] | N
     period_lines: tuple[Line, ...] = ()
     period_claims: tuple[Claim, ...] = ()
     if in_period is not None:
-        claim = in_period[1]
-        question = question[: claim.start] + " " * (claim.end - claim.start) + question[claim.end :]
-        period_lines, period_claims = (in_period[0],), (claim,)
+        period_lines, period_claims = (in_period[0],), (in_period[1],)
+        question = _blanked(question, period_claims)
     # A ranking's qualifier as stated ("minimum 100 games played", "with at
     # least 1000 fg attempted") is read here and blanked the same way: left
     # in, its number is a season to the span ("minimum 2000 attempts") and
@@ -881,7 +866,7 @@ def _read_route_once(index: names.NameIndex, question: str, names: list[str] | N
     decisions = (*decisions, *tagger_decisions)
     # The one reading, settled under the key the words end with: what the
     # parser's last step and everything after it answer from.
-    settled = settle_subject(read, final, parent=parent, words=words)
+    settled = settle_subject(read, final, words=words)
     # The companions' phrases are the subject reading's claims, the line in
     # a quarter the parser's; the rules' and the taggers' read first.
     # What the grammars and the rules read yields to what a tagger or the
@@ -958,7 +943,7 @@ def grammar_text(
     opponent: str | None = None,
     conditions: tuple[Companion, ...] = (),
 ) -> lexicon.GrammarText:
-    """``question`` as the parent grammar reads it (:func:`parent_asked`):
+    """``question`` as the parent grammar reads it (:func:`parent_read`):
     each line's number the lines tagger read (``lines``,
     :meth:`~association.query.line.LinesNamed.numbered`), the opponent with
     its versus word (``opponent_at``, by the word that leads it), each
@@ -993,7 +978,7 @@ def _read_route_staged(
 ) -> tuple[Asked, tuple[Decision, ...], str | None, tuple[Claim, ...]]:
     """The grammar's rules (:func:`~association.query.grammar.settle`), run
     ONCE: under the child the subject's shape and the question's words name
-    for ``parent`` (:func:`~association.query.subject.child_named` - a count
+    for ``parent`` (:func:`~association.query.subject.child_read` - a count
     of 30+ point games under a game log, a history over the past 4 seasons
     under a player's line, a team's record under a companion's line), or
     under the parent itself. The rules may decline a child (a count with no
@@ -1041,7 +1026,11 @@ def _read_route_staged(
 
 
 def _why_named(child: PointShape, words: str | None) -> str:
-    """The reason a child stands, as :attr:`~association.query.subject.Subject.asked_reason` says it."""
+    """The reason a child stands, as the parser's decision says it: the
+    words that name it, or - the one other way
+    :func:`~association.query.subject.child_read` names one, and the only
+    one that names no words - a team's record in the games a companion
+    reached a line."""
     return f"the words {words!r} name {key_path(child)}" if words is not None else "a team's record in the games a player named beside it reached a line"
 
 
@@ -1051,9 +1040,6 @@ def _tagged(
     companions: tuple[Companion, ...],
     *,
     lines: tuple[Line, ...] = (),
-    side: str | None = None,
-    shot_value: int | None = None,
-    fields: tuple[str, ...] = (),
     minimum: tuple[MinimumRead, str] | None = None,
     phrases: tuple[tuple[int, int, str], ...] = (),
     inactive: bool = False,
@@ -1071,9 +1057,7 @@ def _tagged(
     keep a pair inside a reached companion's phrase off the subject's
     lines, :func:`_reached_spans`);
     ``lines`` the lines read before the rules (a line in a quarter, whose
-    words the parser blanks), which join the tagger's; ``side``,
-    ``shot_value`` and ``fields`` a test's model-era context for the measure
-    (the normalizer files none). A ranking's stated qualifier
+    words the parser blanks), which join the tagger's. A ranking's stated qualifier
     (:func:`~association.query.window.read_minimum`) is read first and its
     words blanked out of what every other tagger reads ("minimum 2000
     attempts" is no season, its "attempts" no measure); ``minimum`` is that
@@ -1101,14 +1085,17 @@ def _tagged(
     beside_line = any(c.line is not None for c in companions)
     reached = _reached_spans(settled, companions, phrases)
     read = lines_under(asked, read_lines(question), beside_line=beside_line, reached=reached)
-    measure_context = _tagged_measure_context(settled, question, read, side=side, shot_value=shot_value, fields=fields)
+    measure_context = _tagged_measure_context(settled, question, read)
     measure = measure_under(asked, read_measure(question), measure_context)
     period = period_under(asked, read_period(question))
     cuts_context = CutsContext(opponent=settled.opponent, without=absent(companions), inactive=inactive)
     cuts = cuts_under(asked, read_cuts(question, cuts_context), split=split.split)
     window_context = WindowContext(boolean_stat=measure.measure is not None and measure.measure.key in BOOLEAN_KEYS)
 
-    window = window_under(asked, read_window(_tagged_window_words(question, asked, cuts_context, split.split), window_context))
+    # A situation nothing reads is no other family's value, so its words are
+    # blanked for the window ("vs top 3 teams" is no window of the last 3
+    # games, ISSUES.md #400).
+    window = window_under(asked, read_window(_blanked(question, cuts.unread_situation()), window_context))
     # A team's players ranked by their games ("least games played with lakers"): the franchise's.
     franchise_games = bool(settled.subject.teams) and settled.subject.player is None and measure.measure is not None and measure.measure.key == "games_played"
     implied = _SpanImplied.of(companions, cuts, kept.minimum, inactive=inactive, teams=settled.subject.teams, yes_no_stat=window_context.boolean_stat, franchise_games=franchise_games)
@@ -1170,26 +1157,15 @@ def _tagged_decisions(span: SpanRead, question: str, scope: Reading) -> tuple[De
     return tuple(found)
 
 
-def _tagged_window_words(question: str, asked: PointShape | None, context: CutsContext, split: str | None) -> str:
-    """``question`` as the window tagger reads it: a situation nothing reads
-    is no other family's value, so its words are blanked ("vs top 3 teams"
-    is no window of the last 3 games, ISSUES.md #400)."""
-    return _blanked(question, cuts_under(asked, read_cuts(question, context), split=split).unread_situation())
-
-
-def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, side: str | None, shot_value: int | None, fields: tuple[str, ...]) -> MeasureContext:
+def _tagged_measure_context(settled: Asked, question: str, read: LinesRead) -> MeasureContext:
     """What the measure tagger reads beside the words
     (:class:`~association.query.measure.MeasureContext`): the settled key,
-    the measure key the rules read (the words' over the model's; a test's
-    side, shot value and columns beside it), the stat the lines tagger read
+    the measure key the rules read (the words' over the model's), the stat the lines tagger read
     beside a line, the characters it read and whether a line is keyed, and
     whether a game of ordering was named."""
     stat = settled.stat
     return MeasureContext(
         key=stat if isinstance(stat, str) and stat.strip() else None,
-        side=side,
-        shot_value=shot_value if isinstance(shot_value, int) and not isinstance(shot_value, bool) else None,
-        fields=tuple(fields),
         line_stat=read.stat,
         line_claims=tuple((claim.start, claim.end) for claim in read.claims),
         keyed_line=any(line.keyed for line in read.lines),

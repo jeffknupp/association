@@ -402,13 +402,21 @@ def matched_spans(gapped: re.Pattern[str], string: str, start: int) -> Spans:
     ones each positive lookahead in it read, less every wildcard's - "record
     when he scored 30+" reads "record" and "when" and none of the words a
     ``.*`` crossed between them. A wildcard is no word the pattern read; a
-    lookahead is (written as one, a row reads its words anywhere).
+    lookahead is (written as one, a row reads its words anywhere). Every
+    caller hands the start of a match of the pattern ``gapped`` was built
+    from, where the rewrite matches too (it only names groups): no match
+    there is a rewrite that changed what the pattern reads, and raises
+    rather than claiming nothing.
 
     .. versionadded:: 7.0.0
+
+    .. versionchanged:: 7.0.0
+       Raises :class:`ValueError` where ``gapped`` does not match at
+       ``start``; it returned no spans.
     """
     found = gapped.match(string, start)
     if found is None:
-        return ()
+        raise ValueError(f"the rewritten pattern {gapped.pattern!r} does not match {string!r} at {start}")
     # Each stretch - the match, each lookahead - less its own wildcards: a
     # lookahead's ".*" crosses words another lookahead read.
     stretches = {"m": set(range(found.start(), found.end()))}
@@ -568,7 +576,11 @@ class Words:
             return None
         out: list[tuple[int, int]] = []
         for part in unwanted:
-            out.extend(matched_spans(_gapped_pattern(re.compile(part, self.pattern.flags)), text.text, 0))
+            # Each negative lookahead that fails the row, read where it
+            # holds: one that does not hold read nothing.
+            pattern = re.compile(part, self.pattern.flags)
+            if pattern.match(text.text) is not None:
+                out.extend(matched_spans(_gapped_pattern(pattern), text.text, 0))
         return tuple(sorted(out)) or None
 
 
@@ -4259,7 +4271,7 @@ naming the wrong cause.
 # possessives ("kobe bryant's", "Jaden mcdaniel's", "steve adam's") gave a
 # bare surname matching four players each, and "bryant" does not even include
 # Kobe. Which word may lead is decided by the reader
-# (``subject.subject_named_in``) against NOT_A_SUBJECT.
+# (``subject.subject_named_read``) against NOT_A_SUBJECT.
 #
 # "had"/"has" is a subject position too, and a bare one - SUBJECT_OF_HAVE
 # requires a leading "does/did/has/have", so "sixers record when maxey had 10+
