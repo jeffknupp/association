@@ -119,6 +119,19 @@ def parse_schedule_event_ids(data: JSON | None) -> list[str]:
     return [e.get("id") for e in data.get("events") or [] if e.get("id")]
 
 
+def parse_schedule_tips(data: JSON | None) -> dict[str, str]:
+    """Each scheduled game's tip time as ESPN states it (a UTC stamp, ``2027-01-16T17:30Z``), by game id.
+
+    A game with no stamp is left out, so a caller that skips games not yet
+    tipped still asks for it.
+
+    .. versionadded:: 7.0.0
+    """
+    if not data:
+        return {}
+    return {e["id"]: e["date"] for e in data.get("events") or [] if e.get("id") and e.get("date")}
+
+
 def parse_scoreboard_events(data: JSON | None) -> list[tuple[str, int, int]]:
     """``(event_id, season, season_type)`` for every game on one scoreboard date.
 

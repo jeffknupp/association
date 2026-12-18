@@ -292,9 +292,33 @@ def test_a_second_pull_says_which_scheduled_games_it_asks_for(tmp_path: Path, ca
     assert pipeline._games_to_ask(["100", "101", "102"], 2024, 2) == ["102"]
     with caplog.at_level("INFO", logger="association.fetch.pipeline"):
         pipeline._run_season_type(2024, 2, pipeline.team_ids())
-    assert "2024 type 2: 3 scheduled games - 2 on disk or settled (no request), 1 to ask, one summary request each -> games, player_box_stats, team_box_stats" in caplog.text
+    assert "2024 type 2: 3 scheduled games - 2 on disk or settled and 0 not yet tipped (no request), 1 to ask, one summary request each -> games, player_box_stats, team_box_stats" in caplog.text
     pipeline.force = True
     assert pipeline._games_to_ask(["100", "101", "102"], 2024, 2) == ["100", "101", "102"]
+
+
+def test_a_game_the_schedule_dates_after_now_is_not_asked_for(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """A game not yet tipped has no summary: the pull makes no request for it
+    (an in-progress season cost one per unplayed game, every pull), asks for the
+    one already tipped and the ones whose time the schedule does not give or
+    nothing reads, leaves the season open, and asks for every game under ``--force``."""
+    schedule = {"events": [{"id": "100", "date": "2001-01-01T00:00Z"}, {"id": "101", "date": "2999-01-01T00:00Z"}, {"id": "102"}, {"id": "103", "date": "soon"}]}
+    asked: list[str] = []
+
+    def summary(params: dict[str, str]) -> dict:
+        asked.append(params["event"])
+        return _game_summary(params["event"], completed=True)
+
+    pipeline = Pipeline(FakeClient({TEAMS_URL: _teams_response(1), _schedule_url("1"): schedule, SUMMARY_URL: summary}), tmp_path)
+    pipeline.fetch_teams()
+    with caplog.at_level("INFO", logger="association.fetch.pipeline"):
+        pipeline._run_season_type(2024, 2, pipeline.team_ids())
+
+    assert sorted(asked) == ["100", "102", "103"]
+    assert "4 scheduled games - 0 on disk or settled and 1 not yet tipped (no request), 3 to ask" in caplog.text
+    assert not storage.is_complete(pipeline._complete_marker(2024, 2))
+    pipeline.force = True
+    assert pipeline._games_to_ask(["100", "101", "102", "103"], 2024, 2) == ["100", "101", "102", "103"]
 
 
 def test_run_season_type_not_marked_complete_when_game_still_pending(tmp_path: Path) -> None:

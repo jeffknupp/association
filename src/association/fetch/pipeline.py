@@ -11,7 +11,9 @@ import threading
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC
 from datetime import date as _date
+from datetime import datetime as _datetime
 from datetime import timedelta as _timedelta
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
@@ -173,6 +175,8 @@ class Pipeline:
         # not, and one lock for both is simpler than reasoning about which is.
         self._state_lock = threading.Lock()
         self.written: set[str] = set()
+        #: Each scheduled game's tip time as its team's schedule stated it on this pull (:meth:`event_ids_for`), by game id.
+        self._tips: dict[str, str] = {}
         """Warehouse tables this run actually wrote a Parquet file for.
 
         The warehouse is rebuilt per table from the whole Parquet tree, which
@@ -328,6 +332,7 @@ class Pipeline:
                 params={"season": season, "seasontype": season_type},
             )
             ids.update(parse.parse_schedule_event_ids(data))
+            self._tips.update(parse.parse_schedule_tips(data))
         return sorted(ids, key=int)
 
     def _scoreboard_event_ids(self, season: int, known: set[str]) -> set[str]:
@@ -469,29 +474,48 @@ class Pipeline:
 
         A schedule lists every game of the season, played or not: a game on
         disk, or one settled as never played, costs no request
-        (:meth:`fetch_game` skips it the same way), and a game not yet played
-        costs one request per pull and writes nothing. The bar would otherwise
-        count all of them as "games" being downloaded.
+        (:meth:`fetch_game` skips it the same way), and neither does a game the
+        schedule dates after now (:meth:`_tips_later`): asking for it cost a
+        request per pull, some 800 of them early in a season, to learn it had
+        not been played. Under ``--force`` every game is asked for.
         """
         if self.force:
             log.info("%s type %s: %d scheduled games, all asked again (--force), one summary request each -> %s", season, season_type, len(event_ids), self._game_tables())
             return event_ids
-        held = [
-            e
-            for e in event_ids
-            if storage.exists(self._p("games", f"season={season}", f"season_type={season_type}", f"event_{e}.parquet")) or storage.is_complete(self._resolved_marker(season, season_type, e))
-        ]
-        to_ask = sorted(set(event_ids) - set(held), key=event_ids.index)
+        games_dir = self._p("games", f"season={season}", f"season_type={season_type}")
+        held = {e for e in event_ids if storage.exists(games_dir / f"event_{e}.parquet") or storage.is_complete(self._resolved_marker(season, season_type, e))}
+        ahead = {e for e in set(event_ids) - held if self._tips_later(e)}
+        to_ask = [e for e in event_ids if e not in held and e not in ahead]
         log.info(
-            "%s type %s: %d scheduled games - %d on disk or settled (no request), %d to ask, one summary request each -> %s; a game not yet played writes nothing and is asked again next pull",
+            "%s type %s: %d scheduled games - %d on disk or settled and %d not yet tipped (no request), %d to ask, one summary request each -> %s",
             season,
             season_type,
             len(event_ids),
             len(held),
+            len(ahead),
             len(to_ask),
             self._game_tables(),
         )
         return to_ask
+
+    def _tips_later(self, event_id: str) -> bool:
+        """Whether the schedule dates this game after now: it has no summary to ask for yet.
+
+        Read from the tip time the schedule itself states, fetched on this
+        same pull, so a game moved earlier is seen as moved. A game with no
+        stamp, or one nothing here can read, is asked for as before; so is a
+        game that has tipped and not finished, which writes nothing.
+        """
+        stamp = self._tips.get(event_id)
+        if not stamp:
+            return False
+        try:
+            tip = _datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if tip.tzinfo is None:
+            tip = tip.replace(tzinfo=UTC)
+        return tip > _datetime.now(UTC)
 
     def _cache_player_bio(self, athlete_id: str, bio: dict) -> None:
         path = self._p("players", f"athlete_{athlete_id}.parquet")
