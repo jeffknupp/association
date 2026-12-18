@@ -819,7 +819,11 @@ def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -
     characters each companion was read from: the keyword, the names and the
     role's words ("without Tatum and Brown", "when maxey scores 20+ points",
     "vs lebron") - what the subject reading claims (contract 2), and inside
-    which the lines tagger reads no line.
+    which the lines tagger reads no line. No word outside a phrase is the
+    companion reading's to claim, so a word whose presence makes it read
+    LESS - "4 ft" after "when Mitchell Robinson shoots", which no role
+    reads - stays unread, and says so. The phrases whole, with the role
+    each read, come third (:attr:`Subject.companion_phrases`).
 
     .. versionadded:: 6.0.0
     """
@@ -1574,7 +1578,7 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     spellings = _spellings(index.players, question, words, routed)
     players = _merge_names([spellings.get(r, r) for r in routed], named)
     unrouted = _unrouted_companions(index, question, players, scope)
-    conditions, claims, phrases = _read_subject_conditions(question, (*players, *unrouted), scope)
+    conditions, claims, phrases = _conditions_read(question, (*players, *unrouted), scope)
     companions = tuple(dict.fromkeys(c.player for c in conditions))
     players = tuple(p for p in players if p not in companions)
     if _read_subject_alone(players, teams_here, conditions, scope) and position is None:
@@ -1678,19 +1682,6 @@ def _read_subject_own_team(
         return None
     beside = _team_beside_player(teams, question, words, players[0], season, opponent)
     return beside[0].name if beside is not None else None
-
-
-def _read_subject_conditions(question: str, beside: tuple[str, ...], scope: Filtered) -> tuple[tuple[Companion, ...], tuple[Claim, ...], tuple[tuple[int, int, str], ...]]:
-    """The companions beside the subject (:func:`_conditions_read`) with
-    what each phrase read - its keyword, its names and its role's words,
-    "when both Embiid and Paul George played" - claimed as it stands, and
-    the words of a compare verb that keeps a "with" off a companion; the
-    phrases whole, with the role each read, come third
-    (:attr:`Subject.companion_phrases`). No word outside a phrase is the
-    companion reading's to claim, so a word whose presence makes it read
-    LESS - "4 ft" after "when Mitchell Robinson shoots", which no role
-    reads - stays unread, and says so."""
-    return _conditions_read(question, beside, scope)
 
 
 def _read_subject_season_claims(question: str) -> tuple[Claim, ...]:
