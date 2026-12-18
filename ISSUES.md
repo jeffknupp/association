@@ -53,6 +53,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a given-name word in a NAME POSITION only (after a versus word or "and" beside a read player) is kept as typed and asked about; nowhere else.
 - **Priority:** P1 - fluent, about half the question.
 - **Source:** ours.
+- **GitHub:** #588
 
 ### A named player not on record beside one who is answers the other alone: "larry bird vs hakeem stats" answers Hakeem
 - **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
@@ -61,6 +62,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** `lexicon.NAMES_NOT_ON_RECORD` entries for the pre-1994 names the feed asks, and a two-word run after a versus word that names nobody is refused by name (`parse._slots_from_names_unknown` reads only what the model copied).
 - **Priority:** P1 - fluent, about half the question.
 - **Source:** ours.
+- **GitHub:** #589
 
 ### A line's comparison word after its stat, or "maximum", is read as "N or more": "stephen curry games with 10 points or fewer" counts his 10+ point games
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 1; the first case re-run by the lead on `5e9d1db0`, frozen warehouse.
@@ -242,6 +244,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a span of two words where one is a whole word of player A and the other of nobody near A is asked about, or the pair is read as a near spelling of one name (Tyrese Maxey) before either word alone.
 - **Priority:** P2 - the heading names the player read.
 - **Source:** ours.
+- **GitHub:** #590
 
 ### "compare kobe and shaq" compares their 2026 seasons: a table of dashes
 - **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
@@ -250,6 +253,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a comparison of players none of whom played the latest season reads their careers, as an inactive player's line does (`span.IMPLIED_CAREERS`).
 - **Priority:** P2 - visibly empty.
 - **Source:** ours.
+- **GitHub:** #591
 
 ### A relation word nothing reads answers a season comparison: "were lebron and kyrie teammates", "did kobe and shaq play together", "is lebron older than curry"
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 4.
