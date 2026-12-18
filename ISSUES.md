@@ -53,6 +53,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** `line.read_lines` reads the comparison where it follows the stat and "maximum|max of N"; the readers compare by the line's own `op` (#410), or the point refuses a comparison its shape does not say; until then an unread comparison word is a `Reading.defaulted` class, so nothing answers past it.
 - **Priority:** P1 - a fluent opposite answer on a common wording.
 - **Source:** ours.
+- **GitHub:** #580
 
 ### Several named stats outside the fixed line, or a sum beyond a log, are still not read: "stephen curry ts% and efg% this season" is refused "ask about one stat"
 - **Found:** 2026-10-23, the lead, measuring the feed's multi-stat questions (#540); **lane p6-stats fixed the rest** (merged after `e78e1770`): every named stat on a line, a log and a period log is read in the words' order and shown leading, a sum ("points + rebounds + assists") is a column on a log, the period floor and bounds read the named columns (the Giannis log answered: 439 first-half points over 37 games), and "pippen ppg, rpg apg for the bulls" reads Scottie Pippen (376 games, 19.6/6.9/5.4).
@@ -225,6 +226,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a closed class of relation words in the lexicon's `MEANING_*` classes, refused by name as `Reading.defaulted` is; `unread_meaning.py` gains the class.
 - **Priority:** P2 - the table is visibly not the answer.
 - **Source:** ours.
+- **GitHub:** #581
 
 ### "celtics all-time record vs eastern conference including playoffs since september 11th 2001" is refused as "a career span and a single season at once"
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 12.
@@ -233,6 +235,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** the cuts tagger reads "since <month> <ordinal> <year>" as a dated range; a career beside a since-date is the range.
 - **Priority:** P2 - a false cause.
 - **Source:** ours.
+- **GitHub:** #582
 
 ### The first quarter's scoring leader answers the per-game leader where the single quarter's high was asked: "most points scored in the 1st quarter by a player this season"
 - **Found:** 2026-12-18, the feed sample's blind re-grade (FS387, `grades_R3.jsonl`).
@@ -241,6 +244,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** decide the default for "most <stat> in the <period>" with no "per game" (the single game's high has a reader on whole games; a quarter's high has none), and offer the other as an alternative.
 - **Priority:** P2 - the scope is stated; the default is arguable.
 - **Source:** ours.
+- **GitHub:** #583
 
 ### "stats since 2014", "stats with the clippers", "nba stats" answer one combined line where the per-season rows were asked
 - **Found:** 2026-10-23, lane p6-rows (D24)
@@ -2119,6 +2123,7 @@ those were found.
 - **Next step:** refuse two windows by a cause, as two ends of a span are (`window.contradicting_ends`), or answer both.
 - **Priority:** P3.
 - **Source:** ours.
+- **GitHub:** #584
 
 ### The subject reading still tokenizes for itself in eleven places
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 9.
@@ -2127,6 +2132,7 @@ those were found.
 - **Next step:** port each to `lexicon.Token.parts`, or say in AGENTS.md what stays and why.
 - **Priority:** P3.
 - **Source:** ours.
+- **GitHub:** #585
 
 ### A position group's log against a team reads the career or the current season by whether the model's position word is near one player's surname
 - **Found:** 2026-12-15, the lead, `live_parser34` against `live_parser33` (no reader code between them)
@@ -3219,6 +3225,7 @@ those were found.
 - **Next step:** give each a held list and a non-zero exit on a raised reading, delete or port `grammar_rows.py`, and correct the 26.
 - **Priority:** P4 - tooling.
 - **Source:** ours.
+- **GitHub:** #586
 
 ### `scripts/stage_snapshots.py run` asks the ollama server for its version and model list on every run
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 8: the reviewer's feed run reached ollama once during `live_parser35` (no generation; the run scored identically to parser34).
@@ -3227,6 +3234,7 @@ those were found.
 - **Next step:** read the version without the server (the binary alone), or skip it under a flag the harnesses pass.
 - **Priority:** P4 - tooling.
 - **Source:** ours.
+- **GitHub:** #587
 
 ### `claims_ledger.py run` from a worktree with no `--db-path` writes nothing, and `report` then crashes on the missing file
 - **Found:** 2026-12-18, lane `p7-sweep`.
