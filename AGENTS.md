@@ -649,7 +649,8 @@ for what follows, the third the one first got wrong:
   word of one player on record ("kareem abdul jabbar" and Kareem Rush), is
   read whole first (`lexicon.NAMES_NOT_ON_RECORD`), so no namesake answers.
   A name two or more players share - a surname of each ("wiggins"), or a
-  run of their names' words in order ("jabari smith", "porter jr") - that
+  run of their names' words in order that is none of them's whole name
+  ("porter jr") - that
   the first reading leaves in `Reading.unread` beside the names it did read
   is read once more, kept as typed where it stands (`parse._read_route_shared`,
   `subject.players_shared_in`, under `_question_players_shared`'s guards: no

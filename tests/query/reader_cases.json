@@ -100447,21 +100447,20 @@
  },
  {
   "name": "a_surname_two_players_share_beside_a_named_player_is_kept_as_typed#3",
-  "why": "Words of two players' names in their own order are a name, whatever each word is alone (\"smith\" is an ordinary word): \"giannis vs jabari smith\" read Giannis alone.",
+  "why": "A run that is one player's whole name is not read as a shared name: \"jabari smith\" is the father's, which the entity index would read as him where the son was meant - so it stays dropped here (the gap is reported, not guessed).",
   "question": "giannis vs jabari smith",
   "names": [],
   "stat": "",
   "expected": {
    "asked": {
-    "relation": "player_games",
-    "shape": "comparison",
-    "by": "met"
+    "relation": "player_seasons",
+    "shape": "scalar",
+    "by": "line"
    },
    "who": {
-    "kind": "pair",
+    "kind": "player",
     "players": [
-     "Giannis Antetokounmpo",
-     "jabari smith"
+     "Giannis Antetokounmpo"
     ],
     "teams": [],
     "position": null
@@ -100483,7 +100482,7 @@
     "season": null,
     "season_type": 2,
     "both": false,
-    "career": true,
+    "career": false,
     "since": null,
     "until": null
    },
@@ -100497,12 +100496,14 @@
     "by": null
    },
    "minimum": null,
-   "unread": [],
+   "unread": [
+    "jabari",
+    "smith"
+   ],
    "subject": {
-    "kind": "pair",
+    "kind": "player",
     "players": [
-     "Giannis Antetokounmpo",
-     "jabari smith"
+     "Giannis Antetokounmpo"
     ],
     "teams": [],
     "position": null,
@@ -100512,9 +100513,9 @@
     "invented": [],
     "named_season": null,
     "asked": {
-     "relation": "player_games",
-     "shape": "comparison",
-     "by": "met"
+     "relation": "player_seasons",
+     "shape": "scalar",
+     "by": "line"
     },
     "conditions": [],
     "filler": []
@@ -100525,64 +100526,84 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "pair",
-     "reason": "question names players ['Giannis Antetokounmpo', 'jabari smith']"
+     "after": "player",
+     "reason": "question names players ['Giannis Antetokounmpo']"
     },
     {
      "stage": "subject",
      "field": "players",
      "before": null,
      "after": [
-      "Giannis Antetokounmpo",
-      "jabari smith"
+      "Giannis Antetokounmpo"
      ],
      "reason": "from the question's own words"
-    },
-    {
-     "stage": "parser",
-     "field": "span",
-     "before": null,
-     "after": "career",
-     "reason": "no season named, and the words imply the career (decision D13)"
     }
    ],
    "point": {
     "relation": "player",
-    "on": "player_games",
-    "shape": "comparison",
-    "by": "met",
-    "measures": [],
+    "on": "player_seasons",
+    "shape": "scalar",
+    "by": "line",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
     "group": "none",
     "predicates": [],
     "order": "date",
     "direction": "desc",
     "limit": null,
     "minimum_games": null,
-    "available": {
-     "table": "player_box_stats"
-    },
-    "subject_span": {
-     "season": null,
-     "season_type": 2,
-     "both": false,
-     "career": true,
-     "since": null,
-     "until": null
-    }
+    "available": null,
+    "subject_span": null
    },
    "point_verdict": "read",
    "alternatives": [
     {
      "kind": "span",
      "span": {
-      "season": 2026,
+      "season": null,
       "season_type": 2,
       "both": false,
-      "career": false,
+      "career": true,
       "since": null,
       "until": null
      },
-     "question": "giannis vs jabari smith in 2026"
+     "question": "giannis vs jabari smith over his career"
     },
     {
      "kind": "season_type",
@@ -100590,7 +100611,7 @@
       "season": null,
       "season_type": 2,
       "both": true,
-      "career": true,
+      "career": false,
       "since": null,
       "until": null
      },

@@ -558,8 +558,8 @@ def players_shared_in(index: names.NameIndex, question: str, unread: frozenset[s
     """The names, as typed, that two or more players share and whose every
     word is one of ``unread`` - the content words a reading of ``question``
     left unread, folded, possessive off (``parse._read_route_shared``) - in
-    the question's order: a run of words in a name's own order ("jabari
-    smith", "porter jr"; :func:`_question_players_shared_runs`), else one
+    the question's order: a run of words in a name's own order ("porter
+    jr"; :func:`_question_players_shared_runs`), else one
     surname :func:`_question_players_shared` would read alone ("wiggins",
     "brunson"; the same guards: four letters or more, no ordinary word, no
     team's word, a surname of every player it names, not set aside by a
@@ -609,13 +609,17 @@ def _question_players_placed(words: list[tuple[str, int, int]], named: list[str]
 
 def _question_players_shared_runs(players: names.PlayerIndex, words: list[str], whole: set[str]) -> list[str]:
     """Each run of two words or more, as typed, that is words of two or more
-    players' names in their own order and of no one player's alone - "jabari
-    smith" (Jabari Smith and Jabari Smith Jr.), "porter jr", "glen rice" - and
-    holds no word of a name read already (``whole``). A run in a name's order
+    players' names in their own order and of no one player's alone - "porter
+    jr" (Craig, Kevin, Michael and Otto Porter Jr.) - and holds no word of a name read already (``whole``). A run in a name's order
     is a name whatever its words are alone ("smith", "porter" and "rice" are
     ordinary words; :func:`_question_players_in_full`), so no dictionary
     guard; no word of the run is a word that ends a name or one of a closed
-    class (:func:`_classed`), and one is three letters or more."""
+    class (:func:`_classed`), and one is three letters or more. Not a run
+    that is one of them's whole name ("jaren jackson", "gary payton"): the
+    entity index reads a name given in full as its owner wherever he has
+    numbers (``entities._named_in_full``), and the feed sample's key reads
+    "jaren jackson per career" as Jaren Jackson Jr. - kept, the refusal
+    became the father's career, a fluent answer about somebody else."""
     found: list[str] = []
     at = 0
     while at < len(words):
@@ -624,7 +628,8 @@ def _question_players_shared_runs(players: names.PlayerIndex, words: list[str], 
             folded = [w.casefold() for w in span]
             if any(w in whole or w in lexicon.NAME_STOPWORDS or w in lexicon.CONTENT_STOPWORDS or _classed(w) for w in folded) or all(len(w) < 3 for w in folded):
                 continue
-            if len(_question_players_shared_in_order(players, folded)) >= 2:
+            sharing = _question_players_shared_in_order(players, folded)
+            if len(sharing) >= 2 and not any([w.casefold() for w in _words(names.initials_joined(entity.name))] == folded for entity in sharing):
                 found.append(" ".join(span))
                 at += size
                 break

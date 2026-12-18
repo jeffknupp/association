@@ -1613,10 +1613,12 @@ def test_a_surname_two_players_share_is_read_beside_another_name(namesakes: duck
 
 def test_a_run_of_words_two_players_names_hold_in_order_is_read_as_typed(namesakes: duckdb.DuckDBPyConnection) -> None:
     """A run in a name's own order is a name whatever its words are alone:
-    "jabari smith" (Jabari Smith, Jabari Smith Jr.) beside Giannis, "porter
-    jr" after "with"."""
-    assert _parsed(namesakes, "giannis vs jabari smith", [], "").who.players == ("Giannis Antetokounmpo", "jabari smith")
+    "porter jr" after "with" (Michael and Kevin Porter Jr.). Not a run that
+    is one of them's whole name - "jabari smith" is the father's, which the
+    entity index would read as him where the son was meant (the feed
+    sample's key reads "jaren jackson per career" as the son)."""
     assert [c.player for c in _parsed(namesakes, "lebron stats with porter jr", [], "").companions] == ["porter jr"]
+    assert _parsed(namesakes, "giannis vs jabari smith", [], "").who.players == ("Giannis Antetokounmpo",)
 
 
 def test_an_ordinary_word_or_a_word_a_tagger_reads_is_no_shared_name(namesakes: duckdb.DuckDBPyConnection) -> None:
