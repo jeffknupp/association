@@ -101151,5 +101151,1247 @@
     }
    }
   }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#1",
+  "why": "Two full names the model copied that share a word are two players, never one: question_supports reads any one shared word as the same person, so \"compare anthony davis and anthony edwards\" answered Davis's season line alone.",
+  "question": "compare anthony davis and anthony edwards",
+  "names": [
+   "anthony davis",
+   "anthony edwards"
+  ],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "comparison",
+    "by": "subject"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Anthony Davis",
+     "anthony edwards"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "compare"
+   ],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Anthony Davis",
+     "anthony edwards"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "comparison",
+     "by": "subject"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Anthony Davis', 'Anthony Edwards']; model players the question supports ['anthony davis', 'anthony edwards']; question spells 'anthony davis' as 'Anthony Davis'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Anthony Davis",
+      "anthony edwards"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_seasons",
+    "shape": "comparison",
+    "by": "subject",
+    "measures": [],
+    "group": "player",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "compare anthony davis and anthony edwards of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "compare anthony davis and anthony edwards including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#2",
+  "why": "A shared surname: two Browns, met in their games.",
+  "question": "jaylen brown vs bruce brown",
+  "names": [
+   "jaylen brown",
+   "bruce brown"
+  ],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "comparison",
+    "by": "met"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Jaylen Brown",
+     "bruce brown"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Jaylen Brown",
+     "bruce brown"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "comparison",
+     "by": "met"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Jaylen Brown', 'Bruce Brown']; model players the question supports ['jaylen brown', 'bruce brown']; question spells 'jaylen brown' as 'Jaylen Brown'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Jaylen Brown",
+      "bruce brown"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "comparison",
+    "by": "met",
+    "measures": [],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": {
+     "season": null,
+     "season_type": 2,
+     "both": false,
+     "career": true,
+     "since": null,
+     "until": null
+    }
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "jaylen brown vs bruce brown in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "jaylen brown vs bruce brown including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#3",
+  "why": "A shared given name.",
+  "question": "compare kevin durant and kevin love",
+  "names": [
+   "kevin durant",
+   "kevin love"
+  ],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "comparison",
+    "by": "subject"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Kevin Durant",
+     "kevin love"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "compare"
+   ],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Kevin Durant",
+     "kevin love"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "comparison",
+     "by": "subject"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Kevin Durant', 'Kevin Love']; model players the question supports ['kevin durant', 'kevin love']; question spells 'kevin durant' as 'Kevin Durant'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Kevin Durant",
+      "kevin love"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_seasons",
+    "shape": "comparison",
+    "by": "subject",
+    "measures": [],
+    "group": "player",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "compare kevin durant and kevin love of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "compare kevin durant and kevin love including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#4",
+  "why": "A shared given name, a stat named.",
+  "question": "jalen brunson vs jalen green points this season",
+  "names": [
+   "jalen brunson",
+   "jalen green"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "comparison",
+    "by": "met"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Jalen Brunson",
+     "jalen green"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2026,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Jalen Brunson",
+     "jalen green"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2026,
+    "asked": {
+     "relation": "player_games",
+     "shape": "comparison",
+     "by": "met"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Jalen Brunson', 'Jalen Green']; model players the question supports ['jalen brunson', 'jalen green']; question spells 'jalen brunson' as 'Jalen Brunson'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Jalen Brunson",
+      "jalen green"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "comparison",
+    "by": "met",
+    "measures": [],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": {
+     "season": 2026,
+     "season_type": 2,
+     "both": false,
+     "career": false,
+     "since": null,
+     "until": null
+    }
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "jalen brunson vs jalen green points this season including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#5",
+  "why": "A shared surname and given names two edits apart, which the entity index's budget reads as two words.",
+  "question": "compare jalen williams and jaylin williams",
+  "names": [
+   "jalen williams",
+   "jaylin williams"
+  ],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "comparison",
+    "by": "subject"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Jalen Williams",
+     "jaylin williams"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "compare"
+   ],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Jalen Williams",
+     "jaylin williams"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "comparison",
+     "by": "subject"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Jalen Williams', 'Jaylin Williams']; model players the question supports ['jalen williams', 'jaylin williams']; question spells 'jalen williams' as 'Jalen Williams'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Jalen Williams",
+      "jaylin williams"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_seasons",
+    "shape": "comparison",
+    "by": "subject",
+    "measures": [],
+    "group": "player",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "compare jalen williams and jaylin williams of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "compare jalen williams and jaylin williams including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#6",
+  "why": "One's surname is the other's given name.",
+  "question": "were chris paul and paul george teammates at one point",
+  "names": [
+   "chris paul",
+   "paul george"
+  ],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "comparison",
+    "by": "subject"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Chris Paul",
+     "Paul George"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "teammates",
+    "one"
+   ],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Chris Paul",
+     "Paul George"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "comparison",
+     "by": "subject"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Chris Paul', 'Paul George']; model players the question supports ['chris paul', 'paul george']; question spells 'chris paul' as 'Chris Paul'; question spells 'paul george' as 'Paul George'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Chris Paul",
+      "Paul George"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_seasons",
+    "shape": "comparison",
+    "by": "subject",
+    "measures": [],
+    "group": "player",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "were chris paul and paul george teammates at one point of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "were chris paul and paul george teammates at one point including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#7",
+  "why": "The question's own two names, the model copying none: still two players.",
+  "question": "compare anthony davis and anthony edwards",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "comparison",
+    "by": "subject"
+   },
+   "who": {
+    "kind": "pair",
+    "players": [
+     "Anthony Davis",
+     "Anthony Edwards"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "compare"
+   ],
+   "subject": {
+    "kind": "pair",
+    "players": [
+     "Anthony Davis",
+     "Anthony Edwards"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "comparison",
+     "by": "subject"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "pair",
+     "reason": "question names players ['Anthony Davis', 'Anthony Edwards']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Anthony Davis",
+      "Anthony Edwards"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_seasons",
+    "shape": "comparison",
+    "by": "subject",
+    "measures": [],
+    "group": "player",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "compare anthony davis and anthony edwards of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "compare anthony davis and anthony edwards including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_full_names_sharing_a_word_are_two_players#8",
+  "why": "A companion too: \"devin booker\" is one near spelling of a given name from \"kevin durant\" (kevin, devin), which read the two as one person and wrote the split over Durant and Beal alone.",
+  "question": "suns offensive rating when all three of kevin durant, devin booker, and bradley beal played",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "team_games",
+    "shape": "split",
+    "by": "presence"
+   },
+   "who": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Phoenix Suns"
+    ],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [
+    {
+     "player": "Kevin Durant",
+     "side": "own",
+     "predicate": "played",
+     "line": null
+    },
+    {
+     "player": "Devin Booker",
+     "side": "own",
+     "predicate": "played",
+     "line": null
+    },
+    {
+     "player": "Bradley Beal",
+     "side": "own",
+     "predicate": "played",
+     "line": null
+    }
+   ],
+   "lines": [],
+   "measure": null,
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "offensive",
+    "rating",
+    "played"
+   ],
+   "subject": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Phoenix Suns"
+    ],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [
+     "Kevin Durant",
+     "Devin Booker",
+     "Bradley Beal"
+    ],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "team_games",
+     "shape": "split",
+     "by": "presence"
+    },
+    "conditions": [
+     {
+      "player": "Kevin Durant",
+      "side": "own",
+      "predicate": "played",
+      "line": null
+     },
+     {
+      "player": "Devin Booker",
+      "side": "own",
+      "predicate": "played",
+      "line": null
+     },
+     {
+      "player": "Bradley Beal",
+      "side": "own",
+      "predicate": "played",
+      "line": null
+     }
+    ],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "team",
+     "reason": "question names players ['Kevin Durant', 'Devin Booker', 'Bradley Beal']; team word 'Phoenix Suns'"
+    },
+    {
+     "stage": "subject",
+     "field": "teams",
+     "before": null,
+     "after": [
+      "Phoenix Suns"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "subject",
+     "field": "companions",
+     "before": null,
+     "after": [
+      "Kevin Durant",
+      "Devin Booker",
+      "Bradley Beal"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "team",
+    "on": "team_games",
+    "shape": "split",
+    "by": "presence",
+    "measures": [
+     {
+      "key": "record",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "presence",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "suns offensive rating when all three of kevin durant, devin booker, and bradley beal played in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "suns offensive rating when all three of kevin durant, devin booker, and bradley beal played including the playoffs"
+    }
+   ]
+  }
  }
 ]

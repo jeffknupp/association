@@ -702,7 +702,7 @@ def _question_players_in_full(players: names.PlayerIndex, name: str, q_words: li
     return any(entity.name.casefold() == name.casefold() for entity in find_players(players, name))
 
 
-def _merge_names(model_named: list[str], question_named: list[str]) -> tuple[str, ...]:
+def _merge_names(model_named: list[str], question_named: list[str], question: str = "") -> tuple[str, ...]:
     """The model's names the question supports (in the question's own
     spelling, and once each - a player filed as both a player and the
     ``opponent`` is one person), plus the names the question gives that are
@@ -712,9 +712,12 @@ def _merge_names(model_named: list[str], question_named: list[str]) -> tuple[str
     vs bob lanier" as naming Kareem Rush and Chaz Lanier, two real players by
     whole word and neither the one asked about (ISSUES.md #123), and the
     model's "Kareem Abdul-Jabbar" was the better reading of "kareem"."""
+    asked = {w.casefold() for w in _words(question)}
     out: list[str] = []
     for name in (*model_named, *question_named):
-        if not _same_person(name, out):
+        # Two full names that share a word are two players where each holds
+        # a word of the question the other lacks (_two_full_names).
+        if not any(_same_person(name, [o]) and not _two_full_names(name, o, asked) for o in out):
             out.append(name)
     return tuple(out)
 
@@ -1686,7 +1689,7 @@ def read_subject(
         # game log" answered Durant's whole log.
         named = _question_players_placed(words, named, players_shared_in(index, question, shared, taken=(*routed, *named)))
     spellings = _spellings(index.players, question, words, routed)
-    players = _merge_names([spellings.get(r, r) for r in routed], named)
+    players = _merge_names([spellings.get(r, r) for r in routed], named, question)
     unrouted = _unrouted_companions(index, question, players, scope)
     conditions, claims, phrases = _conditions_read(question, (*players, *unrouted), scope)
     companions = tuple(dict.fromkeys(c.player for c in conditions))
@@ -2315,7 +2318,7 @@ def _apply_companions_to_write(subject: Subject, scope: Filtered) -> list[Compan
     written: list[Companion] = []
     for each in subject.conditions:
         already = [c.player for c in written]
-        new = not _same_person(each.player, already) if each.absent else not _same_person(each.player, own) and not _same_person(each.player, [*held, *already])
+        new = not _one_person(each.player, already) if each.absent else not _one_person(each.player, own) and not _one_person(each.player, [*held, *already])
         if new:
             written.append(each)
     return written
@@ -2354,6 +2357,39 @@ def _same_person(name: str, others: tuple[str, ...] | list[str]) -> bool:
     return any(question_supports(name, o) or question_supports(o, name) for o in others)
 
 
+def _one_person(name: str, others: list[str]) -> bool:
+    """Whether ``name`` is one of ``others`` (:func:`_same_person`) and not a
+    second full name beside it (:func:`_two_full_names`, every word of the
+    two names counted as asked): the companions the reading found are the
+    question's names, so "devin booker" is no Kevin Durant one near spelling
+    of a given name away - all three of "kevin durant, devin booker, and
+    bradley beal" are written."""
+    return any(_same_person(name, [o]) and not _two_full_names(name, o, {w.casefold() for w in (*_words(name), *_words(o))}) for o in others)
+
+
+def _two_full_names(one: str, other: str, asked: set[str]) -> bool:
+    """Whether ``one`` and ``other`` are two names of two words or more, each
+    holding a word of the question (``asked``, its words folded) the other
+    holds no spelling of: "anthony davis" and "anthony edwards", "jaylen
+    brown" and "bruce brown", "chris paul" and "paul george" share a word,
+    which :func:`question_supports` - generous on purpose, any one word -
+    read as one person, and the comparison answered the first alone. A
+    surname and its completion ("tatum", "Jayson Tatum"), a suffix ("Jabari
+    Smith", "Jabari Smith Jr.") and a near spelling of each word ("Seph
+    Curry", "Seth Curry") are still one, and so is a word read twice: the
+    model's "Larry Bird" and the question's own "bird" read as Jabari Bird
+    (no "jabari" in the question) are the one name the question gives."""
+    a, b = [w.casefold() for w in _words(one)], [w.casefold() for w in _words(other)]
+    return len(a) > 1 and len(b) > 1 and _two_full_names_unmatched(a, b, asked) and _two_full_names_unmatched(b, a, asked)
+
+
+def _two_full_names_unmatched(words: list[str], other: list[str], asked: set[str]) -> bool:
+    """Whether a word of ``words`` the question holds (two letters or more)
+    has no equal, and no near spelling within the entity index's budget,
+    among ``other``."""
+    return any(len(w) >= 2 and w in asked and w not in other and not (len(w) >= 3 and any(len(x) >= 3 and _edit_distance(w, x) <= _edit_budget(w) for x in other)) for w in words)
+
+
 def _respellings(kept: list[str], players: tuple[str, ...]) -> dict[str, str]:
     """A kept model name the subject spells differently - a bare "Jokic"
     the model left bare, "Jaylen Tatum" for the question's "tatum", "Seph
@@ -2361,6 +2397,11 @@ def _respellings(kept: list[str], players: tuple[str, ...]) -> dict[str, str]:
     subject's spelling of the same person (:func:`_spellings`)."""
     out: dict[str, str] = {}
     for r in kept:
+        if r in players:
+            # The subject holds the name as spelled: none of its other
+            # players is a respelling of it ("Anthony Davis" beside
+            # "anthony edwards", one shared word apart).
+            continue
         own = next((p for p in players if _same_person(r, (p,)) and p != r), None)
         if own is not None:
             out[r] = own
