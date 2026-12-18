@@ -588,13 +588,13 @@ def _two_teams_read(subject: Subject, question: str | lexicon.GrammarText, slots
     if subject.kind != "team" or subject.players or not subject.teams or _two_teams_other(subject, slots) is None:
         return None
     text = lexicon.GrammarText.of(question)
-    one_teams_games = lexicon.TWO_TEAMS_LOG_WORDS.search(text.text) or (lexicon.LOG_OR_WINDOW_WORDS.matched(text) is not None and not lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text))
+    one_teams_games = lexicon.TWO_TEAMS_LOG_WORDS.search(text.text) or (lexicon.LOG_OR_WINDOW_WORDS.holds(text) and not lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text))
     meeting = lexicon.MEETING_WORDS.matched(text)
     if meeting is None or one_teams_games:
         return None
     # A record word over a window keeps the two teams' meetings ("lakers
     # vs mavs record last 10 home games"): it read that much.
-    record = lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text) if lexicon.LOG_OR_WINDOW_WORDS.matched(text) is not None else None
+    record = lexicon.TWO_TEAMS_RECORD_WORDS.search(text.text) if lexicon.LOG_OR_WINDOW_WORDS.holds(text) else None
     return (*meeting, *(((record.start(), record.end()),) if record is not None else ()))
 
 
