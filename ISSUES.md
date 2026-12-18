@@ -3164,6 +3164,14 @@ those were found.
 
 ## P4: tooling, docs, low impact
 
+### `claims_ledger.py run` from a worktree with no `--db-path` writes nothing, and `report` then crashes on the missing file
+- **Found:** 2026-12-18, lane `p7-sweep`.
+- **Evidence:** the default warehouse path resolves inside the worktree, which holds none; `run` fails with no output file and `report` raises on opening it.
+- **User sees:** nothing; an agent sees a traceback that names the wrong problem.
+- **Next step:** `run` says which path it tried and exits non-zero with that sentence; `report` says the ledger file is missing.
+- **Priority:** P4 - tooling.
+- **Source:** ours.
+
 ### `test_the_rate_limit_is_shared_between_threads` is timing-sensitive
 - **Found:** 2026-12-16, lane `p7-names`: failed once inside `scripts/check_fast.sh` (the suite under `-n auto`), passed alone (23/23) and on the rerun.
 - **Evidence:** `tests/fetch/test_client.py`; one failure in the lane's runs, none in the lead's four runs of the suite that day.

@@ -2558,6 +2558,42 @@ with nothing to read fills the silence from its own weights), and more data
     `COMMON_WORDS_THAT_NAME_PLAYERS` stand. 21 tests added, 8 rewritten,
     0 deleted.
 
+79. **Phase 7, step 5: the sweep, and the line count over its bar
+    (2026-12-18, lane `p7-sweep`, nine commits).** Bought: four wrappers
+    kept alive by their tests (`parse.parent_asked`, `subject._conditions`,
+    `child_named`, `subject_named_in`), a second reading of the cuts in
+    the window tagger, three model-era slots on `MeasureContext`, a
+    private alias and `Subject.asked_reason` are deleted - the last was
+    wrong on 45 of the 383 readings that carried it (the key moved by a
+    rule, the reason a child's words), seen by no user;
+    `lexicon.matched_spans` raises where it returned nothing. Measured by
+    the lead on the frozen warehouse against `5aa163de`'s source: corpus
+    628, feed 2,070 and readings 2,698 identical with the deleted field
+    ignored, 0 graded moved, ledgers and harnesses unchanged, the suite
+    4,739. Cost, which is the step's result: the reader is 18,684 lines
+    against 17,817 at the phase's opening (18,789 before the sweep), so
+    D22's net count did not fall. By file since the opening: lexicon
+    5,331 to 5,803, parse 2,108 to 2,286, subject 3,160 to 3,260, point
+    2,835 to 2,990, grammar 691 to 756, span 848 to 739. The machinery,
+    counted apart (call 3): 920 to 1,095 - the probe's 174 lines gone,
+    the claim engine's 226 come, `GrammarText` and its rows 424 to 538,
+    the candidate wrappers 302 to 311, the blankings 20. What stayed and
+    why: every wrapper holds candidates the key chooses among (folding
+    one makes a tagger read the key); skipping claimed tokens instead of
+    blanking needs a check in every later pattern and tagger; of the 114
+    name-guard entries 11 move readings when removed ("to" 40, "best" 7)
+    and the other 103 were left, since they decide where a name ends and
+    which team an abbreviation reaches, which step 4's closed-class rule
+    does not. One deletion was reverted in the lane: without the row
+    predicates' `holds`, the research harness `grammar_rows_dropped.py`
+    reported 0 dropped where 26 were held, its per-question `except`
+    swallowing the error. The lead then made the harness fail on a
+    reading that raises, and it failed on master: a call to a parser
+    helper deleted in `f47ebce8` had been raising on 582 of the 2,698
+    readings, unmeasured since. Measured whole, 30 drop, not 26; the four
+    new ones are one right answer and three refusals by `unread_number`
+    (research `stages/grammar_rows_dropped.py`). 0 tests deleted, 1 added.
+
 ## AGENTS.md's provenance, folded 2026-10-14
 
 Phase 5, step 7 (Jeff's call, 2026-10-14) compacted `AGENTS.md` to its rules: each rule a short
