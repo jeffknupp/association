@@ -554,6 +554,101 @@ def _question_players_shared(index: names.NameIndex, question: str) -> tuple[lis
     return [], tuple(set_aside)
 
 
+def players_shared_in(index: names.NameIndex, question: str, unread: frozenset[str], *, taken: tuple[str, ...] = ()) -> list[str]:
+    """The names, as typed, that two or more players share and whose every
+    word is one of ``unread`` - the content words a reading of ``question``
+    left unread, folded, possessive off (``parse._read_route_shared``) - in
+    the question's order: a run of words in a name's own order ("porter
+    jr"; :func:`_question_players_shared_runs`), else one
+    surname :func:`_question_players_shared` would read alone ("wiggins",
+    "brunson"; the same guards: four letters or more, no ordinary word, no
+    team's word, a surname of every player it names, not set aside by a
+    given name none of them has). No word of a name read already
+    (``taken``) is read again. The word is a name the reading dropped
+    because players_named_in reads a word of exactly one player's name, and
+    dropped, the answer was about the one other player named: "wiggins vs
+    durant game log" answered Durant's whole log, "Brunson vs lowry" Lowry's
+    season.
+
+    .. versionadded:: 7.0.0
+    """
+    if not unread:
+        return []
+    words = _words(question)
+    whole = {w.casefold() for name in (*players_named_in(index.players, question), *taken) for w in _words(name)}
+    whole |= {w.casefold() for w in words if w.casefold() not in unread}
+    found = _question_players_shared_runs(index.players, words, whole)
+    whole |= {w.casefold() for name in found for w in _words(name)}
+    for at, word in enumerate(words):
+        sharing = _question_players_shared_by(index, word.casefold(), whole)
+        if not sharing or (at and _question_players_shared_other_name(index, words[at - 1].casefold(), sharing)):
+            continue
+        found.append(word)
+        whole.add(word.casefold())
+    return found
+
+
+def _question_players_placed(words: list[tuple[str, int, int]], named: list[str], shared: list[str]) -> list[str]:
+    """``named`` with each shared name (:func:`_question_players_shared`)
+    put where its word stands among the question's letter runs: a
+    name's place is that of the first of its words the question holds, so
+    the subject is the name the question gives first. ``named`` stands as
+    it was where nothing is shared."""
+    if not shared:
+        return named
+    runs = [w.casefold() for word, _, _ in words for w in _words(word)]
+
+    def place(name: str) -> int:
+        """Where the first of ``name``'s words stands among the runs."""
+        spelled = {w.casefold() for w in _words(name)}
+        return next((at for at, w in enumerate(runs) if w in spelled), len(runs))
+
+    placed = [(place(name), name) for name in (*named, *shared)]
+    return [name for _, name in sorted(placed, key=lambda each: each[0])]
+
+
+def _question_players_shared_runs(players: names.PlayerIndex, words: list[str], whole: set[str]) -> list[str]:
+    """Each run of two words or more, as typed, that is words of two or more
+    players' names in their own order and of no one player's alone - "porter
+    jr" (Craig, Kevin, Michael and Otto Porter Jr.) - and holds no word of a name read already (``whole``). A run in a name's order
+    is a name whatever its words are alone ("smith", "porter" and "rice" are
+    ordinary words; :func:`_question_players_in_full`), so no dictionary
+    guard; no word of the run is a word that ends a name or one of a closed
+    class (:func:`_classed`), and one is three letters or more. Not a run
+    that is one of them's whole name ("jaren jackson", "gary payton"): the
+    entity index reads a name given in full as its owner wherever he has
+    numbers (``entities._named_in_full``), and the feed sample's key reads
+    "jaren jackson per career" as Jaren Jackson Jr. - kept, the refusal
+    became the father's career, a fluent answer about somebody else."""
+    found: list[str] = []
+    at = 0
+    while at < len(words):
+        for size in range(min(lexicon.MAX_NAME_WORDS, len(words) - at), 1, -1):
+            span = words[at : at + size]
+            folded = [w.casefold() for w in span]
+            if any(w in whole or w in lexicon.NAME_STOPWORDS or w in lexicon.CONTENT_STOPWORDS or _classed(w) for w in folded) or all(len(w) < 3 for w in folded):
+                continue
+            sharing = _question_players_shared_in_order(players, folded)
+            if len(sharing) >= 2 and not any([w.casefold() for w in _words(names.initials_joined(entity.name))] == folded for entity in sharing):
+                found.append(" ".join(span))
+                at += size
+                break
+        else:
+            at += 1
+    return found
+
+
+def _question_players_shared_in_order(players: names.PlayerIndex, folded: list[str]) -> list[Entity]:
+    """The players whose name holds ``folded`` as words in a row, in its
+    order (initials typed as one word, :func:`~association.query.names.initials_joined`)."""
+    rows = _exact_name_span(players, folded, limit=100)
+    return [
+        entity
+        for entity in rows
+        if any(spelled[i : i + len(folded)] == folded for spelled in ([w.casefold() for w in _words(names.initials_joined(entity.name))],) for i in range(len(spelled) - len(folded) + 1))
+    ]
+
+
 def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[str]) -> list[Entity]:
     """The players whose surname ``folded`` is, where two or more are and it
     is a word :func:`_question_players_shared` reads - or none."""
@@ -612,7 +707,7 @@ def _question_players_in_full(players: names.PlayerIndex, name: str, q_words: li
     return any(entity.name.casefold() == name.casefold() for entity in find_players(players, name))
 
 
-def _merge_names(model_named: list[str], question_named: list[str]) -> tuple[str, ...]:
+def _merge_names(model_named: list[str], question_named: list[str], question: str = "") -> tuple[str, ...]:
     """The model's names the question supports (in the question's own
     spelling, and once each - a player filed as both a player and the
     ``opponent`` is one person), plus the names the question gives that are
@@ -622,9 +717,12 @@ def _merge_names(model_named: list[str], question_named: list[str]) -> tuple[str
     vs bob lanier" as naming Kareem Rush and Chaz Lanier, two real players by
     whole word and neither the one asked about (ISSUES.md #123), and the
     model's "Kareem Abdul-Jabbar" was the better reading of "kareem"."""
+    asked = {w.casefold() for w in _words(question)}
     out: list[str] = []
     for name in (*model_named, *question_named):
-        if not _same_person(name, out):
+        # Two full names that share a word are two players where each holds
+        # a word of the question the other lacks (_two_full_names).
+        if not any(_same_person(name, [o]) and not _two_full_names(name, o, asked) for o in out):
             out.append(name)
     return tuple(out)
 
@@ -1523,7 +1621,15 @@ def _team_names(index: names.NameIndex, question: str, scope: Filtered, team_wor
     return names
 
 
-def read_subject(index: names.NameIndex, question: str, asked: PointShape | None, scope: Filtered, tokens: tuple[lexicon.Token, ...] | None = None) -> Subject:
+def read_subject(
+    index: names.NameIndex,
+    question: str,
+    asked: PointShape | None,
+    scope: Filtered,
+    tokens: tuple[lexicon.Token, ...] | None = None,
+    *,
+    shared: frozenset[str] = frozenset(),
+) -> Subject:
     """One reading of the subject. The question's spans decide; a name the
     model copied (``scope``, the reading of the model's names the parser
     builds, ``parse._model_reading``) counts only
@@ -1541,6 +1647,11 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     .. versionchanged:: 6.0.0
        Takes the name index (:class:`~association.query.names.NameIndex`) in
        place of a connection.
+
+    .. versionchanged:: 7.0.0
+       Takes ``shared``, the words a first reading left unread: a name two or
+       more players share among them is read as typed beside the names read
+       (:func:`players_shared_in`).
     """
     # The season a team's name is read in. The parser reads the subject
     # BEFORE the span tagger reads the season (the grammar's rules are
@@ -1575,8 +1686,15 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     set_aside: tuple[Claim, ...] = ()
     if not named and not routed:
         named, set_aside = _question_players_shared(index, question)
+    if shared:
+        # A name two or more players share that the reading left unread
+        # beside the names it read (the parser's second reading, handed the
+        # unread words): kept as typed where it stands, so resolution asks
+        # which or reads the one namesake who played - "wiggins vs durant
+        # game log" answered Durant's whole log.
+        named = _question_players_placed(words, named, players_shared_in(index, question, shared, taken=(*routed, *named)))
     spellings = _spellings(index.players, question, words, routed)
-    players = _merge_names([spellings.get(r, r) for r in routed], named)
+    players = _merge_names([spellings.get(r, r) for r in routed], named, question)
     unrouted = _unrouted_companions(index, question, players, scope)
     conditions, claims, phrases = _conditions_read(question, (*players, *unrouted), scope)
     companions = tuple(dict.fromkeys(c.player for c in conditions))
@@ -2205,7 +2323,7 @@ def _apply_companions_to_write(subject: Subject, scope: Filtered) -> list[Compan
     written: list[Companion] = []
     for each in subject.conditions:
         already = [c.player for c in written]
-        new = not _same_person(each.player, already) if each.absent else not _same_person(each.player, own) and not _same_person(each.player, [*held, *already])
+        new = not _one_person(each.player, already) if each.absent else not _one_person(each.player, own) and not _one_person(each.player, [*held, *already])
         if new:
             written.append(each)
     return written
@@ -2244,6 +2362,39 @@ def _same_person(name: str, others: tuple[str, ...] | list[str]) -> bool:
     return any(question_supports(name, o) or question_supports(o, name) for o in others)
 
 
+def _one_person(name: str, others: list[str]) -> bool:
+    """Whether ``name`` is one of ``others`` (:func:`_same_person`) and not a
+    second full name beside it (:func:`_two_full_names`, every word of the
+    two names counted as asked): the companions the reading found are the
+    question's names, so "devin booker" is no Kevin Durant one near spelling
+    of a given name away - all three of "kevin durant, devin booker, and
+    bradley beal" are written."""
+    return any(_same_person(name, [o]) and not _two_full_names(name, o, {w.casefold() for w in (*_words(name), *_words(o))}) for o in others)
+
+
+def _two_full_names(one: str, other: str, asked: set[str]) -> bool:
+    """Whether ``one`` and ``other`` are two names of two words or more, each
+    holding a word of the question (``asked``, its words folded) the other
+    holds no spelling of: "anthony davis" and "anthony edwards", "jaylen
+    brown" and "bruce brown", "chris paul" and "paul george" share a word,
+    which :func:`question_supports` - generous on purpose, any one word -
+    read as one person, and the comparison answered the first alone. A
+    surname and its completion ("tatum", "Jayson Tatum"), a suffix ("Jabari
+    Smith", "Jabari Smith Jr.") and a near spelling of each word ("Seph
+    Curry", "Seth Curry") are still one, and so is a word read twice: the
+    model's "Larry Bird" and the question's own "bird" read as Jabari Bird
+    (no "jabari" in the question) are the one name the question gives."""
+    a, b = [w.casefold() for w in _words(one)], [w.casefold() for w in _words(other)]
+    return len(a) > 1 and len(b) > 1 and _two_full_names_unmatched(a, b, asked) and _two_full_names_unmatched(b, a, asked)
+
+
+def _two_full_names_unmatched(words: list[str], other: list[str], asked: set[str]) -> bool:
+    """Whether a word of ``words`` the question holds (two letters or more)
+    has no equal, and no near spelling within the entity index's budget,
+    among ``other``."""
+    return any(len(w) >= 2 and w in asked and w not in other and not (len(w) >= 3 and any(len(x) >= 3 and _edit_distance(w, x) <= _edit_budget(w) for x in other)) for w in words)
+
+
 def _respellings(kept: list[str], players: tuple[str, ...]) -> dict[str, str]:
     """A kept model name the subject spells differently - a bare "Jokic"
     the model left bare, "Jaylen Tatum" for the question's "tatum", "Seph
@@ -2251,6 +2402,11 @@ def _respellings(kept: list[str], players: tuple[str, ...]) -> dict[str, str]:
     subject's spelling of the same person (:func:`_spellings`)."""
     out: dict[str, str] = {}
     for r in kept:
+        if r in players:
+            # The subject holds the name as spelled: none of its other
+            # players is a respelling of it ("Anthony Davis" beside
+            # "anthony edwards", one shared word apart).
+            continue
         own = next((p for p in players if _same_person(r, (p,)) and p != r), None)
         if own is not None:
             out[r] = own
@@ -2720,6 +2876,15 @@ def question_derived_player(players: names.PlayerIndex, question: str, name: str
 
     .. versionadded:: 6.0.0
     """
+    nickname = PLAYER_NICKNAMES.get(name.strip().casefold())
+    if nickname is not None and nickname in nicknames_in(question):
+        # The nickname table goes first: a key the model copied ("shaq",
+        # "melo", "russ") is the player it names, never whoever holds it as
+        # a word of his own name - "shaq career rebounds" answered Shaq
+        # Buchanan's two games. A key the question does not hold is left to
+        # the checks below, as any name the model gave.
+        held = [entity for entity in find_players(players, nickname) if entity.name == nickname]
+        return held[0] if len(held) == 1 else None
     q_words = _words(question)
     name_words = [w for w in _words(name) if w]
     if not q_words or not name_words:

@@ -1241,6 +1241,22 @@ def test_a_name_given_in_full_is_its_owner_wherever_he_has_numbers(curry_ctx: An
     assert isinstance(career, Entity) and career.name == "Gary Payton"
 
 
+def test_a_name_given_in_full_beside_a_namesake_with_numbers_says_how_to_reach_him(curry_ctx: AnswerContext) -> None:
+    """Over a career both Paytons have numbers, so the father's name in full
+    is the father, as always - and the answer says the son matches too and
+    how to reach him: a reader of the father's line alone could not see that
+    "jaren jackson per career" was read as Jaren Jackson and not Jaren
+    Jackson Jr., a suffix away."""
+    _paytons(curry_ctx)
+    with collect_name_readings() as readings:
+        career = resolve_player(curry_ctx.con, "Gary Payton", Availability("player_season_stats_deduped"), None, current_season())
+    assert isinstance(career, Entity) and career.name == "Gary Payton"
+    assert readings == ["('Gary Payton' was read as Gary Payton, whose whole name it is. Gary Payton II also matches - use the full name to ask about him.)"]
+    with collect_name_readings() as readings:
+        resolve_player(curry_ctx.con, "Gary Payton", Availability("player_season_stats_deduped"), 2007)
+    assert readings == []  # the son has nothing in 2007: nobody else could be meant
+
+
 def test_a_name_given_in_full_yields_to_the_one_namesake_with_numbers(curry_ctx: AnswerContext) -> None:
     """The father cannot be the answer to a question about this season and
     exactly one namesake can, so it is him, and the reading is said with the

@@ -287,11 +287,15 @@ def test_a_word_beside_the_models_name_is_never_read_alone_as_that_name(question
     names two Lukas here, and "may" alone is Sean May - read as the model's
     "luka", a player nobody named, and the question became a comparison of
     the two (ISSUES.md #447). A word alone is tried only where it is the
-    anchor itself; "Jaylen Tatum" still falls back to its anchor "tatum"."""
+    anchor itself; "Jaylen Tatum" still falls back to its anchor "tatum".
+    "luka" is a curated nickname, read first, so it is Luka Doncic; a model
+    name no key holds ("lukas") anchors nothing alone."""
     c = duckdb.connect(":memory:")
     c.execute("CREATE TABLE players (athlete_id VARCHAR, display_name VARCHAR)")
     c.execute("INSERT INTO players VALUES ('1', 'Sean May'), ('2', 'Luka Doncic'), ('3', 'Luka Garza'), ('4', 'Will Barton'), ('5', 'Jayson Tatum'), ('6', 'Johnny March')")
-    assert question_derived_player(players_of(c), question, "luka") is None
+    assert question_derived_player(players_of(c), question, "luka") == Entity("2", "Luka Doncic")
+    assert question_derived_player(players_of(c), question.replace("luka", "garza luka"), "garza luka") == Entity("3", "Luka Garza")
+    assert question_derived_player(players_of(c), question.replace("luka", "lukas"), "lukas") is None
     assert question_derived_player(players_of(c), "tatum rec home", "Jaylen Tatum") == Entity("5", "Jayson Tatum")
 
 

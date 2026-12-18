@@ -94,6 +94,7 @@ from association.query.subject import (
     opponent_read,
     player_named_on_a_team_only_question,
     players_named_in,
+    players_shared_in,
     question_derived_player,
     question_supports,
     read_subject,
@@ -537,6 +538,21 @@ def _read_route_stray(index: names.NameIndex, question: str, names: list[str], r
     return frozenset(stray)
 
 
+def _read_route_shared(index: names.NameIndex, question: str, reading: Reading) -> frozenset[str]:
+    """The words ``reading`` left unread, by the claims ledger's rule
+    (:func:`~association.query.lexicon.unread_words`), where a name two or
+    more players share stands among them
+    (:func:`~association.query.subject.players_shared_in`) - or none, so a
+    question with no such name is read once. Read from the reading's own
+    claims, so a word a tagger read ("christmas" a holiday, never Dionte or
+    Rakeem Christmas) is no name here."""
+    folded = _read_route_folded(question)
+    claimed = [(c.start, c.end) for c in reading.claims]
+    unread = frozenset(_slots_from_names_bare(word.casefold()) for word in lexicon.unread_words(lexicon.tokens(folded), claimed, (), ""))
+    taken = (*reading.who.players, *(c.player for c in reading.companions))
+    return unread if players_shared_in(index, folded, unread, taken=taken) else frozenset()
+
+
 def _slots_from_names_bare(word: str) -> str:
     """``word`` with a possessive taken off: "answer's" is "answer"."""
     for suffix in ("'s", "\u2019s", "'"):
@@ -781,12 +797,19 @@ def read_route(index: names.NameIndex, question: str, names: list[str] | None = 
     # reader, is the name the answer would ignore: read again with the word
     # kept as the model gave it, refused by that name.
     stray = _read_route_stray(index, question, names or [], reading)
-    return _read_route_once(index, question, names, stat, keep=stray) if stray else reading
+    # A name two or more players share, standing unread beside the names
+    # the reading did read, is the same name dropped from the other side:
+    # read again with it read as typed where it stands, so resolution asks
+    # which or reads the one namesake who played.
+    shared = _read_route_shared(index, question, reading)
+    return _read_route_once(index, question, names, stat, keep=stray, shared=shared) if stray or shared else reading
 
 
-def _read_route_once(index: names.NameIndex, question: str, names: list[str] | None, stat: str, keep: frozenset[str] = frozenset()) -> Reading:
+def _read_route_once(index: names.NameIndex, question: str, names: list[str] | None, stat: str, keep: frozenset[str] = frozenset(), shared: frozenset[str] = frozenset()) -> Reading:
     """The Reading of ``question`` (:func:`read_route`), with the one-word
-    names in ``keep`` (:func:`_read_route_stray`) kept as players."""
+    names in ``keep`` (:func:`_read_route_stray`) kept as players and a
+    shared name among the words in ``shared`` (:func:`_read_route_shared`)
+    read as typed."""
     # The model's reply as given: the words it accounts for are no unread
     # words (Reading.unread, by the claims ledger's rule).
     given = tuple(names or ())
@@ -800,7 +823,7 @@ def _read_route_once(index: names.NameIndex, question: str, names: list[str] | N
     # THE reading of who the question is about: everything after this
     # settles it (subject.settle_subject), nothing reads the names again -
     # not even to ask which words it read (its claims are its own, below).
-    read = read_subject(index, question, None, _model_reading(slots), tokens)
+    read = read_subject(index, question, None, _model_reading(slots), tokens, shared=shared)
     subject = _two_teams(read, question, slots)
     # A quarter or half used as a condition on which games count is read
     # here and its words blanked out of the question the grammar and the
