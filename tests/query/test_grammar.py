@@ -191,7 +191,7 @@ def test_a_subject_keeps_the_first_name_the_question_gave_it(subtests: Any) -> N
     ("bryant" alone is Bryant Reeves, Bryant Stith, Carter Bryant and Elijah
     Bryant, and not Kobe), gated on the stopword list so "most points curry
     scored" reads "curry" and never "points curry"."""
-    from association.query.subject import subject_named_in as _subject_named_in
+    from association.query.subject import subject_named_read as _subject_named_read
 
     for question, want in (
         ("kobe bryant's stats vs rockets in the 2009 playoffs ts% each game", "kobe bryant"),
@@ -211,7 +211,7 @@ def test_a_subject_keeps_the_first_name_the_question_gave_it(subtests: Any) -> N
         ("who scored the most points this season", None),
     ):
         with subtests.test(question=question):
-            assert _subject_named_in(question) == want
+            assert _subject_named_read(question)[0] == want
 
 
 def test_the_coach_refusal_names_the_source_rather_than_blaming_it() -> None:

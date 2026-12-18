@@ -250,35 +250,21 @@ it by the subject reading.
 # take it as their context (grammar.settle).
 
 
-def parent_asked(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> PointShape | None:
+def parent_read(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> tuple[PointShape | None, lexicon.Spans]:
     """The parent :data:`PARENT_GRAMMAR` names for ``question`` read as a
     subject of ``kind`` - what the words ask, or ``None`` where no row names
     a shape (every kind's rows end in one that matches any words, so only a
     kind no row holds); ``companions`` says the reading found a player
     named beside the subject with a role, which the ``<kind>+companions``
     rows require ("when playing away" and "when he started" name nobody).
-    What the grammar read is claimed by the row that matched
-    (:func:`parent_read`): a row written as lookaheads reads the whole
-    question for the words it wants, and the words an earlier row was ruled
-    out by.
-
-    .. versionadded:: 6.0.0
-
-    .. versionchanged:: 6.0.0
-       Takes the grammar's text (:class:`~association.query.lexicon.GrammarText`)
-       as well as a plain question (Phase 4, step 6).
-    """
-    return parent_read(question, kind, companions)[0]
-
-
-def parent_read(question: str | lexicon.GrammarText, kind: str, companions: bool = False) -> tuple[PointShape | None, lexicon.Spans]:
-    """The parent :func:`parent_asked` names, with what the row that named
-    it read (:meth:`~association.query.lexicon.Words.matched`): its words,
-    never a wildcard's, a typed value's or a word whose absence ruled the
-    row in - and the words that ruled an earlier row out
+    Beside it, what the row that named it read
+    (:meth:`~association.query.lexicon.Words.matched`): its words, never a
+    wildcard's, a typed value's or a word whose absence ruled the row in -
+    and the words that ruled an earlier row out
     (:meth:`~association.query.lexicon.AllOf.blocked`).
 
     .. versionadded:: 7.0.0
+       Replaces ``parent_asked``, which returned the parent alone.
     """
     text = lexicon.GrammarText.of(question)
     blocked: list[tuple[int, int]] = []
@@ -958,7 +944,7 @@ def grammar_text(
     opponent: str | None = None,
     conditions: tuple[Companion, ...] = (),
 ) -> lexicon.GrammarText:
-    """``question`` as the parent grammar reads it (:func:`parent_asked`):
+    """``question`` as the parent grammar reads it (:func:`parent_read`):
     each line's number the lines tagger read (``lines``,
     :meth:`~association.query.line.LinesNamed.numbered`), the opponent with
     its versus word (``opponent_at``, by the word that leads it), each
@@ -993,7 +979,7 @@ def _read_route_staged(
 ) -> tuple[Asked, tuple[Decision, ...], str | None, tuple[Claim, ...]]:
     """The grammar's rules (:func:`~association.query.grammar.settle`), run
     ONCE: under the child the subject's shape and the question's words name
-    for ``parent`` (:func:`~association.query.subject.child_named` - a count
+    for ``parent`` (:func:`~association.query.subject.child_read` - a count
     of 30+ point games under a game log, a history over the past 4 seasons
     under a player's line, a team's record under a companion's line), or
     under the parent itself. The rules may decline a child (a count with no

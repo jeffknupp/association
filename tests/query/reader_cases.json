@@ -4372,7 +4372,7 @@
  },
  {
   "name": "a_team_before_a_scoring_verb_is_the_team#1",
-  "why": "\"did the 76ers score\" reads the team, never a player before the verb (``subject.subject_named_in`` and ``subject.is_team_name``): the team's period total, for a quarter and for a half.",
+  "why": "\"did the 76ers score\" reads the team, never a player before the verb (``subject.subject_named_read`` and ``subject.is_team_name``): the team's period total, for a quarter and for a half.",
   "question": "How many points did the 76ers score in the 3rd quarter against Boston?",
   "names": [
    "Philadelphia 76ers",
@@ -4547,7 +4547,7 @@
  },
  {
   "name": "a_team_before_a_scoring_verb_is_the_team#2",
-  "why": "\"did the 76ers score\" reads the team, never a player before the verb (``subject.subject_named_in`` and ``subject.is_team_name``): the team's period total, for a quarter and for a half.",
+  "why": "\"did the 76ers score\" reads the team, never a player before the verb (``subject.subject_named_read`` and ``subject.is_team_name``): the team's period total, for a quarter and for a half.",
   "question": "Celtics 2nd half scoring this season",
   "names": [
    "Boston Celtics"

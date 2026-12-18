@@ -4259,7 +4259,7 @@ naming the wrong cause.
 # possessives ("kobe bryant's", "Jaden mcdaniel's", "steve adam's") gave a
 # bare surname matching four players each, and "bryant" does not even include
 # Kobe. Which word may lead is decided by the reader
-# (``subject.subject_named_in``) against NOT_A_SUBJECT.
+# (``subject.subject_named_read``) against NOT_A_SUBJECT.
 #
 # "had"/"has" is a subject position too, and a bare one - SUBJECT_OF_HAVE
 # requires a leading "does/did/has/have", so "sixers record when maxey had 10+

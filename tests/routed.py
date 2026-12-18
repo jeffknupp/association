@@ -51,7 +51,7 @@ from association.query.point import default_point
 from association.query.reading import PLAYER_RANKING, Claim, Companion, Line, Measure, PointShape, Reading, Subject, SubjectKind, Unsupported
 from association.query.span import claimed
 from association.query.subject import Subject as ReadSubject
-from association.query.subject import child_named, read_subject, settle_subject
+from association.query.subject import child_read, read_subject, settle_subject
 
 
 def _index(con: duckdb.DuckDBPyConnection | NameIndex) -> NameIndex:
@@ -83,14 +83,14 @@ def with_subject(con: duckdb.DuckDBPyConnection | NameIndex, question: str, rout
     """``route`` carrying who ``question`` is about, read as ``read_route``
     reads it - under no key, from the reading's own scope - and settled
     under the reading's key, or under the child the subject's shape names
-    for it (``subject.child_named``), which the reading then carries. The
+    for it (``subject.child_read``), which the reading then carries. The
     grammar's rules do not run here: a child they would decline stands."""
     if route.subject is not None:
         return route
     read = read_subject(_index(con), question, None, route.scope)
     # The child grammars read the lines as the lines tagger types them, as
     # the parser hands them (``parse.read_route``).
-    named = child_named(read, route.asked, lines_named(question).marked(question), original=question)
+    named = child_read(read, route.asked, lines_named(question).marked(question), original=question)[0]
     chosen, words = named if named is not None else (route.asked, None)
     return replace(route, asked=chosen, subject=settle_subject(read, chosen, parent=route.asked, words=words))
 

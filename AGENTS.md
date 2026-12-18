@@ -1023,7 +1023,7 @@ by its `PointShape` key. The populations record the typed Reading
   (`Subject.team`). The grammar's rules are HANDED the typed subject and
   the opponent (`grammar.settle(question, asked, subject=, opponent=)`) and
   read the subject the grammar names and the team words through the subject
-  reading's own readers (`subject.subject_named_in`,
+  reading's own readers (`subject.subject_named_read`,
   `subject.team_words_in`); a name they settle under the key they choose is
   the reading's word, written on the typed subject. A test hands its names
   to the rules typed (`tests/routed.py`'s `staged`, `who=`, `opponent=`).
@@ -1097,7 +1097,7 @@ families), and every key is the compiler's.
   under a team's record) is named by its words AND gated on the kind the
   reading settled, which keeps two teams' meetings off a count and a
   question with no player off a shot distance. The child is named from the
-  grammar alone (`subject.child_named`), the grammar's rules run ONCE under
+  grammar alone (`subject.child_read`), the grammar's rules run ONCE under
   it (`parse._read_route_staged`), may decline it (a count with no
   threshold is a ranking) and only then run again under the parent, and the
   taggers run once, under the key that stands. Add a case to

@@ -26,7 +26,7 @@ from association.query.parse import read_route
 from association.query.player_relation import POSITION_CODES
 from association.query.reading import GAME_HIGHS, PLAYER_LINE, TEAM_PERIOD_TOTAL, Aggregate, Cuts, Filtered, Reading, ScopeError, Span
 from association.query.reading import Subject as Who
-from association.query.subject import is_team_name, subject_claims, subject_named_in, team_named_in_text, team_words_in
+from association.query.subject import is_team_name, subject_claims, subject_named_read, team_named_in_text, team_words_in
 from association.query.team_relation import scoped_team
 
 # ---------------- the typed value: its door and its projection ----------------
@@ -82,20 +82,20 @@ def test_the_grammars_rules_take_the_names_typed() -> None:
 
 def test_the_rules_settle_a_dropped_subject_from_the_grammar_the_reading_read() -> None:
     """ "most points curry scored in a game" with nobody handed: the grammar's
-    subject, which the subject reading reads (``subject_named_in``), is the
+    subject, which the subject reading reads (``subject_named_read``), is the
     single game's player."""
     question = "most points curry scored in a game this season"
-    assert subject_named_in(question) == "curry"
+    assert subject_named_read(question)[0] == "curry"
     assert settle(question, GAME_HIGHS).subject.player == "curry"
     # With nobody in the question's grammar, nobody is settled.
-    assert subject_named_in("most points scored in a game this season") is None
+    assert subject_named_read("most points scored in a game this season")[0] is None
     assert settle("most points scored in a game this season", GAME_HIGHS).subject.players == ()
 
 
 def test_the_words_the_reading_reads_a_team_and_a_dropped_subject_by() -> None:
-    assert subject_named_in("how many times has embiid fouled out?") == "embiid"
-    assert subject_named_in("how many points did Jokic score in the 3rd quarter") == "Jokic" and not is_team_name("Jokic")
-    assert subject_named_in("how many points did the sixers score in the 3rd quarter") == "sixers" and is_team_name("sixers")
+    assert subject_named_read("how many times has embiid fouled out?")[0] == "embiid"
+    assert subject_named_read("how many points did Jokic score in the 3rd quarter")[0] == "Jokic" and not is_team_name("Jokic")
+    assert subject_named_read("how many points did the sixers score in the 3rd quarter")[0] == "sixers" and is_team_name("sixers")
     assert is_team_name("Orlando") and is_team_name("det") and not is_team_name("Magic Johnson") and not is_team_name("PJ Washington")
     assert team_words_in("Celtics 2nd half scoring vs the cavs") == ("celtics", "cavs")
     assert team_named_in_text("jokic 3rd quarter against Boston", "Boston Celtics") == "Boston Celtics"
@@ -189,7 +189,7 @@ def test_a_period_is_never_the_one_who_scored_in_it_and_most_recent_is_no_rank(l
     period is no subject (the grammar's subject is nobody, the Sixers stand),
     and "most recent" is the window's end, not a ranking's "most"."""
     question = "display the first quarter scores for the Sixers' most recent 10 games"
-    assert subject_named_in(question) is None
+    assert subject_named_read(question)[0] is None
     route = read_route(names_of(league.con), question, ["Sixers"], "points")
     reading = route
     assert reading.asked == TEAM_PERIOD_TOTAL and reading.who.team == "Philadelphia 76ers" and reading.who.players == ()

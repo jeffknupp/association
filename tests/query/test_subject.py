@@ -52,7 +52,7 @@ from association.query.reading import (
     Window,
 )
 from association.query.reading import Subject as Who
-from association.query.subject import SUBJECT_KINDS, Subject, apply_subject, child_named, question_supports, read_subject, settle_subject
+from association.query.subject import SUBJECT_KINDS, Subject, apply_subject, child_read, question_supports, read_subject, settle_subject
 
 
 def _applied(con: duckdb.DuckDBPyConnection, question: str, asked: PointShape | None, scope: Reading) -> tuple[Filtered, list[Decision], list[str], PointShape | None]:
@@ -136,7 +136,7 @@ def _settled(con: duckdb.DuckDBPyConnection, question: str, asked: PointShape | 
     shape names for it (the grammar's decision alone; the grammar's rules
     and the taggers run in ``parse.read_route``)."""
     read = _read(con, question, asked, scope=scope)
-    named = child_named(read, asked, question)
+    named = child_read(read, asked, question)[0]
     chosen, words = named if named is not None else (asked, None)
     return settle_subject(read, chosen, parent=asked, words=words)
 
@@ -1229,7 +1229,7 @@ def test_a_subject_is_settled_under_the_key_without_reading_a_name_again() -> No
     """What depends on the key is written from the reading already made,
     with no rule run: two teams meeting are the ``teams`` kind under their
     meetings (``TEAM_MEETINGS``) and a team against another under anything
-    else; the words that name a child (``child_named``, the grammar's
+    else; the words that name a child (``child_read``, the grammar's
     decision) are said once, whichever key the subject was read under."""
     team = Subject("team", teams=("Philadelphia 76ers",), opponent="Boston Celtics", evidence=("team word '76ers'", "the words 'old' name streak"))
     meeting = settle_subject(team, TEAM_MEETINGS)
@@ -1240,8 +1240,8 @@ def test_a_subject_is_settled_under_the_key_without_reading_a_name_again() -> No
 
     player = Subject("player", players=("Nikola Jokic",))
     question = "How many 30+ point games did Jokic have this season?"
-    assert child_named(player, PLAYER_LOG, question) == (GAMES_COUNTED, "How many 30+ point games")
-    assert child_named(player, GAMES_COUNTED, question) is None  # a child already chosen stands
+    assert child_read(player, PLAYER_LOG, question)[0] == (GAMES_COUNTED, "How many 30+ point games")
+    assert child_read(player, GAMES_COUNTED, question)[0] is None  # a child already chosen stands
     counted = settle_subject(player, GAMES_COUNTED, parent=PLAYER_LOG, words="How many 30+ point games")
     assert (
         counted.asked == GAMES_COUNTED
@@ -1281,24 +1281,24 @@ def test_who_sat_out_and_who_played_is_read_from_the_question_without_the_model(
     (as typed where nobody is known by it - an ordinary word two players
     share, a name nobody resolves), as the player the question is known to
     hold where one is, and for "with and without X" from its "without"."""
-    from association.query.subject import Companion, _conditions
+    from association.query.subject import Companion, _conditions_read
 
     def beside(found: tuple[Companion, ...]) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """Who played beside the subject and who sat out, by name - what the taggers are handed."""
         return tuple(c.player for c in found if c.predicate == "played" and c.side == "own"), tuple(c.player for c in found if c.absent)
 
-    absent = _conditions("Celtics record without Tatum, Brown and Holiday", ("Jayson Tatum",), Reading())
+    absent = _conditions_read("Celtics record without Tatum, Brown and Holiday", ("Jayson Tatum",), Reading())[0]
     assert [(c.player, c.predicate) for c in absent] == [("Jayson Tatum", "absent"), ("Brown", "absent"), ("Holiday", "absent")]
     assert beside(absent) == ((), ("Jayson Tatum", "Brown", "Holiday"))
-    assert _conditions("Podziemski game log without zzyzx", ("Brandin Podziemski",), Reading()) == (Companion(player="zzyzx", predicate="absent"),)
-    assert _conditions("most games without a turnover", (), Reading()) == ()
-    split = _conditions("Celtics record with and without Tatum", ("Jayson Tatum",), Reading())
+    assert _conditions_read("Podziemski game log without zzyzx", ("Brandin Podziemski",), Reading())[0] == (Companion(player="zzyzx", predicate="absent"),)
+    assert _conditions_read("most games without a turnover", (), Reading())[0] == ()
+    split = _conditions_read("Celtics record with and without Tatum", ("Jayson Tatum",), Reading())[0]
     assert [(c.player, c.predicate) for c in split] == [("Jayson Tatum", "absent")]
     # Who PLAYED has to be somebody the reading knows: the words after
     # "with" are often no name at all.
-    played = _conditions("jjj stats with ja morant and desmond bane last season", ("Jaren Jackson Jr.", "ja morant", "desmond bane"), Reading())
+    played = _conditions_read("jjj stats with ja morant and desmond bane last season", ("Jaren Jackson Jr.", "ja morant", "desmond bane"), Reading())[0]
     assert beside(played)[0] == ("ja morant", "desmond bane")
-    assert _conditions("mikal bridges game log with less than 15 fga", ("Mikal Bridges",), Reading()) == ()
+    assert _conditions_read("mikal bridges game log with less than 15 fga", ("Mikal Bridges",), Reading())[0] == ()
     for question in (
         "show me the 76ers record when both Embiid and Paul George played",
         "show me PHI record with Embiid and Paul George",
@@ -1307,7 +1307,7 @@ def test_who_sat_out_and_who_played_is_read_from_the_question_without_the_model(
         "When Embiid plays with Paul George, what is the PHI record?",
         "PHI's record when Embiid and Paul George are both in the game",
     ):
-        assert beside(_conditions(question, ("Joel Embiid", "Paul George"), Reading()))[0] == ("Joel Embiid", "Paul George"), question
+        assert beside(_conditions_read(question, ("Joel Embiid", "Paul George"), Reading())[0])[0] == ("Joel Embiid", "Paul George"), question
     # The whole reading, with the model naming nobody: the names are the question's.
     s = _read(con, "76ers record without embiid", TEAM_RECORD, scope=Reading(who=Who(kind="team", teams=("Philadelphia 76ers",))))
     assert s.kind == "team" and [(c.player, c.predicate) for c in s.conditions] == [("Joel Embiid", "absent")]
@@ -1354,9 +1354,9 @@ def test_each_companion_takes_the_role_its_own_clause_states(question: str, play
     played - a different question, fluently (ISSUES.md #479; the feed
     sample's FS339). A name with no role words of its own shares the role
     after it."""
-    from association.query.subject import _conditions
+    from association.query.subject import _conditions_read
 
-    assert [(c.player, c.predicate) for c in _conditions(question, players, Reading())] == roles
+    assert [(c.player, c.predicate) for c in _conditions_read(question, players, Reading())[0]] == roles
 
 
 def test_a_misspelled_companion_is_read_as_typed_where_it_is_one_players_near_spelling(con: duckdb.DuckDBPyConnection) -> None:
@@ -1417,9 +1417,9 @@ def test_a_count_is_named_from_a_line_the_tagger_read_never_a_bare_number() -> N
 
     player = Subject("player", players=("Stephen Curry",))
     question = "steph curry games with 15 points"
-    assert child_named(player, PLAYER_LOG, lines_named(question).marked(question), original=question) == (GAMES_COUNTED, "games with 15 points")
+    assert child_read(player, PLAYER_LOG, lines_named(question).marked(question), original=question)[0] == (GAMES_COUNTED, "games with 15 points")
     question = "kobe bryant career games with more than 40 field goal percentage"
-    assert child_named(player, PLAYER_LOG, lines_named(question).marked(question), original=question) is None
+    assert child_read(player, PLAYER_LOG, lines_named(question).marked(question), original=question)[0] is None
 
 
 def test_a_teams_record_over_a_companions_line_keeps_the_other_companions(con: duckdb.DuckDBPyConnection) -> None:

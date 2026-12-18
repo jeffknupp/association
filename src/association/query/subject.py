@@ -124,7 +124,7 @@ _RECORD_WHEN_PARENTS: frozenset[PointShape | None] = frozenset({PLAYER_LINE, PLA
 
 #: Why a team's question with a companion's line is a record over a line
 #: (``LINE_RECORD``)
-#: (:func:`child_named`), wherever that is said: the reading's own
+#: (:func:`child_read`), wherever that is said: the reading's own
 #: decision, and the parser's about what the words ask.
 _TEAM_RECORD_WHEN = "a team's record in the games a player named beside it reached a line"
 
@@ -194,7 +194,7 @@ _CHILD_GRAMMARS: tuple[tuple[PointShape, lexicon.Ask, frozenset[str], frozenset[
 )
 
 KIND_ASSIGNED_ASKS: frozenset[PointShape] = frozenset(child for child, _, _, _ in _CHILD_GRAMMARS)
-"""The shapes :func:`child_named` assigns from the question's words, gated
+"""The shapes :func:`child_read` assigns from the question's words, gated
 on the subject's kind (:data:`_CHILD_GRAMMARS`), under a parent the
 grammar named - the same route ``grammar.CODE_ASSIGNED_ASKS`` takes for a
 coach and a quarter, one step later, where the subject's kind is known.
@@ -812,37 +812,22 @@ def _spellings_owned(spelled: dict[str, str]) -> dict[str, str]:
     return kept
 
 
-def _conditions(question: str, players: tuple[str, ...], scope: Filtered) -> tuple[Companion, ...]:
+def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -> tuple[tuple[Companion, ...], tuple[Claim, ...], tuple[tuple[int, int, str], ...]]:
     """The players whose ROLE the question states beside the subject -
     "without X", "with X on the floor", "when X scored 20+" - each with that
     role (:class:`~association.query.reading.Companion`), read from the
     question's own words, never from the model (which once filed Embiid as
-    absent on "Embiid's record against Boston").
-    The companions the reading handed in already carries (the model names
-    none; a caller's own reading may) are consulted only for one the
-    question misspells ("without wembyanama"), where the phrase is a near
-    spelling of the carried name. One phrase, one role: "when Embiid and
-    Paul George start" is two ``started`` companions.
-
-    .. versionchanged:: 5.0.0
-       Returns :class:`Companion` tuples with the predicate, not names; a
-       player after a versus word is an opponent-side ``played`` companion
-       where the words ask for the subject's games (:func:`_versus_companions`).
-
-    .. versionchanged:: 6.0.0
-       The typed :class:`~association.query.reading.Companion`, a reached
-       one carrying its :class:`~association.query.reading.Line`;
-       :func:`_conditions_read` returns the claims beside them.
-    """
-    return _conditions_read(question, players, scope)[0]
-
-
-def _conditions_read(question: str, players: tuple[str, ...], scope: Filtered) -> tuple[tuple[Companion, ...], tuple[Claim, ...], tuple[tuple[int, int, str], ...]]:
-    """:func:`_conditions`, with the characters each companion was read
-    from: the keyword, the names and the role's words ("without Tatum and
-    Brown", "when maxey scores 20+ points", "vs lebron") - what the subject
-    reading claims (contract 2), and inside which the lines tagger reads no
-    line.
+    absent on "Embiid's record against Boston"). The companions the reading
+    handed in already carries are consulted only for one the question
+    misspells ("without wembyanama"), where the phrase is a near spelling of
+    the carried name. One phrase, one role: "when Embiid and Paul George
+    start" is two ``started`` companions; a player after a versus word is an
+    opponent-side ``played`` companion where the words ask for the
+    subject's games (:func:`_versus_companions`). Beside them, the
+    characters each companion was read from: the keyword, the names and the
+    role's words ("without Tatum and Brown", "when maxey scores 20+ points",
+    "vs lebron") - what the subject reading claims (contract 2), and inside
+    which the lines tagger reads no line.
 
     .. versionadded:: 6.0.0
     """
@@ -1616,7 +1601,7 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     decided = _decide_team_players(index.teams, _decide(players, teams, position, opponent, own_team, companions, evidence, asked, question), question)
     subject = replace(decided, conditions=conditions, companion_phrases=phrases, claims=(*claims, *set_aside, *_decide_claims(index.teams, decided, question)))
     # Read, not decided: what the subject's shape settles the words to ask
-    # is the parser's step (:func:`child_named`, with the grammar's rules run
+    # is the parser's step (:func:`child_read`, with the grammar's rules run
     # once under it), and :func:`settle_subject` writes it here.
     return replace(
         subject,
@@ -1741,7 +1726,7 @@ def settle_subject(subject: Subject, asked: PointShape | None, *, parent: PointS
     depends on it is written here: two
     teams meeting are the ``teams`` kind under ``TEAM_MEETINGS``, and the
     key itself with why it is not ``parent``'s - the ``words`` that named a child
-    (:func:`child_named`), or the one move that names no words, a team's
+    (:func:`child_read`), or the one move that names no words, a team's
     record in the games a companion reached a line. Who stands beside the
     subject is the reading's too, and the grammar's rules and the taggers
     are handed it typed (:attr:`Subject.conditions`).
@@ -1773,7 +1758,7 @@ def settle_subject(subject: Subject, asked: PointShape | None, *, parent: PointS
 
 def _asked_reason(asked: PointShape | None, words: str | None) -> str:
     """Why the settled key is not the parent's (:attr:`Subject.asked_reason`):
-    the words that name a child, or - the one other way :func:`child_named`
+    the words that name a child, or - the one other way :func:`child_read`
     moves it, and the only one that names no words - a team's record in the
     games a companion reached a line. The key (``asked``) is named as
     :func:`~association.query.reading.key_path` names it."""
@@ -1793,54 +1778,33 @@ def _read_subject_alone(players: tuple[str, ...], teams: set[str], conditions: t
     return not players and not named_team and len(conditions) == 1 and conditions[0].predicate == "played"
 
 
-def child_named(subject: Subject, parent: PointShape | None, question: str | lexicon.GrammarText, *, original: str | None = None) -> tuple[PointShape, str | None] | None:
+def child_read(subject: Subject, parent: PointShape | None, question: str | lexicon.GrammarText, *, original: str | None = None) -> tuple[tuple[PointShape, str | None] | None, lexicon.Spans]:
     """The child of ``parent`` the subject's shape names, with the words
-    that name it - or None where the parent stands. Decided from the
-    grammar alone; the parser runs the grammar's rules ONCE under the child,
-    and where they decline it (a count with no threshold in the text is a
-    ranking) runs them under the parent instead
-    (:func:`~association.query.parse.read_route`). Two ways a child is
-    named:
+    that name it - or None where the parent stands - and what its grammar
+    read (:meth:`~association.query.lexicon.Ask.matched`: the ask's words,
+    never a wildcard's; nothing where the child is named by a companion's
+    line rather than by words). Decided from the grammar alone; the parser
+    runs the grammar's rules ONCE under the child, and where they decline it
+    (a count with no threshold in the text is a ranking) runs them under the
+    parent instead (:func:`~association.query.parse.read_route`). Two ways a
+    child is named:
 
     - A team has a companion's line as the condition: "show me splits for
       the sixers when maxey scores 20+ points" (yardstick-v2 F087) is the
       team's record in the games he reached it, which a record over a line
       (``LINE_RECORD``) answers with HIM as its player.
     - The question's own words name a child of the parent's key
-      (:data:`_CHILD_GRAMMARS`, :data:`KIND_ASSIGNED_ASKS`) - and only
-      where the grammar's rules, run under that child
-      (:func:`~association.query.grammar.settle`), leave it there: a count of
-      games with no threshold in the text is a ranking, and stays the
-      parent's question.
+      (:data:`_CHILD_GRAMMARS`, :data:`KIND_ASSIGNED_ASKS`), each child's
+      words an :class:`~association.query.lexicon.Ask` that reads a typed
+      line where it stands.
 
     No other move is made here: the grammar names a player's own record, the
     pair relation and a comparison by the subject's kind, so a reroute of
     one into another has nothing to fire on (measured over the 628 questions
     with a recorded normalizer reply).
 
-    .. versionadded:: 5.0.0
-
-    .. versionchanged:: 6.0.0
-       Takes and returns the grammar's keys (a
-       :class:`~association.query.reading.PointShape`) where it took and
-       returned intents.
-
-    .. versionchanged:: 6.0.0
-       Reads the grammar's text (:class:`~association.query.lexicon.GrammarText`)
-       as well as a plain question, each child's words an
-       :class:`~association.query.lexicon.Ask` that reads a typed line where
-       it stands (Phase 4, step 6).
-    """
-    return child_read(subject, parent, question, original=original)[0]
-
-
-def child_read(subject: Subject, parent: PointShape | None, question: str | lexicon.GrammarText, *, original: str | None = None) -> tuple[tuple[PointShape, str | None] | None, lexicon.Spans]:
-    """The child :func:`child_named` names, with what its grammar read
-    (:meth:`~association.query.lexicon.Ask.matched`: the ask's words, never
-    a wildcard's) - nothing where no child stands, or where the child is
-    named by a companion's line rather than by words.
-
     .. versionadded:: 7.0.0
+       Replaces ``child_named``, which returned the child alone.
     """
     if subject.kind in ("team", "team_players") and parent in _RECORD_WHEN_PARENTS and any(c.predicate == "reached" for c in subject.conditions):
         return (LINE_RECORD, None), ()
@@ -2037,7 +2001,7 @@ def _apply_who(subject: Subject, scope: Filtered) -> Filtered:
 def _apply_team_record_when(subject: Subject, scope: Filtered, asked: PointShape | None) -> tuple[Filtered, list[Decision], PointShape]:
     """The scope for the TEAM's record in the games a companion reached a
     line - split out of :func:`_apply_intent` for the complexity gate; see
-    :func:`child_named`'s rule for a team with a companion's line."""
+    :func:`child_read`'s rule for a team with a companion's line."""
     # Before the word-assigned children: this record over a line is the TEAM's
     # question with a companion's line, not a player's "record when he
     # scored 30+" that the child grammar settles from the words.
@@ -2082,7 +2046,7 @@ def _apply_team_record_when(subject: Subject, scope: Filtered, asked: PointShape
 def _apply_intent(subject: Subject, scope: Filtered, asked: PointShape | None) -> tuple[Filtered, list[Decision], PointShape | None]:
     """Rewrite the scope for the team's record in the games a companion
     reached a line, where the reading settled on it
-    (:func:`child_named`); returns the scope, the decisions and what the
+    (:func:`child_read`); returns the scope, the decisions and what the
     words ask the scope for now. A child the question's words name is the
     parser's own step (:func:`~association.query.parse.read_route` settles
     the reading under it), so it arrives here as the key handed in and
@@ -2392,7 +2356,7 @@ def team_named_in(teams: names.TeamIndex, question: str) -> str | None:
     return None
 
 
-def subject_named_in(question: str | lexicon.GrammarText) -> str | None:
+def subject_named_read(question: str | lexicon.GrammarText) -> tuple[str | None, lexicon.Spans]:
     """The word (or two) a single-game-high or threshold-count question's
     grammar makes its subject, or None (:data:`~association.query.lexicon.SUBJECT_OF_HIGH`,
     ``SUBJECT_OF_COUNT``, ``SUBJECT_OF_HAVE``, tried in that order): a name
@@ -2401,7 +2365,10 @@ def subject_named_in(question: str | lexicon.GrammarText) -> str | None:
     :data:`~association.query.lexicon.NOT_A_SUBJECT` is never the name, and
     never its leading word - "most points curry scored" reads "curry", never
     "points curry"; "kobe bryant's" reads "kobe bryant", where a bare "bryant"
-    is four other players and none of them him.
+    is four other players and none of them him. Beside it, what its grammar
+    matched (:meth:`~association.query.lexicon.Ask.matched`: the name and the
+    verb, the possessive or the "games" it was read beside) - nothing where
+    it reads none.
 
     Returns the question's own words, not a resolved player: resolution
     decides whether they name somebody, and asks when it is ambiguous.
@@ -2410,22 +2377,8 @@ def subject_named_in(question: str | lexicon.GrammarText) -> str | None:
     grammar's rules (:mod:`association.query.grammar`), which settle it where
     the key they settle reads one and nobody else is named.
 
-    .. versionadded:: 6.0.0
-
-    .. versionchanged:: 6.0.0
-       Takes the grammar's text as well as a plain question (Phase 4, step
-       6): "had <N>" reads a line's number where the lines tagger typed one.
-    """
-    return subject_named_read(question)[0]
-
-
-def subject_named_read(question: str | lexicon.GrammarText) -> tuple[str | None, lexicon.Spans]:
-    """The subject :func:`subject_named_in` reads, with what its grammar
-    matched (:meth:`~association.query.lexicon.Ask.matched`: the name and
-    the verb, the possessive or the "games" it was read beside) - nothing
-    where it reads none.
-
     .. versionadded:: 7.0.0
+       Replaces ``subject_named_in``, which returned the words alone.
     """
     # The richer list for the word itself too: "Total points scored by the
     # toronto raptors" read "points", "least points scored by the wizards"

@@ -1,6 +1,6 @@
 """The grammar's rules after its rows: what the question's own words move
 the key they ask to, once the parent grammar (:data:`~association.query.parse.PARENT_GRAMMAR`)
-and a child grammar (:func:`~association.query.subject.child_named`) have
+and a child grammar (:func:`~association.query.subject.child_read`) have
 named it - a coach, a quarter or a half, a team where a player ranking was
 named, a record, a fingerprint named or not, a line with no number, a
 career high - and the names the rules read under the key they settle.
@@ -10,7 +10,7 @@ companions it read and the model's stat as context, and return what they
 settle (:class:`Asked`); the taggers read the words after them
 (``parse._tagged``), and the parser writes the Reading. Each rule reads the
 words alone; a name it settles - the subject a count's, a high's or a
-record's grammar names (:func:`~association.query.subject.subject_named_in`),
+record's grammar names (:func:`~association.query.subject.subject_named_read`),
 a team's quarter from its one nickname, a quarter's player read back - is
 one the subject reading read from the words, written on the typed subject
 under the key the rules settle (``ROADMAP-TYPES.md``, Still open 15).
@@ -220,7 +220,7 @@ def _working(
 ) -> _Working:
     """The rules' working reading of ``question`` before any rule has run:
     the key and the names as handed, the grammar's subject and the team
-    nicknames the words hold (:func:`~association.query.subject.subject_named_in`,
+    nicknames the words hold (:func:`~association.query.subject.subject_named_read`,
     :func:`~association.query.subject.team_words_in`)."""
     grammar, grammar_read = subject_named_read(question)
     return _Working(asked=asked, subject=subject, opponent=opponent, stat=stat, grammar=grammar, team_words=team_words, lines=lines, reached_when=reached_when, grammar_read=grammar_read)

@@ -17,8 +17,7 @@ from association.query.entities import names_of
 from association.query.line import threshold_named as _threshold_from_text
 from association.query.lines import threshold_of
 from association.query.measure import named
-from association.query.parse import classify_span, grammar_text, read_route
-from association.query.parse import parent_asked as _parent_asked
+from association.query.parse import classify_span, grammar_text, parent_read, read_route
 from association.query.reading import (
     GAMES_COUNTED,
     LINE_RECORD,
@@ -174,7 +173,7 @@ def _route(con: duckdb.DuckDBPyConnection, question: str, names: list[str] | Non
 def parent_asked(question: str, kind: str, companions: bool = False) -> PointShape | None:
     """The parent grammar over ``question`` as ``read_route`` hands it: the
     windows of games and the dated ranges typed (``grammar_text``)."""
-    return _parent_asked(grammar_text(question), kind, companions)
+    return parent_read(grammar_text(question), kind, companions)[0]
 
 
 def _read(con: duckdb.DuckDBPyConnection, question: str, names: list[str] | None = None, stat: str = "") -> Reading:
@@ -1699,9 +1698,9 @@ def test_but_joins_two_companions_clauses_as_and_does(question: str, roles: list
     """ISSUES.md #483 (measured by lane p6-homographs): "but" between two
     companions' clauses is a joiner (``lexicon.NAME_JOINERS``), so each
     name takes its own clause's role and the split answers LeBron out."""
-    from association.query.subject import _conditions
+    from association.query.subject import _conditions_read
 
-    assert [(c.player, c.predicate) for c in _conditions(question, ("Anthony Davis", "LeBron James"), Reading())] == roles
+    assert [(c.player, c.predicate) for c in _conditions_read(question, ("Anthony Davis", "LeBron James"), Reading())[0]] == roles
 
 
 @pytest.mark.parametrize(
