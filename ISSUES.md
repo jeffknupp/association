@@ -3171,6 +3171,7 @@ those were found.
 - **Next step:** `run` says which path it tried and exits non-zero with that sentence; `report` says the ledger file is missing.
 - **Priority:** P4 - tooling.
 - **Source:** ours.
+- **GitHub:** #579
 
 ### `test_the_rate_limit_is_shared_between_threads` is timing-sensitive
 - **Found:** 2026-12-16, lane `p7-names`: failed once inside `scripts/check_fast.sh` (the suite under `-n auto`), passed alone (23/23) and on the rerun.
