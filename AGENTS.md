@@ -854,8 +854,9 @@ by its `PointShape` key. The populations record the typed Reading
   `Ask.matched`, `parse.parent_read`, `subject.child_read`, the rules'
   `grammar._read`), named `asked`: a row's or rule's words, the words that
   ruled an earlier row out (`AllOf.blocked`, a negative lookahead's), never a
-  wildcard's (`lexicon.matched_spans`), a typed value's, or a word whose
-  absence decided; and they yield to a tagger's claim on the same characters
+  wildcard's (`lexicon.matched_spans`, which raises where the rewritten
+  pattern does not match where its own did, rather than claim nothing), a
+  typed value's, or a word whose absence decided; and they yield to a tagger's claim on the same characters
   (`parse._asked_yields`). The point reader's rules and the refusals claim
   what the pattern they acted on matched, where they act (`lexicon.claim`,
   collected by `lexicon.claiming` in `parse._reading`), named `point` and
@@ -880,6 +881,16 @@ by its `PointShape` key. The populations record the typed Reading
   bare "30 points" is a count's own line and nothing on a log). Whether a
   relation honors a cell is the planner's different check. A claim is cut to
   the words the tagger AND the key's reading need together.
+- **A few readings blank their words to spaces for every reader after
+  them** (`parse._blanked`: a ranking's stated minimum, the line in a
+  quarter, a situation nothing reads before the window tagger;
+  `split._split_blanked`, a teammate's start or bench phrase;
+  `measure.stats_named`, each stat read): equal length, so every claim
+  stays where the question holds it. Skipping claimed tokens instead would
+  put a check in every later pattern of the grammar and the seven taggers,
+  larger than the blanking (measured at Phase 7, step 5), so the blanking
+  stands. A new reading that must hide its words from the rest goes
+  through `_blanked`, never a slice of its own.
 - **Patterns live in the lexicon alone.** `query/lexicon.py` holds every
   word and pattern the reader reads by, named, with its reason beside it,
   and nothing that reads the warehouse or the answer side; it is the
@@ -1014,7 +1025,8 @@ by its `PointShape` key. The populations record the typed Reading
 - **The subject has one reader and one writer.** Its reader is the subject
   reading (`subject.read_subject`, once per question), which reads and
   decides nothing (under no shape, `None`); `subject.settle_subject` writes
-  the key and why with no rule run; the parser's last step reads the
+  the key with no rule run (why it moved is the parser's decision,
+  `parse._why_named`, said once); the parser's last step reads the
   SETTLED subject and settles nothing. Its writer is
   `subject.apply_subject`: ONE typed value, `reading.Subject(kind, players,
   teams, position)` on `Reading.who`. The kind is the reading's; one player
@@ -1045,7 +1057,14 @@ by its `PointShape` key. The populations record the typed Reading
   seven of the 628. (history) Three rules of that reading:
   - **A name is read by its position in the phrase** (`_name_segments`: the
     words after the keyword, split at "and", "or" and commas, ended by a
-    word no name holds), not by the model having copied it.
+    word no name holds), not by the model having copied it. The words that
+    END a name are a list (`lexicon.NAME_STOPWORDS`, and the team and
+    player homograph lists `COMMON_WORDS_THAT_NAME_TEAMS`,
+    `COMMON_WORDS_THAT_NAME_PLAYERS`, `NEVER_A_NAME`), because the
+    closed-class rule says whether a word IS a name, not where one ends or
+    which team an abbreviation reaches: of their 114 entries 103 move no
+    reading of the 2,698 when removed one at a time (Phase 7, step 5), and
+    each stays for the wording it guards, not the populations.
   - **A name nobody resolves is kept as typed, never dropped** - refused
     by that name downstream or asked about, since dropping it answers the
     condition as though nobody had been named (Jeff, 2026-12-16). An
