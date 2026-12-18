@@ -1036,9 +1036,6 @@ def _tagged(
     companions: tuple[Companion, ...],
     *,
     lines: tuple[Line, ...] = (),
-    side: str | None = None,
-    shot_value: int | None = None,
-    fields: tuple[str, ...] = (),
     minimum: tuple[MinimumRead, str] | None = None,
     phrases: tuple[tuple[int, int, str], ...] = (),
     inactive: bool = False,
@@ -1056,9 +1053,7 @@ def _tagged(
     keep a pair inside a reached companion's phrase off the subject's
     lines, :func:`_reached_spans`);
     ``lines`` the lines read before the rules (a line in a quarter, whose
-    words the parser blanks), which join the tagger's; ``side``,
-    ``shot_value`` and ``fields`` a test's model-era context for the measure
-    (the normalizer files none). A ranking's stated qualifier
+    words the parser blanks), which join the tagger's. A ranking's stated qualifier
     (:func:`~association.query.window.read_minimum`) is read first and its
     words blanked out of what every other tagger reads ("minimum 2000
     attempts" is no season, its "attempts" no measure); ``minimum`` is that
@@ -1086,7 +1081,7 @@ def _tagged(
     beside_line = any(c.line is not None for c in companions)
     reached = _reached_spans(settled, companions, phrases)
     read = lines_under(asked, read_lines(question), beside_line=beside_line, reached=reached)
-    measure_context = _tagged_measure_context(settled, question, read, side=side, shot_value=shot_value, fields=fields)
+    measure_context = _tagged_measure_context(settled, question, read)
     measure = measure_under(asked, read_measure(question), measure_context)
     period = period_under(asked, read_period(question))
     cuts_context = CutsContext(opponent=settled.opponent, without=absent(companions), inactive=inactive)
@@ -1158,19 +1153,15 @@ def _tagged_decisions(span: SpanRead, question: str, scope: Reading) -> tuple[De
     return tuple(found)
 
 
-def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, side: str | None, shot_value: int | None, fields: tuple[str, ...]) -> MeasureContext:
+def _tagged_measure_context(settled: Asked, question: str, read: LinesRead) -> MeasureContext:
     """What the measure tagger reads beside the words
     (:class:`~association.query.measure.MeasureContext`): the settled key,
-    the measure key the rules read (the words' over the model's; a test's
-    side, shot value and columns beside it), the stat the lines tagger read
+    the measure key the rules read (the words' over the model's), the stat the lines tagger read
     beside a line, the characters it read and whether a line is keyed, and
     whether a game of ordering was named."""
     stat = settled.stat
     return MeasureContext(
         key=stat if isinstance(stat, str) and stat.strip() else None,
-        side=side,
-        shot_value=shot_value if isinstance(shot_value, int) and not isinstance(shot_value, bool) else None,
-        fields=tuple(fields),
         line_stat=read.stat,
         line_claims=tuple((claim.start, claim.end) for claim in read.claims),
         keyed_line=any(line.keyed for line in read.lines),

@@ -207,15 +207,11 @@ def staged(
     who: Subject | None = None,
     opponent: str | None = None,
     stat: str | None = None,
-    side: str | None = None,
-    shot_value: int | None = None,
-    fields: tuple[str, ...] = (),
 ) -> Staged:
     """The grammar's rules then the taggers over ``question``, under the key
     ``asked`` (``grammar.settle``, then ``parse._tagged``): who the subject
     reading hands the rules (``who``, the ``opponent``) and the companions,
-    typed, and the model's stat (a test's side, shot value and columns) the
-    measure tagger's context."""
+    typed, and the model's stat the measure tagger's context."""
     stat = stat if stat is not None and stat.strip() else None
     # The rules read the lines as the parser hands them: each number
     # marked, the typed lines beside it (parse._read_route_staged).
@@ -223,7 +219,7 @@ def staged(
     settled = grammar.settle(named_lines.numbered(question), asked, subject=who or Subject(), opponent=opponent, companions=companions, stat=stat, lines=named_lines)
     if settled.coach:
         return Staged(settled.asked, claims=claimed(list(settled.claims)))
-    scope, claims, _ = parse._tagged(question, settled, companions, lines=lines, side=side, shot_value=shot_value, fields=fields)
+    scope, claims, _ = parse._tagged(question, settled, companions, lines=lines)
     # What the rules read yields to a tagger's claim on the same words, as
     # the parser's own assembly has it (parse._asked_yields).
     others = [*(c for c in settled.claims if c.what != "asked"), *claims]
