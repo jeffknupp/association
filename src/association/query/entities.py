@@ -1442,6 +1442,26 @@ def _note_name_reading(text: str, chosen: Entity, others: list[Entity], season: 
         notes.append(note)
 
 
+def _note_full_name_reading(text: str, chosen: Entity, others: list[Entity], season: int) -> None:
+    """Say ``text`` was read as the player whose whole name it is, where a
+    namesake who could also be the answer has a row in the seasons asked
+    (:func:`_named_in_full`) - "Jaren Jackson" beside Jaren Jackson Jr. - and
+    how to reach the namesake: the name read stands, as it always did, and
+    the sentence makes it visible and correctable."""
+    notes = _NAME_READINGS.get()
+    if notes is None:
+        return
+    shown = [c.name for c in others[:MAX_CLARIFY_CANDIDATES]]
+    extra = len(others) - len(shown)
+    also = _joined_names(shown) + ("" if extra <= 0 else f" and {extra} more")
+    verb = "matches" if len(others) == 1 else "match"
+    whom = "him" if len(others) == 1 else "one of them"
+    note = f"({text!r} was read as {chosen.name}, whose whole name it is. {also} also {verb} - use the full name to ask about {whom}.)"
+    decided("name_reading", note, field="player", before=text, chose=chosen.name, instead_of=[c.name for c in others], why="full_name", season=season)
+    if note not in notes:
+        notes.append(note)
+
+
 def _joined_names(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
 
@@ -1599,11 +1619,17 @@ def _named_in_full(
     father cannot be the answer to a question about 2026, one player can, and
     the answer says so and says how to ask about the father. With two namesakes
     who could be, or none, the name means what it says, as it always did:
-    "Gary Payton career points" is the father's, because he has a career.
+    "Gary Payton career points" is the father's, because he has a career -
+    and where a namesake has a row in the seasons asked too, the answer says
+    who else the words match and how to reach him (:func:`_note_full_name_reading`):
+    "jaren jackson per career" is the father's, and Jaren Jackson Jr. is a
+    suffix away, which a reader of the father's line alone could not see.
     """
-    if narrow_to_available(con, [named], available, season, through):
-        return named
     could_be = [c for c in narrow_to_available(con, everyone, available, season, through) if c.id != named.id]
+    if narrow_to_available(con, [named], available, season, through):
+        if could_be:
+            _note_full_name_reading(text, named, could_be, latest)
+        return named
     if len(could_be) != 1:
         return named
     _note_name_reading(text, could_be[0], [named], latest, named_in_full=True)
