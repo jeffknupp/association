@@ -1212,9 +1212,9 @@ def test_the_subject_is_read_once_per_question(con: duckdb.DuckDBPyConnection, m
     seen: list[Any] = []
     original = parse.read_subject
 
-    def counting(index: NameIndex, question: str, shape: Any, scope: Filtered, tokens: Any = None) -> Subject:
+    def counting(index: NameIndex, question: str, shape: Any, scope: Filtered, tokens: Any = None, **kwargs: Any) -> Subject:
         seen.append(shape)
-        return original(index, question, shape, scope, tokens)
+        return original(index, question, shape, scope, tokens, **kwargs)
 
     monkeypatch.setattr(parse, "read_subject", counting)
     question = "How many 30+ point games did Jokic have this season?"
@@ -1564,3 +1564,72 @@ def test_a_name_after_with_that_nothing_places_is_kept_as_typed_never_dropped(co
     assert [(c.player, c.predicate) for c in read.conditions] == [("jb", "played")]
     for question in ("jokic stats with fga", "lebron stats with okc", "who has the worst fg% with atleast 1000 fg attempted", "curry stats with ease"):
         assert _read(con, question).conditions == (), question
+
+
+@pytest.fixture
+def namesakes() -> duckdb.DuckDBPyConnection:
+    """Players who share a surname, a run of words in order, or an ordinary
+    word: the two Wigginses, the Smiths named Jabari, three Porter Jr.s, the
+    Greens and the Christmases, beside Kevin Durant and LeBron James."""
+    c = duckdb.connect(":memory:")
+    c.execute("CREATE TABLE players (athlete_id VARCHAR, display_name VARCHAR)")
+    c.executemany(
+        "INSERT INTO players VALUES (?, ?)",
+        [
+            ("1", "Andrew Wiggins"),
+            ("2", "Aaron Wiggins"),
+            ("3", "Kevin Durant"),
+            ("4", "Jabari Smith"),
+            ("5", "Jabari Smith Jr."),
+            ("6", "Giannis Antetokounmpo"),
+            ("7", "Michael Porter Jr."),
+            ("8", "Kevin Porter Jr."),
+            ("9", "Jeff Green"),
+            ("10", "Danny Green"),
+            ("11", "Dionte Christmas"),
+            ("12", "Rakeem Christmas"),
+            ("13", "LeBron James"),
+            ("14", "Larry Nance"),
+            ("15", "Larry Johnson"),
+        ],
+    )
+    c.execute("CREATE TABLE teams (team_id VARCHAR, display_name VARCHAR, abbreviation VARCHAR)")
+    c.executemany("INSERT INTO teams VALUES (?, ?, ?)", [("9", "Golden State Warriors", "GS"), ("17", "Brooklyn Nets", "BKN")])
+    return c
+
+
+def test_a_surname_two_players_share_is_read_beside_another_name(namesakes: duckdb.DuckDBPyConnection) -> None:
+    """ "wiggins vs durant game log" (the feed sample's FS090, with no name
+    from the model) read Kevin Durant alone - "wiggins" is a whole word of
+    two players' names, which players_named_in drops - and answered his
+    whole log. The parser's second reading keeps the unread surname as typed
+    where it stands, so resolution asks which Wiggins."""
+    reading = _parsed(namesakes, "wiggins vs durant game log", [], "")
+    assert reading.who.players == ("wiggins",)
+    assert [c.player for c in reading.companions] == ["Kevin Durant"]
+    assert "wiggins" not in reading.unread
+    assert _parsed(namesakes, "durant vs wiggins game log", [], "").companions[0].player == "wiggins"
+
+
+def test_a_run_of_words_two_players_names_hold_in_order_is_read_as_typed(namesakes: duckdb.DuckDBPyConnection) -> None:
+    """A run in a name's own order is a name whatever its words are alone:
+    "jabari smith" (Jabari Smith, Jabari Smith Jr.) beside Giannis, "porter
+    jr" after "with"."""
+    assert _parsed(namesakes, "giannis vs jabari smith", [], "").who.players == ("Giannis Antetokounmpo", "jabari smith")
+    assert [c.player for c in _parsed(namesakes, "lebron stats with porter jr", [], "").companions] == ["porter jr"]
+
+
+def test_an_ordinary_word_or_a_word_a_tagger_reads_is_no_shared_name(namesakes: duckdb.DuckDBPyConnection) -> None:
+    """The guards, measured on the 2,698 readings: an ordinary word alone
+    ("green", sixteen players on record) is no shared surname - only a whole
+    name or the model's copy reads one; nor a given name ("larry"), nor a
+    word a tagger read ("christmas" the holiday). Each question is read once,
+    as before."""
+    assert _parsed(namesakes, "lebron stats in green jerseys", ["LeBron James"], "").who.players == ("LeBron James",)
+    assert _parsed(namesakes, "lebron stats on christmas eve", ["LeBron James"], "").who.players == ("LeBron James",)
+    index = names_of(namesakes)
+    assert subject.players_shared_in(index, "lebron vs larry stats", frozenset({"larry", "stats"})) == []
+    assert subject.players_shared_in(index, "lebron in green", frozenset({"green"})) == []
+    assert subject.players_shared_in(index, "wiggins vs durant", frozenset({"wiggins"})) == ["wiggins"]
+    assert subject.players_shared_in(index, "wiggins vs durant", frozenset({"wiggins"}), taken=("Andrew Wiggins",)) == []
+    assert subject.players_shared_in(index, "wiggins vs durant", frozenset()) == []

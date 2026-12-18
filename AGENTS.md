@@ -648,6 +648,15 @@ for what follows, the third the one first got wrong:
   full name the warehouse holds no row of, one word of which is a whole
   word of one player on record ("kareem abdul jabbar" and Kareem Rush), is
   read whole first (`lexicon.NAMES_NOT_ON_RECORD`), so no namesake answers.
+  A name two or more players share - a surname of each ("wiggins"), or a
+  run of their names' words in order ("jabari smith", "porter jr") - that
+  the first reading leaves in `Reading.unread` beside the names it did read
+  is read once more, kept as typed where it stands (`parse._read_route_shared`,
+  `subject.players_shared_in`, under `_question_players_shared`'s guards: no
+  ordinary word alone, no given name, no team's word, and never a word a
+  tagger read - "christmas" is the holiday), so resolution asks which or
+  reads the one namesake who played; dropped, "wiggins vs durant game log"
+  answered Durant's whole log.
 - **Trim a name back to the part the question holds only where that part
   is ambiguous.** "luka", "jokic", "embiid" reach one player each, so the
   model's completion stands; "brown" is ten players, and choosing among
@@ -750,7 +759,9 @@ default is still the worst failure shape. Applied to names: with no season
 asked, a name several players share means the one who played the last
 season of the span (`entities.resolve_player`), and a full name whose owner
 has nothing in the seasons asked yields to the one namesake who does
-(`_named_in_full`) - each saying so ("'maxey' was read as Tyrese Maxey, the
+(`_named_in_full`; a full name whose owner has numbers beside a namesake
+who has them too stands, and says the namesake matches) - each saying so
+("'maxey' was read as Tyrese Maxey, the
 only match who played in 2025-26. Marlon Maxey also matches - use the full
 name, or name a season he played, to ask about him."), carried by
 `entities.collect_name_readings` and attached in `agent.py`, so a reader

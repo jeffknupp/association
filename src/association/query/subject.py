@@ -554,6 +554,96 @@ def _question_players_shared(index: names.NameIndex, question: str) -> tuple[lis
     return [], tuple(set_aside)
 
 
+def players_shared_in(index: names.NameIndex, question: str, unread: frozenset[str], *, taken: tuple[str, ...] = ()) -> list[str]:
+    """The names, as typed, that two or more players share and whose every
+    word is one of ``unread`` - the content words a reading of ``question``
+    left unread, folded, possessive off (``parse._read_route_shared``) - in
+    the question's order: a run of words in a name's own order ("jabari
+    smith", "porter jr"; :func:`_question_players_shared_runs`), else one
+    surname :func:`_question_players_shared` would read alone ("wiggins",
+    "brunson"; the same guards: four letters or more, no ordinary word, no
+    team's word, a surname of every player it names, not set aside by a
+    given name none of them has). No word of a name read already
+    (``taken``) is read again. The word is a name the reading dropped
+    because players_named_in reads a word of exactly one player's name, and
+    dropped, the answer was about the one other player named: "wiggins vs
+    durant game log" answered Durant's whole log, "Brunson vs lowry" Lowry's
+    season.
+
+    .. versionadded:: 7.0.0
+    """
+    if not unread:
+        return []
+    words = _words(question)
+    whole = {w.casefold() for name in (*players_named_in(index.players, question), *taken) for w in _words(name)}
+    whole |= {w.casefold() for w in words if w.casefold() not in unread}
+    found = _question_players_shared_runs(index.players, words, whole)
+    whole |= {w.casefold() for name in found for w in _words(name)}
+    for at, word in enumerate(words):
+        sharing = _question_players_shared_by(index, word.casefold(), whole)
+        if not sharing or (at and _question_players_shared_other_name(index, words[at - 1].casefold(), sharing)):
+            continue
+        found.append(word)
+        whole.add(word.casefold())
+    return found
+
+
+def _question_players_placed(words: list[tuple[str, int, int]], named: list[str], shared: list[str]) -> list[str]:
+    """``named`` with each shared name (:func:`_question_players_shared`)
+    put where its word stands among the question's letter runs: a
+    name's place is that of the first of its words the question holds, so
+    the subject is the name the question gives first. ``named`` stands as
+    it was where nothing is shared."""
+    if not shared:
+        return named
+    runs = [w.casefold() for word, _, _ in words for w in _words(word)]
+
+    def place(name: str) -> int:
+        """Where the first of ``name``'s words stands among the runs."""
+        spelled = {w.casefold() for w in _words(name)}
+        return next((at for at, w in enumerate(runs) if w in spelled), len(runs))
+
+    placed = [(place(name), name) for name in (*named, *shared)]
+    return [name for _, name in sorted(placed, key=lambda each: each[0])]
+
+
+def _question_players_shared_runs(players: names.PlayerIndex, words: list[str], whole: set[str]) -> list[str]:
+    """Each run of two words or more, as typed, that is words of two or more
+    players' names in their own order and of no one player's alone - "jabari
+    smith" (Jabari Smith and Jabari Smith Jr.), "porter jr", "glen rice" - and
+    holds no word of a name read already (``whole``). A run in a name's order
+    is a name whatever its words are alone ("smith", "porter" and "rice" are
+    ordinary words; :func:`_question_players_in_full`), so no dictionary
+    guard; no word of the run is a word that ends a name or one of a closed
+    class (:func:`_classed`), and one is three letters or more."""
+    found: list[str] = []
+    at = 0
+    while at < len(words):
+        for size in range(min(lexicon.MAX_NAME_WORDS, len(words) - at), 1, -1):
+            span = words[at : at + size]
+            folded = [w.casefold() for w in span]
+            if any(w in whole or w in lexicon.NAME_STOPWORDS or w in lexicon.CONTENT_STOPWORDS or _classed(w) for w in folded) or all(len(w) < 3 for w in folded):
+                continue
+            if len(_question_players_shared_in_order(players, folded)) >= 2:
+                found.append(" ".join(span))
+                at += size
+                break
+        else:
+            at += 1
+    return found
+
+
+def _question_players_shared_in_order(players: names.PlayerIndex, folded: list[str]) -> list[Entity]:
+    """The players whose name holds ``folded`` as words in a row, in its
+    order (initials typed as one word, :func:`~association.query.names.initials_joined`)."""
+    rows = _exact_name_span(players, folded, limit=100)
+    return [
+        entity
+        for entity in rows
+        if any(spelled[i : i + len(folded)] == folded for spelled in ([w.casefold() for w in _words(names.initials_joined(entity.name))],) for i in range(len(spelled) - len(folded) + 1))
+    ]
+
+
 def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[str]) -> list[Entity]:
     """The players whose surname ``folded`` is, where two or more are and it
     is a word :func:`_question_players_shared` reads - or none."""
@@ -1523,7 +1613,15 @@ def _team_names(index: names.NameIndex, question: str, scope: Filtered, team_wor
     return names
 
 
-def read_subject(index: names.NameIndex, question: str, asked: PointShape | None, scope: Filtered, tokens: tuple[lexicon.Token, ...] | None = None) -> Subject:
+def read_subject(
+    index: names.NameIndex,
+    question: str,
+    asked: PointShape | None,
+    scope: Filtered,
+    tokens: tuple[lexicon.Token, ...] | None = None,
+    *,
+    shared: frozenset[str] = frozenset(),
+) -> Subject:
     """One reading of the subject. The question's spans decide; a name the
     model copied (``scope``, the reading of the model's names the parser
     builds, ``parse._model_reading``) counts only
@@ -1541,6 +1639,11 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     .. versionchanged:: 6.0.0
        Takes the name index (:class:`~association.query.names.NameIndex`) in
        place of a connection.
+
+    .. versionchanged:: 7.0.0
+       Takes ``shared``, the words a first reading left unread: a name two or
+       more players share among them is read as typed beside the names read
+       (:func:`players_shared_in`).
     """
     # The season a team's name is read in. The parser reads the subject
     # BEFORE the span tagger reads the season (the grammar's rules are
@@ -1575,6 +1678,13 @@ def read_subject(index: names.NameIndex, question: str, asked: PointShape | None
     set_aside: tuple[Claim, ...] = ()
     if not named and not routed:
         named, set_aside = _question_players_shared(index, question)
+    if shared:
+        # A name two or more players share that the reading left unread
+        # beside the names it read (the parser's second reading, handed the
+        # unread words): kept as typed where it stands, so resolution asks
+        # which or reads the one namesake who played - "wiggins vs durant
+        # game log" answered Durant's whole log.
+        named = _question_players_placed(words, named, players_shared_in(index, question, shared, taken=(*routed, *named)))
     spellings = _spellings(index.players, question, words, routed)
     players = _merge_names([spellings.get(r, r) for r in routed], named)
     unrouted = _unrouted_companions(index, question, players, scope)
