@@ -812,9 +812,8 @@ def _read_route_once(index: names.NameIndex, question: str, names: list[str] | N
     period_lines: tuple[Line, ...] = ()
     period_claims: tuple[Claim, ...] = ()
     if in_period is not None:
-        claim = in_period[1]
-        question = question[: claim.start] + " " * (claim.end - claim.start) + question[claim.end :]
-        period_lines, period_claims = (in_period[0],), (claim,)
+        period_lines, period_claims = (in_period[0],), (in_period[1],)
+        question = _blanked(question, period_claims)
     # A ranking's qualifier as stated ("minimum 100 games played", "with at
     # least 1000 fg attempted") is read here and blanked the same way: left
     # in, its number is a season to the span ("minimum 2000 attempts") and
@@ -1094,7 +1093,10 @@ def _tagged(
     cuts = cuts_under(asked, read_cuts(question, cuts_context), split=split.split)
     window_context = WindowContext(boolean_stat=measure.measure is not None and measure.measure.key in BOOLEAN_KEYS)
 
-    window = window_under(asked, read_window(_tagged_window_words(question, asked, cuts_context, split.split), window_context))
+    # A situation nothing reads is no other family's value, so its words are
+    # blanked for the window ("vs top 3 teams" is no window of the last 3
+    # games, ISSUES.md #400).
+    window = window_under(asked, read_window(_blanked(question, cuts.unread_situation()), window_context))
     # A team's players ranked by their games ("least games played with lakers"): the franchise's.
     franchise_games = bool(settled.subject.teams) and settled.subject.player is None and measure.measure is not None and measure.measure.key == "games_played"
     implied = _SpanImplied.of(companions, cuts, kept.minimum, inactive=inactive, teams=settled.subject.teams, yes_no_stat=window_context.boolean_stat, franchise_games=franchise_games)
@@ -1154,13 +1156,6 @@ def _tagged_decisions(span: SpanRead, question: str, scope: Reading) -> tuple[De
     if near is not None and (scope.period is not None or any(line.period is not None for line in scope.lines)):
         found.append(Decision("parser", "period", near, "quarter", f"{near!r} is one edit from 'quarter', after an ordinal"))
     return tuple(found)
-
-
-def _tagged_window_words(question: str, asked: PointShape | None, context: CutsContext, split: str | None) -> str:
-    """``question`` as the window tagger reads it: a situation nothing reads
-    is no other family's value, so its words are blanked ("vs top 3 teams"
-    is no window of the last 3 games, ISSUES.md #400)."""
-    return _blanked(question, cuts_under(asked, read_cuts(question, context), split=split).unread_situation())
 
 
 def _tagged_measure_context(settled: Asked, question: str, read: LinesRead, *, side: str | None, shot_value: int | None, fields: tuple[str, ...]) -> MeasureContext:
