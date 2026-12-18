@@ -275,6 +275,28 @@ def test_run_season_type_marks_complete_when_all_games_resolved(tmp_path: Path) 
     assert not (tmp_path / "games" / "season=2024" / "season_type=2" / "event_101.parquet").exists()
 
 
+def test_a_second_pull_says_which_scheduled_games_it_asks_for(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """A schedule lists every game of the season. The pull's log says how many
+    of them it holds, how many it asks for and which tables a summary writes,
+    and only the ones it asks for are behind the bar: the played game on disk
+    and the one settled as never played cost no request, the pending one does."""
+    responses: dict[str, Any] = {TEAMS_URL: _teams_response(2)}
+    for i in (1, 2):
+        responses[_schedule_url(str(i))] = _schedule_response(["100", "101", "102"])
+    states: dict[str, dict[str, Any]] = {"100": {"completed": True}, "101": {"completed": False, "state": "post"}, "102": {"completed": False, "state": "pre"}}
+    responses[SUMMARY_URL] = lambda params: _game_summary(params["event"], **states[params["event"]])
+    pipeline = Pipeline(FakeClient(responses), tmp_path)
+    pipeline.fetch_teams()
+    pipeline._run_season_type(2024, 2, pipeline.team_ids())
+
+    assert pipeline._games_to_ask(["100", "101", "102"], 2024, 2) == ["102"]
+    with caplog.at_level("INFO", logger="association.fetch.pipeline"):
+        pipeline._run_season_type(2024, 2, pipeline.team_ids())
+    assert "2024 type 2: 3 scheduled games - 2 on disk or settled (no request), 1 to ask, one summary request each -> games, player_box_stats, team_box_stats" in caplog.text
+    pipeline.force = True
+    assert pipeline._games_to_ask(["100", "101", "102"], 2024, 2) == ["100", "101", "102"]
+
+
 def test_run_season_type_not_marked_complete_when_game_still_pending(tmp_path: Path) -> None:
     """An in-progress season (a real future/unplayed
     game, state='pre') must NOT be marked complete - new results still need

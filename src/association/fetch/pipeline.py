@@ -322,7 +322,7 @@ class Pipeline:
         date to start from and this method runs before any game is fetched.
         """
         ids: set[str] = set()
-        for team_id in tqdm(team_ids, desc=f"{season} type={season_type} schedules", leave=False):
+        for team_id in tqdm(team_ids, desc=f"{season} type={season_type} team schedules (the game list, no table)", leave=False):
             data = self._live_client.get_json(
                 endpoints.team_schedule_url(team_id),
                 params={"season": season, "seasontype": season_type},
@@ -456,6 +456,42 @@ class Pipeline:
         self._add_glossary(parsed["glossary"])
         for athlete_id, bio in parsed["players_seen"].items():
             self._cache_player_bio(athlete_id, bio)
+
+    def _game_tables(self) -> str:
+        """The tables one game's summary writes, for a progress bar's label."""
+        tables = ["games", "player_box_stats", "team_box_stats"]
+        if self.include_pbp:
+            tables += ["plays", "shot_chart", "win_probability"]
+        return ", ".join(tables)
+
+    def _games_to_ask(self, event_ids: list[str], season: int, season_type: int) -> list[str]:
+        """The scheduled games a pull has to ask ESPN for, saying how many it does not.
+
+        A schedule lists every game of the season, played or not: a game on
+        disk, or one settled as never played, costs no request
+        (:meth:`fetch_game` skips it the same way), and a game not yet played
+        costs one request per pull and writes nothing. The bar would otherwise
+        count all of them as "games" being downloaded.
+        """
+        if self.force:
+            log.info("%s type %s: %d scheduled games, all asked again (--force), one summary request each -> %s", season, season_type, len(event_ids), self._game_tables())
+            return event_ids
+        held = [
+            e
+            for e in event_ids
+            if storage.exists(self._p("games", f"season={season}", f"season_type={season_type}", f"event_{e}.parquet")) or storage.is_complete(self._resolved_marker(season, season_type, e))
+        ]
+        to_ask = sorted(set(event_ids) - set(held), key=event_ids.index)
+        log.info(
+            "%s type %s: %d scheduled games - %d on disk or settled (no request), %d to ask, one summary request each -> %s; a game not yet played writes nothing and is asked again next pull",
+            season,
+            season_type,
+            len(event_ids),
+            len(held),
+            len(to_ask),
+            self._game_tables(),
+        )
+        return to_ask
 
     def _cache_player_bio(self, athlete_id: str, bio: dict) -> None:
         path = self._p("players", f"athlete_{athlete_id}.parquet")
@@ -1060,7 +1096,7 @@ class Pipeline:
                 self._write_rows_if_changed(self._p("net_points_player_game_fingerprint", f"season={season}", f"date={date}.parquet"), skill_rows)
                 storage.mark_complete(skill_marker, skills.version)
 
-        self._map(one_date, sorted(dates_and_seasons), desc="NetPoints daily")
+        self._map(one_date, sorted(dates_and_seasons), desc="NetPoints dates -> net_points_player_game, net_points_team_game and their fingerprints")
 
     # ---------------- glossary ----------------
     def write_glossary(self) -> None:
@@ -1107,7 +1143,11 @@ class Pipeline:
             return
 
         event_ids = self.event_ids_for(season, season_type, team_ids)
-        self._map(lambda event_id: self.fetch_game(event_id, season, season_type), event_ids, desc=f"{season} type={season_type} games")
+        self._map(
+            lambda event_id: self.fetch_game(event_id, season, season_type),
+            self._games_to_ask(event_ids, season, season_type),
+            desc=f"{season} type={season_type} game summaries -> {self._game_tables()}",
+        )
 
         # A postseason gets a second discovery pass, once those games are on
         # disk. ESPN's team schedules stop early for 2000 and 2001 - the entire
@@ -1118,7 +1158,7 @@ class Pipeline:
         if season_type == POSTSEASON:
             discovered = sorted(self._scoreboard_event_ids(season, set(event_ids)), key=int)
             if discovered:
-                self._map(lambda event_id: self.fetch_game(event_id, season, season_type), discovered, desc=f"{season} type={season_type} scoreboard games")
+                self._map(lambda event_id: self.fetch_game(event_id, season, season_type), discovered, desc=f"{season} type={season_type} scoreboard game summaries -> {self._game_tables()}")
                 # Counted as discovered, so `season_complete` below compares the
                 # files on disk against schedule + scoreboard rather than
                 # against the schedule alone - which would read complete while
@@ -1138,7 +1178,7 @@ class Pipeline:
         self._map(
             lambda team_id: self.fetch_team_season_stats(season, season_type, team_id, force_refresh=not season_complete),
             team_ids,
-            desc=f"{season} type={season_type} team season stats",
+            desc=f"{season} type={season_type} teams -> team_season_stats",
             leave=False,
         )
 
@@ -1146,7 +1186,7 @@ class Pipeline:
         self._map(
             lambda athlete_id: self.fetch_player_season_stats(athlete_id, season_type, force_refresh=not season_complete),
             athlete_ids,
-            desc=f"{season} type={season_type} player season stats",
+            desc=f"{season} type={season_type} players -> player_season_stats",
             leave=False,
         )
 
