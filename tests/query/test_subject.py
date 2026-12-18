@@ -138,7 +138,7 @@ def _settled(con: duckdb.DuckDBPyConnection, question: str, asked: PointShape | 
     read = _read(con, question, asked, scope=scope)
     named = child_read(read, asked, question)[0]
     chosen, words = named if named is not None else (asked, None)
-    return settle_subject(read, chosen, parent=asked, words=words)
+    return settle_subject(read, chosen, words=words)
 
 
 def test_every_kind_the_reading_returns_is_declared(con: duckdb.DuckDBPyConnection) -> None:
@@ -600,7 +600,7 @@ def _assigned(con: duckdb.DuckDBPyConnection, question: str, parent: PointShape 
     who = read_subject(names_of(con), question, parent, given)
     settled, decisions, words, _claims = _read_route_staged(question, stat, parent, who, given.who, given.cuts.opponent)
     tagged = _tagged(question, settled, who.conditions)[0] if not settled.coach else Reading()
-    reading = reading_of(con, question, Routed(settled.asked, tagged, settle_subject(who, settled.asked, parent=parent, words=words), decisions))
+    reading = reading_of(con, question, Routed(settled.asked, tagged, settle_subject(who, settled.asked, words=words), decisions))
     return reading.asked, reading
 
 
@@ -1242,12 +1242,8 @@ def test_a_subject_is_settled_under_the_key_without_reading_a_name_again() -> No
     question = "How many 30+ point games did Jokic have this season?"
     assert child_read(player, PLAYER_LOG, question)[0] == (GAMES_COUNTED, "How many 30+ point games")
     assert child_read(player, GAMES_COUNTED, question)[0] is None  # a child already chosen stands
-    counted = settle_subject(player, GAMES_COUNTED, parent=PLAYER_LOG, words="How many 30+ point games")
-    assert (
-        counted.asked == GAMES_COUNTED
-        and counted.asked_reason == "the words 'How many 30+ point games' name player_games/scalar/count"
-        and counted.evidence[-1].endswith("name player_games/scalar/count")
-    )
+    counted = settle_subject(player, GAMES_COUNTED, words="How many 30+ point games")
+    assert counted.asked == GAMES_COUNTED and counted.evidence[-1].endswith("name player_games/scalar/count")
 
 
 @pytest.mark.parametrize(

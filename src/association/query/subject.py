@@ -232,8 +232,8 @@ class Subject(reading.Subject):
     players, the teams, the position group) and what only the parser's
     settling needs beside it - the opponent and the player's own team the
     cuts tagger takes, the companions, the evidence, the names the model
-    invented or filed as filler, the season named, what the words ask and
-    why, the characters each finding was read from.
+    invented or filed as filler, the season named, what the words ask, the
+    characters each finding was read from.
 
     ``kind`` is one of :data:`SUBJECT_KINDS`. ``players`` and ``teams`` are
     the names as the question or the model gave them - resolution to an
@@ -267,6 +267,11 @@ class Subject(reading.Subject):
        Phase 3, step 4, slice (b)) - with the parser's fields beside it:
        ``kind``, ``players``, ``teams`` and ``position`` are the typed
        subject's, as read.
+
+    .. versionchanged:: 7.0.0
+       ``asked_reason`` is gone: why the key is not the parent's is the
+       parser's decision (:attr:`~association.query.reading.Reading.decisions`),
+       which said it in the same words.
     """
 
     opponent: str | None = None
@@ -296,19 +301,6 @@ class Subject(reading.Subject):
     #:
     #: .. versionadded:: 6.0.0
     asked: PointShape | None = None
-    #: Why ``asked`` is not the parent's, in a sentence - the words that
-    #: name a child ("the words 'in a single game' name
-    #: player_games/rows/measure", the key as
-    #: :func:`~association.query.reading.key_path` names it), or a team's
-    #: record in the games a companion reached a line - and ``None`` where
-    #: it is the parent's own. What the parser's decision about what the
-    #: words ask says (:func:`~association.query.parse.read_route`).
-    #:
-    #: .. versionchanged:: 6.0.0
-    #:    ``intent_reason`` until Phase 4, step 2, which named the key by
-    #:    the page's label (``single_game_high``), as the deleted ``intent``
-    #:    beside it held it.
-    asked_reason: str | None = None
     #: Every companion with the role the question states
     #: (:class:`~association.query.reading.Companion`); ``companions`` above
     #: is their names.
@@ -1710,24 +1702,15 @@ def _read_subject_season_claims(question: str) -> tuple[Claim, ...]:
     return () if named_season is None else tuple(Claim(start, end, "season") for start, end in named_season[1])
 
 
-class _NoParent:
-    """No parent handed to :func:`settle_subject` - apart from a parent of
-    "no shape" (``None``), which is one."""
-
-
-_NO_PARENT = _NoParent()
-
-
-def settle_subject(subject: Subject, asked: PointShape | None, *, parent: PointShape | _NoParent | None = _NO_PARENT, words: str | None = None) -> Subject:
+def settle_subject(subject: Subject, asked: PointShape | None, *, words: str | None = None) -> Subject:
     """``subject``, already read, under what the grammar's rules settled the
     words to ask (``asked``) - no name is read again, the warehouse is not
     asked and the rules do not run (the subject is read once, the grammar's
     rules run once). What
     depends on it is written here: two
     teams meeting are the ``teams`` kind under ``TEAM_MEETINGS``, and the
-    key itself with why it is not ``parent``'s - the ``words`` that named a child
-    (:func:`child_read`), or the one move that names no words, a team's
-    record in the games a companion reached a line. Who stands beside the
+    key itself, with the ``words`` that named a child (:func:`child_read`)
+    in the evidence. Who stands beside the
     subject is the reading's too, and the grammar's rules and the taggers
     are handed it typed (:attr:`Subject.conditions`).
 
@@ -1742,27 +1725,20 @@ def settle_subject(subject: Subject, asked: PointShape | None, *, parent: PointS
        Takes the grammar's keys (``asked``, ``parent``) where it took
        intents; ``None`` is the parent "no shape", and leaving ``parent``
        out is no parent at all.
+
+    .. versionchanged:: 7.0.0
+       Takes no ``parent``: it said why the key is not the parent's
+       (``Subject.asked_reason``), which the parser's decision says.
     """
     who = subject
     if who.kind == "team" and who.teams and who.opponent and asked == TEAM_MEETINGS:
         who = replace(who, kind="teams", teams=(who.teams[0], who.opponent), opponent=None)
     evidence = tuple(line for line in who.evidence if not line.startswith("the words "))
-    moved = not isinstance(parent, _NoParent) and asked != parent
     return replace(
         who,
         asked=asked,
-        asked_reason=_asked_reason(asked, words) if moved else None,
         evidence=(*evidence, f"the words {words!r} name {key_path(asked)}") if words else evidence,
     )
-
-
-def _asked_reason(asked: PointShape | None, words: str | None) -> str:
-    """Why the settled key is not the parent's (:attr:`Subject.asked_reason`):
-    the words that name a child, or - the one other way :func:`child_read`
-    moves it, and the only one that names no words - a team's record in the
-    games a companion reached a line. The key (``asked``) is named as
-    :func:`~association.query.reading.key_path` names it."""
-    return f"the words {words!r} name {key_path(asked)}" if words is not None else _TEAM_RECORD_WHEN
 
 
 def _read_subject_alone(players: tuple[str, ...], teams: set[str], conditions: tuple[Companion, ...], scope: Filtered) -> bool:

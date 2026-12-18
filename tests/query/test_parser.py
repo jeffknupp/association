@@ -616,9 +616,9 @@ def test_each_move_of_the_key_off_the_grammars_parent_is_a_decision(con: duckdb.
     assert route.decisions == (Decision("parser", "asked", "player_seasons/ranking/player", "team_seasons/ranking/team", "the grammar's rules settle it from the question's words"),)
     route = _route(con, "what was the sixers record when maxey scored 15+ points?", ["sixers", "maxey"], "points")
     team_rule = "a team's record in the games a player named beside it reached a line"
-    assert route.decisions == (Decision("parser", "asked", "team_games/split/presence", "player_games/split/line", team_rule),) and route.who.asked_reason == team_rule
+    assert route.decisions == (Decision("parser", "asked", "team_games/split/presence", "player_games/split/line", team_rule),)
     route = _route(con, "how many points does embiid average", ["embiid"], "points")
-    assert (route.asked, route.decisions, route.who.asked_reason) == (PLAYER_LINE, (), None)
+    assert (route.asked, route.decisions) == (PLAYER_LINE, ())
     # A child the words name and the rules decline: said, and the parent
     # stands (a history with no stat named is the whole line).
     route = _route(con, "embiid career averages over the past 4 seasons", ["embiid"], "")
@@ -848,7 +848,7 @@ def test_the_grammars_read_a_line_and_an_opponent_as_the_taggers_type_them(con: 
     assert r.asked == GAMES_COUNTED
     read = {question[c.start : c.end]: c.what for c in r.claims}
     assert read["30+ points"] == "line" and not any("+" in what for what in read.values())
-    assert r.subject is not None and r.subject.asked_reason == "the words 'How many games did SGA score 30+' name player_games/scalar/count"
+    assert Decision("parser", "asked", "player_seasons/scalar/line", "player_games/scalar/count", "the words 'How many games did SGA score 30+' name player_games/scalar/count") in r.decisions
     question = "show maxey's games against boston in the past two seasons"
     r = _read(con, question, names=["maxey", "boston"], stat="")
     assert r.asked == PLAYER_LOG

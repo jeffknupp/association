@@ -92,7 +92,7 @@ def with_subject(con: duckdb.DuckDBPyConnection | NameIndex, question: str, rout
     # the parser hands them (``parse.read_route``).
     named = child_read(read, route.asked, lines_named(question).marked(question), original=question)[0]
     chosen, words = named if named is not None else (route.asked, None)
-    return replace(route, asked=chosen, subject=settle_subject(read, chosen, parent=route.asked, words=words))
+    return replace(route, asked=chosen, subject=settle_subject(read, chosen, words=words))
 
 
 def reading_of(con: duckdb.DuckDBPyConnection | NameIndex, question: str, route: Routed) -> Reading:

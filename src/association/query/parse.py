@@ -866,7 +866,7 @@ def _read_route_once(index: names.NameIndex, question: str, names: list[str] | N
     decisions = (*decisions, *tagger_decisions)
     # The one reading, settled under the key the words end with: what the
     # parser's last step and everything after it answer from.
-    settled = settle_subject(read, final, parent=parent, words=words)
+    settled = settle_subject(read, final, words=words)
     # The companions' phrases are the subject reading's claims, the line in
     # a quarter the parser's; the rules' and the taggers' read first.
     # What the grammars and the rules read yields to what a tagger or the
@@ -1026,7 +1026,11 @@ def _read_route_staged(
 
 
 def _why_named(child: PointShape, words: str | None) -> str:
-    """The reason a child stands, as :attr:`~association.query.subject.Subject.asked_reason` says it."""
+    """The reason a child stands, as the parser's decision says it: the
+    words that name it, or - the one other way
+    :func:`~association.query.subject.child_read` names one, and the only
+    one that names no words - a team's record in the games a companion
+    reached a line."""
     return f"the words {words!r} name {key_path(child)}" if words is not None else "a team's record in the games a player named beside it reached a line"
 
 
