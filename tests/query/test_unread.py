@@ -386,3 +386,17 @@ def test_a_pattern_with_its_wildcards_grouped_matches_what_the_pattern_matches()
             assert [found.span() for found in gapped.finditer(question)] == extents, (pattern.pattern, question)
             matches += len(extents)
     assert matches > 1000, "the questions exercise the rewritten patterns"
+
+
+def test_a_rewritten_pattern_that_does_not_match_where_its_pattern_did_raises() -> None:
+    """``lexicon.matched_spans`` is handed the start of a match of the
+    pattern it was rewritten from: no match of the rewrite there is a
+    rewrite that moved what the pattern reads, and raises - it once handed
+    back no claim with nothing said. A row's negative lookahead that does
+    not hold reads nothing, and is never asked (``Words.blocked``)."""
+    gapped = re.compile(lexicon._gapped(r"record.*when"), re.IGNORECASE)
+    assert lexicon.matched_spans(gapped, "record when he scored 30", 0) == ((0, 6), (7, 11))
+    with pytest.raises(ValueError, match="does not match"):
+        lexicon.matched_spans(gapped, "stats when he scored 30", 0)
+    row = lexicon.Words(re.compile(r"\A(?=.*\bmost\b)(?!.*\bplayers?\b)(?!.*\bcoach\b)", re.IGNORECASE))
+    assert row.blocked(lexicon.GrammarText.of("most wins by player")) == ((13, 19),)
