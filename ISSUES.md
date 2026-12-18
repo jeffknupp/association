@@ -46,6 +46,22 @@ before that commit needs re-checking against the current warehouse.
 
 ## P1: wrong answer
 
+### A second player named by a word that is also a given name is dropped: "kobe vs jordan" answers Kobe alone
+- **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
+- **Evidence:** the shared-name reading (`subject.players_shared_in`) leaves out a word that is some player's given name, so "jordan" (a surname and many given names) stays unread: "Kobe and jordan career shooting stats", "kobe vs jordan" (three feed wordings), "Karl anything town", "og antetokounmpo". Allowing a given name standing alone was measured and reverted: 34 feed answers moved, some from a refusal to a doubtful default ("Nba jamison career high" as Jamison Battle, "kent state defense stats" as Kent Bazemore); the list is in the lane's report.
+- **User sees:** one player's line where two were named.
+- **Next step:** a given-name word in a NAME POSITION only (after a versus word or "and" beside a read player) is kept as typed and asked about; nowhere else.
+- **Priority:** P1 - fluent, about half the question.
+- **Source:** ours.
+
+### A named player not on record beside one who is answers the other alone: "larry bird vs hakeem stats" answers Hakeem
+- **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
+- **Evidence:** "larry bird vs hakeem stats", "bill russell vs maurice stokes record", "dave cowens/billy cunningham win% per season", "ron artest vs carmelo anthony": the name the warehouse holds no row of is read as nobody (or its surname reaches somebody else), and the answer is the other player's line or the league's records.
+- **User sees:** a fluent answer that ignores a named player.
+- **Next step:** `lexicon.NAMES_NOT_ON_RECORD` entries for the pre-1994 names the feed asks, and a two-word run after a versus word that names nobody is refused by name (`parse._slots_from_names_unknown` reads only what the model copied).
+- **Priority:** P1 - fluent, about half the question.
+- **Source:** ours.
+
 ### A line's comparison word after its stat, or "maximum", is read as "N or more": "stephen curry games with 10 points or fewer" counts his 10+ point games
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 1; the first case re-run by the lead on `5e9d1db0`, frozen warehouse.
 - **Evidence:** through the agent with names `["stephen curry"]`, stat `points`: the reading keys `points >= 10`, "fewer" stands in `Reading.unread`, and the answer is "1008 games with 10+ points"; the reviewer counts 125 games at `<= 10` in `player_game_log`. Same family: "jokic games with a maximum of 10 rebounds" (527 answered, 370 true), "jokic record in games with 10 rebounds or less" (narrows to 10+), and the recorded feed wordings "myles tirner games with maximum 5 points" (670 answered, 64 true) and "rudy gobert games with maximum 2 points", both held in `scripts/ledger_held.json`'s `unclaimed`. "10 or fewer points" and "at most 5 points" (the comparison before the stat) read rightly. This is the road by which #410 (every reader compares a keyed line with `>=`) is live.
@@ -218,6 +234,22 @@ before that commit needs re-checking against the current warehouse.
 - **GitHub:** #573
 
 ## P2: misleading or incomplete
+
+### "tyrese maxi last 5 games vs pistons" answers Maxi Kleber
+- **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
+- **Evidence:** "maxi" is Kleber's whole word; "tyrese" is left unread; "maxi" against "maxey" is two edits, over the one-edit budget for its length. Same with the model's `["tyrese maxi"]` or with none (the Phase 7 review, finding 6).
+- **User sees:** another player's games, named in the heading.
+- **Next step:** a span of two words where one is a whole word of player A and the other of nobody near A is asked about, or the pair is read as a near spelling of one name (Tyrese Maxey) before either word alone.
+- **Priority:** P2 - the heading names the player read.
+- **Source:** ours.
+
+### "compare kobe and shaq" compares their 2026 seasons: a table of dashes
+- **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
+- **Evidence:** with names `["kobe","shaq"]` the pair now reads Kobe Bryant and Shaquille O'Neal (nicknames first), and the comparison reads the current season though neither played it; D13's career implication does not cover a comparison of two inactive players.
+- **User sees:** a table of "-".
+- **Next step:** a comparison of players none of whom played the latest season reads their careers, as an inactive player's line does (`span.IMPLIED_CAREERS`).
+- **Priority:** P2 - visibly empty.
+- **Source:** ours.
 
 ### A relation word nothing reads answers a season comparison: "were lebron and kyrie teammates", "did kobe and shaq play together", "is lebron older than curry"
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 4.
