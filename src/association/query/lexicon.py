@@ -553,10 +553,6 @@ class Words:
 
     pattern: re.Pattern[str]
 
-    def holds(self, text: GrammarText) -> bool:
-        """Whether the words are there."""
-        return self.matched(text) is not None
-
     def matched(self, text: GrammarText) -> Spans | None:
         """What the words read where they are there (:func:`matched_spans`:
         no wildcard's characters), or None."""
@@ -594,10 +590,6 @@ class Stands:
 
     kinds: frozenset[TypedKind]
 
-    def holds(self, text: GrammarText) -> bool:
-        """Whether one stands."""
-        return self.matched(text) is not None
-
     def matched(self, text: GrammarText) -> Spans | None:
         """No words where one stands - the value is its tagger's to claim -
         or None."""
@@ -618,10 +610,6 @@ class StandsAfter:
 
     words: re.Pattern[str]
     kinds: frozenset[TypedKind]
-
-    def holds(self, text: GrammarText) -> bool:
-        """Whether some match of the words ends where such a value starts."""
-        return self.matched(text) is not None
 
     def matched(self, text: GrammarText) -> Spans | None:
         """The words of the first match that ends where such a value
@@ -649,10 +637,6 @@ class StandsBefore:
     kinds: frozenset[TypedKind]
     words: re.Pattern[str]
 
-    def holds(self, text: GrammarText) -> bool:
-        """Whether the words follow a character of such a value."""
-        return self.matched(text) is not None
-
     def matched(self, text: GrammarText) -> Spans | None:
         """The words that first follow a character of such a value, or None."""
         for at, kind in enumerate(text.kinds):
@@ -674,10 +658,6 @@ class AnyOf:
 
     parts: tuple[GrammarRow, ...]
 
-    def holds(self, text: GrammarText) -> bool:
-        """Whether one holds."""
-        return self.matched(text) is not None
-
     def matched(self, text: GrammarText) -> Spans | None:
         """What the first part that holds read, or None: one is enough, so
         a later part's words decide nothing."""
@@ -691,7 +671,7 @@ class AnyOf:
         """Where no part holds, the words standing in the way of each part
         that some word blocks (:meth:`AllOf.blocked`), together - or None
         where no part is blocked by a word, or one holds."""
-        if self.holds(text):
+        if self.matched(text) is not None:
             return None
         found = [spans for part in self.parts if (spans := part.blocked(text)) is not None]
         return tuple(sorted(span for spans in found for span in spans)) if found else None
@@ -705,10 +685,6 @@ class AllOf:
     """
 
     parts: tuple[GrammarRow, ...]
-
-    def holds(self, text: GrammarText) -> bool:
-        """Whether every one holds."""
-        return self.matched(text) is not None
 
     def matched(self, text: GrammarText) -> Spans | None:
         """What every part read, together, or None where one does not hold."""
@@ -725,11 +701,11 @@ class AllOf:
         stand in its way (a :class:`NoneOf`'s), those words - what kept the
         row from naming its shape ("compare" keeps a pair off the matchup
         row) - or None."""
-        if self.holds(text):
+        if self.matched(text) is not None:
             return None
         out: list[tuple[int, int]] = []
         for part in self.parts:
-            if part.holds(text):
+            if part.matched(text) is not None:
                 continue
             spans = part.blocked(text)
             if spans is None:
@@ -747,14 +723,10 @@ class NoneOf:
 
     parts: tuple[GrammarRow, ...]
 
-    def holds(self, text: GrammarText) -> bool:
-        """Whether none holds."""
-        return self.matched(text) is not None
-
     def matched(self, text: GrammarText) -> Spans | None:
         """Nothing where none holds - a row ruled in by a word's absence
         read no word - or None."""
-        return None if any(part.holds(text) for part in self.parts) else ()
+        return None if any(part.matched(text) is not None for part in self.parts) else ()
 
     def blocked(self, text: GrammarText) -> Spans | None:
         """What the parts that hold read, where one does: the words that
