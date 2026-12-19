@@ -19,6 +19,7 @@ from association.query.lines import threshold_of
 from association.query.measure import named
 from association.query.parse import classify_span, grammar_text, parent_read, read_route
 from association.query.reading import (
+    GAME_HIGHS,
     GAMES_COUNTED,
     LINE_RECORD,
     NETPOINTS_FINGERPRINT,
@@ -609,7 +610,7 @@ def test_each_move_of_the_key_off_the_grammars_parent_is_a_decision(con: duckdb.
     route = _route(con, "How many times did embiid score 30+ points", ["embiid"], "points")
     career = Decision("parser", "span", None, "career", "no season named, and the words imply the career (decision D13)")
     assert route.decisions == (
-        Decision("parser", "asked", "player_seasons/scalar/line", "player_games/scalar/count", "the words 'How many times did embiid score 30+' name player_games/scalar/count"),
+        Decision("parser", "asked", "player_seasons/scalar/line", "player_games/scalar/count", "the words 'How many times' name player_games/scalar/count"),
         career,
     )
     route = _route(con, "rebounds allowed per team", [], "rebounds")
@@ -1952,3 +1953,23 @@ def test_a_range_named_is_no_career_the_words_imply(con: duckdb.DuckDBPyConnecti
     reading = _read(con, question, names, stat)
     assert reading.span.since is not None
     assert not any(each.stage == "parser" and each.field == "span" for each in reading.decisions)
+
+
+def test_a_line_beside_a_single_games_high_narrows_its_games_and_never_becomes_its_stat(con: duckdb.DuckDBPyConnection) -> None:
+    """ "most points in a game with 10+ rebounds" is the highest-scoring of
+    his games with 10+ rebounds: the stat named outside the line is the
+    measure, and the line keeps the games (ISSUES.md #592: the line's stat,
+    the longer word, became the measure and the line was read by nothing -
+    his highest REBOUND game answered). The league's high reads the same.
+    "how many times ... 50 points in a game" counts the line's games, the
+    "in a game" the line's own, where the league's single-game high
+    answered with the "50" read by nothing."""
+    named = _read(con, "luka doncic most points in a game with 10+ rebounds", ["luka doncic"], "points")
+    assert named.asked == GAME_HIGHS and named.measure is not None and named.measure.key == "points"
+    assert named.predicates == [("rebounds", ">=", 10)]
+    league = _read(con, "most points in a game with 10+ rebounds", [], "points")
+    assert league.measure is not None and league.measure.key == "points" and ("rebounds", ">=", 10) in league.predicates
+    # A line on the high's own stat keeps none: the top game is the line's or nothing is.
+    assert _read(con, "luka doncic most points in a game with 50+ points", ["luka doncic"], "points").predicates == []
+    counted = _read(con, "how many times did luka doncic score 50 points in a game", ["luka doncic"], "points")
+    assert counted.asked == GAMES_COUNTED and counted.predicates == [("points", ">=", 50)]

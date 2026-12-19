@@ -152,6 +152,9 @@ _PLAYER_RELATION_PARENTS: frozenset[PointShape | None] = frozenset({PLAYER_LOG, 
 _CHILD_GRAMMARS: tuple[tuple[PointShape, lexicon.Ask, frozenset[str], frozenset[PointShape | None]], ...] = (
     # "per game" is an average, never one game; "single game" is one game
     # with an article or without (the lexicon's CHILD_SINGLE_GAME_HIGH).
+    # "how many times ... 50 points in a game" counts the line's games: the
+    # "in a game" is the line's, never a high's (ISSUES.md #592).
+    (GAMES_COUNTED, lexicon.CHILD_TIMES_COUNT, _NOT_A_TEAM, _PLAYER_RELATION_PARENTS | {PRESENCE_SPLIT}),
     (GAME_HIGHS, lexicon.CHILD_SINGLE_GAME_HIGH, _NOT_A_TEAM, _PLAYER_RELATION_PARENTS),
     # A team's own best single game, or every team's ("most 3s made in a
     # game by the 76ers", "most 3s made in a single game by a team"): under

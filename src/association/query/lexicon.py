@@ -4110,6 +4110,15 @@ CHILD_RECORD_WHEN_GAMES_WON = ask(r"\bhow many\b.{0,40}\bgames\b.{0,20}\b(?:won|
 
 .. versionadded:: 6.0.0
 """
+CHILD_TIMES_COUNT = ask(rf"\bhow many (?:times|occasions)\b(?=.*{_ANY_LINE_NUMBER})", re.IGNORECASE)
+""""how many times" before a line: how often the line was reached, a count
+of its games - asked before a single game's high, whose "in a game" is then
+the line's own ("how many times did player score 50 points in a game last
+year" answered the league's single-game high with the "50" read by
+nothing, ISSUES.md #592).
+
+.. versionadded:: 7.0.0
+"""
 CHILD_THRESHOLD_COUNT = ask(
     rf"\b(?:how many|most|fewest)\b.*\b(?:games?|times)\b.*{N_PLUS}|\b(?:how many|most|fewest)\b.*{N_PLUS}.*\bgames?\b|\bhow many (?:times|occasions)\b"
     rf"|\bgames? (?:with|where|in which)\b.*{LINE_NUMBER_NO_PLUS}\s+(?:\w+|{typed('line_stat')}+)"
