@@ -170,6 +170,22 @@ def _shape(line: Line) -> tuple[str | None, str, int | float | bool, str, bool, 
         # "N or fewer"/"N or less" is a line at or under the number (ISSUES.md #325).
         ("warriors' record last season when committing 10 or fewer turnovers", PLAYER_LOG, [("turnovers", "<=", 10, "10 or fewer turnovers", False, True)], None),
         ("lebron games with 12 or less fga", PLAYER_LOG, [("fieldGoalsAttempted", "<=", 12, "12 or less fga", False, True)], None),
+        # ... and so are the words that keep it under after its stat, and a "maximum (of) N" or "not more than" lead
+        # (ISSUES.md #580): the pair inside the ceiling ("10 points") narrows nothing, and under a count stays its key
+        # beside the ceiling, as the pair inside "under 14 fta" does.
+        ("curry games with 10 points or fewer", PLAYER_LOG, [("points", "<=", 10, "10 points or fewer", False, True)], None),
+        ("curry games with 10 points or fewer", GAMES_COUNTED, [("points", ">=", 10, "10 points", True, False), ("points", "<=", 10, "10 points or fewer", False, True)], "points"),
+        ("jokic record in games with 10 rebounds or less", PLAYER_LOG, [("rebounds", "<=", 10, "10 rebounds or less", False, True)], None),
+        ("jokic games with a maximum of 10 rebounds", PLAYER_LOG, [("rebounds", "<=", 10, "maximum of 10 rebounds", False, True)], None),
+        ("myles turner games with max 5 points", PLAYER_LOG, [("points", "<=", 5, "max 5 points", False, True)], None),
+        ("curry games with not more than 10 points", PLAYER_LOG, [("points", "<=", 10, "not more than 10 points", False, True)], None),
+        # "max" before a three is the shot, no ceiling.
+        ("curry games with max 3 pointers", PLAYER_LOG, [], None),
+        # A floor stated after its stat is the line "10+ points" is, and "no fewer than" is "at least" - never the
+        # ceiling its "fewer than" would read alone.
+        ("curry games with 10 points or more", PLAYER_LOG, [("points", ">=", 10, "10 points or more", False, True)], None),
+        ("maxey record when he scores 20 points or better", LINE_RECORD, [("points", ">=", 20, "20 points or better", True, False)], "points"),
+        ("curry games with no fewer than 10 points", PLAYER_LOG, [("points", ">=", 10, "10 points", False, True)], None),
         # The stat's words stop at a word that starts the span or the season type: the line read with "including the
         # playoffs" is the line read without it (decision D25's offered wording, the yardstick's F149).
         (

@@ -29,12 +29,15 @@ point 5+ assist" as ``stat: assists, threshold: 20``).
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from association.query import lexicon
 from association.query.lines import measure_column, phrase_line
 from association.query.period import which_period
 from association.query.reading import Claim, Line, LineOp
+
+if TYPE_CHECKING:
+    import re
 
 
 @dataclass(frozen=True)
@@ -68,8 +71,9 @@ class LineCandidate:
     #: "20+ points", "fta" of "under 14 fta"), or None where the words
     #: state none ("scores 30", fouling out).
     stat: tuple[int, int] | None = None
-    #: Where the words that state a line under a number stand before it
-    #: ("under", "fewer than"), or None.
+    #: Where the words that state which way the line faces stand, beside
+    #: its number or after its stat ("under", "fewer than", "or fewer" of
+    #: "10 points or fewer", "or more" of "10 points or more"), or None.
     lead: tuple[int, int] | None = None
     #: Whether the words set the line on the games themselves - "games with
     #: 2 threes", "2 threes in games", "30 point games" - which a reader of
@@ -226,27 +230,15 @@ def read_lines(question: str) -> LineCandidates:
     if fouled is not None:
         found.append(LineCandidate(Line(measure="fouls", value=lexicon.FOUL_OUT_THRESHOLD, as_typed=fouled.group(0).casefold(), keyed=True), -1, Claim(fouled.start(), fouled.end(), "line"), "fouled"))
     stated = _read_lines_stated(question)
+    phrases = _read_lines_phrases(question)
+    # A ceiling's own words hold its number and stat ("10 points" of "10
+    # points or fewer"): the pair read there sets no line on the games, the
+    # ceiling does (ISSUES.md #580).
+    ceilings = [(candidate.claim.start, candidate.claim.end) for candidate in phrases if candidate.line.below]
     # A pair inside a stated line ("40 points" of "more than 40 points") is
     # that line's number and stat, not a line of its own at or over it.
     pairs = [match for match in lexicon.threshold_pairs(question) if not any(candidate.claim.start <= match.start() and match.end() <= candidate.claim.end for candidate in stated)]
-    # Where each "at least N stat" / "min N stat" lead starts, by its number.
-    at_least = {m.span(1): m.start() for m in lexicon.AT_LEAST_PAIR.finditer(question)}
-    for match in pairs:
-        lead_start = at_least.get((match.start(), match.start() + len(match.group(1))))
-        how: Literal["plus", "at_least", "bare"] = "plus" if lexicon.THRESHOLD_PAIR.fullmatch(match.group(0)) is not None else "at_least" if lead_start is not None else "bare"
-        line = Line(measure=lexicon.THRESHOLD_WORDS[match.group(2).casefold()], value=int(match.group(1)), as_typed=match.group(0).casefold())
-        # The number with its plus ("20+", "20 or more"): up to the stat word, its separator aside.
-        number_end = len(question[: match.start(2)].rstrip(" \t-")) if how == "plus" else match.end(1)
-        before, after = lexicon.LINE_ON_GAMES_BEFORE.search(question, 0, match.start()), lexicon.LINE_ON_GAMES_AFTER.match(question, match.end())
-        # The claim is every word the line was read by: the lead that states
-        # it at least ("at least", "min"), and the words after it that set
-        # it on the games ("in games"), which decide how it narrows. The
-        # "games" before one ("most games with 15+ assists") is the
-        # grammar's to claim, a count's own word, as a count's "score" is.
-        start = lead_start if lead_start is not None else match.start()
-        end = after.end() if after is not None else match.end()
-        claim = Claim(start, end, "line")
-        found.append(LineCandidate(line, match.start(), claim, how, (match.start(1), number_end, how), (match.start(2), match.end(2)), games=before is not None or after is not None))
+    found.extend(_read_lines_pairs(question, pairs, ceilings))
     if not pairs:
         scored = lexicon.scored_threshold(question)
         if scored is not None:
@@ -255,10 +247,45 @@ def read_lines(question: str) -> LineCandidates:
             # "scores 30+": the plus is the number's where the verb's line states one.
             number: tuple[int, int, Literal["plus", "at_least", "bare"]] = (scored.start(1), scored.end(), "plus") if scored.end() > scored.end(1) else (scored.start(1), scored.end(1), "bare")
             found.append(LineCandidate(line, scored.start(), Claim(scored.start(), scored.end(), "line"), "scored", number))
-    found.extend(_read_lines_phrases(question))
+    found.extend(phrases)
     found.extend(stated)
     found.extend(_read_season_lines(question))
     return LineCandidates(tuple(_read_lines_given_up(question, found)))
+
+
+def _read_lines_pairs(question: str, pairs: list[re.Match[str]], ceilings: list[tuple[int, int]]) -> list[LineCandidate]:
+    """Each "N stat" pair as a candidate - stated with a plus (before its
+    stat or as "or more" after it), an "at least", or bare - with its claim,
+    and whether it sets the line on the games (never inside a ceiling's own
+    words, ``ceilings``)."""
+    found: list[LineCandidate] = []
+    # Where each "at least N stat" / "min N stat" lead starts, by its number.
+    at_least = {m.span(1): m.start() for m in lexicon.AT_LEAST_PAIR.finditer(question)}
+    for match in pairs:
+        lead_start = at_least.get((match.start(), match.start() + len(match.group(1))))
+        how: Literal["plus", "at_least", "bare"] = "plus" if lexicon.THRESHOLD_PAIR.fullmatch(match.group(0)) is not None else "at_least" if lead_start is not None else "bare"
+        # "10 points or more": the words after the stat state the plus
+        # (ISSUES.md #580), read and claimed with the pair, typed as a lead.
+        or_more = lexicon.OR_MORE_AFTER.match(question, match.end()) if how == "bare" else None
+        stated_end = or_more.end() if or_more is not None else match.end()
+        line = Line(measure=lexicon.THRESHOLD_WORDS[match.group(2).casefold()], value=int(match.group(1)), as_typed=question[match.start() : stated_end].casefold())
+        # The number with its plus ("20+", "20 or more"): up to the stat word, its separator aside.
+        number_end = len(question[: match.start(2)].rstrip(" \t-")) if how == "plus" else match.end(1)
+        if or_more is not None:
+            how = "plus"
+        before, after = lexicon.LINE_ON_GAMES_BEFORE.search(question, 0, match.start()), lexicon.LINE_ON_GAMES_AFTER.match(question, stated_end)
+        # The claim is every word the line was read by: the lead that states
+        # it at least ("at least", "min"), and the words after it that set
+        # it on the games ("in games"), which decide how it narrows. The
+        # "games" before one ("most games with 15+ assists") is the
+        # grammar's to claim, a count's own word, as a count's "score" is.
+        start = lead_start if lead_start is not None else match.start()
+        end = after.end() if after is not None else stated_end
+        claim = Claim(start, end, "line")
+        lead = (or_more.start() + len(or_more.group(0)) - len(or_more.group(0).lstrip()), or_more.end()) if or_more is not None else None
+        on_games = (before is not None or after is not None) and not any(first <= match.start() and match.end() <= last for first, last in ceilings)
+        found.append(LineCandidate(line, match.start(), claim, how, (match.start(1), number_end, how), (match.start(2), match.end(2)), lead, games=on_games))
+    return found
 
 
 def _read_lines_given_up(question: str, found: list[LineCandidate]) -> list[LineCandidate]:
@@ -314,10 +341,15 @@ def _read_lines_phrases(question: str) -> list[LineCandidate]:
             lead = (m.start(), m.start() + len(question[m.start() : phrase_number[0]].rstrip())) if below and phrase_number is not None and phrase_number[0] > m.start() else None
             stat = _phrase_stat(question, phrase_number, m.end())
             trailing = lexicon.OR_FEWER.match(question, phrase_number[1] + 1) if below and lead is None and phrase_number is not None else None
+            after_stat = lexicon.OR_FEWER_AFTER.search(question, stat[0], m.end()) if below and trailing is None and stat is not None else None
             if trailing is not None:
                 # "10 or fewer": the words that keep it under stand after the
                 # number, and the stat after them (ISSUES.md #325).
                 lead, stat = (trailing.start(), trailing.end() - 1), (trailing.end(), m.end())
+            elif after_stat is not None and stat is not None:
+                # "10 points or fewer": the words that keep it under stand
+                # after the stat (ISSUES.md #580), typed as a lead is.
+                lead, stat = (after_stat.start() + len(after_stat.group(0)) - len(after_stat.group(0).lstrip()), after_stat.end()), (stat[0], after_stat.start())
             line, start = phrase_line(m.group(0), below=below), m.start()
             scored = lexicon.SCORED_BEFORE.search(question, 0, m.start()) if line.measure is None else None
             if scored is not None:

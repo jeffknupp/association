@@ -103602,5 +103602,3181 @@
     }
    ]
   }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_count",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the count counts the games at or under 10, its keyed pair beside the ceiling as under 14 fta's is.",
+  "question": "stephen curry games with 10 points or fewer",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points or fewer",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'games with 10 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'games with 10 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry games with 10 points or fewer in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry games with 10 points or fewer including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_log",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the log keeps the games at or under 10.",
+  "question": "stephen curry game log with 10 points or fewer",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "rows",
+    "by": "date"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points or fewer",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "rows",
+     "by": "date"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "rows",
+    "by": "date",
+    "measures": [
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": {
+     "season": null,
+     "season_type": 2,
+     "both": false,
+     "career": false,
+     "since": null,
+     "until": null
+    }
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry game log with 10 points or fewer over his career"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry game log with 10 points or fewer including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_record",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the record's games are kept at or under 10 rebounds, never 10+.",
+  "question": "jokic record in games with 10 rebounds or less",
+  "names": [
+   "jokic"
+  ],
+  "stat": "rebounds",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "split",
+    "by": "splits"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Nikola Jokic"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "rebounds",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 rebounds or less",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "rebounds",
+    "as_typed": "rebounds",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "games"
+   ],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Nikola Jokic"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "split",
+     "by": "splits"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Nikola Jokic']; model players the question supports ['jokic']; question spells 'jokic' as 'Nikola Jokic'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Nikola Jokic"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "split",
+    "by": "splits",
+    "measures": [
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "blocks",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "turnovers",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "threePointFieldGoalsMade",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "fieldGoalPct",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "venue",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "jokic record in games with 10 rebounds or less over his career"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "jokic record in games with 10 rebounds or less including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_line",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the line is read over the games at or under 10.",
+  "question": "stephen curry stats in games with 10 points or fewer",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points or fewer",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "stats"
+   ],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'games with 10 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'games with 10 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry stats in games with 10 points or fewer in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry stats in games with 10 points or fewer including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_splits",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the splits are read over the games at or under 10.",
+  "question": "stephen curry splits in games with 10 points or fewer",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "split",
+    "by": "splits"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points or fewer",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "games"
+   ],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "split",
+     "by": "splits"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "split",
+    "by": "splits",
+    "measures": [
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "blocks",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "turnovers",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "threePointFieldGoalsMade",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "fieldGoalPct",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "venue",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry splits in games with 10 points or fewer over his career"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry splits in games with 10 points or fewer including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_run",
+  "why": "ISSUES.md #580/#410: a run reads its line at or over its number only, and a ceiling the relation narrows by removes games from its order, so a ceiling on the run's own stat is refused by the cause naming it (keyed_line_compared), never answered as a run of 10+ point games.",
+  "question": "stephen curry longest streak of games with 10 points or fewer",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "runs",
+    "by": "line"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points or fewer",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": true,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "longest"
+   ],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "runs",
+     "by": "line"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'streak' name player_games/runs/line"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/runs/line",
+     "reason": "the words 'streak' name player_games/runs/line"
+    }
+   ],
+   "point": null,
+   "point_verdict": {
+    "kind": "keyed_line_compared",
+    "facts": {
+     "phrase": "10 points or fewer",
+     "side": "at or under"
+    }
+   }
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_high",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the high ranks his points over the games with at most 5 threes.",
+  "question": "stephen curry most points in a game with 5 threes or fewer",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "rows",
+    "by": "measure"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "threePointFieldGoalsMade",
+     "op": ">=",
+     "value": 5,
+     "period": null,
+     "as_typed": "5 threes",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "threePointFieldGoalsMade",
+     "op": "<=",
+     "value": 5,
+     "period": null,
+     "as_typed": "5 threes or fewer",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "rows",
+     "by": "measure"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'in a game' name player_games/rows/measure"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/rows/measure",
+     "reason": "the words 'in a game' name player_games/rows/measure"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "rows",
+    "by": "measure",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 3,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry most points in a game with 5 threes or fewer in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry most points in a game with 5 threes or fewer including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_ceiling_after_its_stat_on_a_teams_record",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - the team's record over its own line reads the ceiling's comparison.",
+  "question": "celtics record when they score 100 points or fewer",
+  "names": [
+   "boston celtics"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "split",
+    "by": "line"
+   },
+   "who": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Boston Celtics"
+    ],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 100,
+     "period": null,
+     "as_typed": "100 points or fewer",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "team",
+    "players": [],
+    "teams": [
+     "Boston Celtics"
+    ],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "split",
+     "by": "line"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "team",
+     "reason": "team word 'Boston Celtics'; the words 'record when they score 100 points or fewer' name player_games/split/line"
+    },
+    {
+     "stage": "subject",
+     "field": "teams",
+     "before": null,
+     "after": [
+      "Boston Celtics"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "team_games/scalar/record",
+     "after": "player_games/split/line",
+     "reason": "the words 'record when they score 100 points or fewer' name player_games/split/line"
+    }
+   ],
+   "point": {
+    "relation": "team",
+    "on": "team_games",
+    "shape": "split",
+    "by": "line",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "celtics record when they score 100 points or fewer of all time"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "celtics record when they score 100 points or fewer including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_maximum_of_n_on_a_count",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'a maximum of 10' is at or under 10.",
+  "question": "jokic games with a maximum of 10 rebounds",
+  "names": [
+   "jokic"
+  ],
+  "stat": "rebounds",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Nikola Jokic"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "rebounds",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "maximum of 10 rebounds",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "rebounds",
+     "op": ">=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 rebounds",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "rebounds",
+    "as_typed": "rebounds",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Nikola Jokic"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Nikola Jokic']; model players the question supports ['jokic']; question spells 'jokic' as 'Nikola Jokic'; the words 'games with a maximum of 10 rebounds' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Nikola Jokic"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'games with a maximum of 10 rebounds' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "jokic games with a maximum of 10 rebounds in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "jokic games with a maximum of 10 rebounds including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_bare_maximum_on_a_count",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'maximum 2 points' is at or under 2, the recorded feed wording.",
+  "question": "rudy gobert games with maximum 2 points",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Rudy Gobert"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 2,
+     "period": null,
+     "as_typed": "maximum 2 points",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 2,
+     "period": null,
+     "as_typed": "2 points",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Rudy Gobert"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Rudy Gobert']; the words 'games with maximum 2 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Rudy Gobert"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'games with maximum 2 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "rudy gobert games with maximum 2 points in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "rudy gobert games with maximum 2 points including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "max_n_on_a_log",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'max 5 points' is at or under 5.",
+  "question": "myles turner game log with max 5 points",
+  "names": [
+   "myles turner"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "rows",
+    "by": "date"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Myles Turner"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [
+    {
+     "player": "max",
+     "side": "own",
+     "predicate": "reached",
+     "line": {
+      "measure": "points",
+      "op": ">=",
+      "value": 5,
+      "period": null,
+      "as_typed": "5 points",
+      "keyed": false,
+      "narrows": false,
+      "per": "game",
+      "whose": "own"
+     }
+    }
+   ],
+   "lines": [
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 5,
+     "period": null,
+     "as_typed": "max 5 points",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Myles Turner"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [
+     "max"
+    ],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "rows",
+     "by": "date"
+    },
+    "conditions": [
+     {
+      "player": "max",
+      "side": "own",
+      "predicate": "reached",
+      "line": {
+       "measure": "points",
+       "op": ">=",
+       "value": 5,
+       "period": null,
+       "as_typed": "5 points",
+       "keyed": false,
+       "narrows": false,
+       "per": "game",
+       "whose": "own"
+      }
+     }
+    ],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Myles Turner']; model players the question supports ['myles turner']; question spells 'myles turner' as 'Myles Turner'; companions the model named nobody for ['max']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Myles Turner"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "subject",
+     "field": "companions",
+     "before": null,
+     "after": [
+      "max"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "subject",
+     "field": "conditions",
+     "before": null,
+     "after": [
+      {
+       "player": "max",
+       "side": "own",
+       "predicate": "reached",
+       "stat": "points",
+       "threshold": 5
+      }
+     ],
+     "reason": "the role the question gives each player named beside the subject"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "rows",
+    "by": "date",
+    "measures": [
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": null,
+    "subject_span": {
+     "season": null,
+     "season_type": 2,
+     "both": false,
+     "career": false,
+     "since": null,
+     "until": null
+    }
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "myles turner game log with max 5 points over his career"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "myles turner game log with max 5 points including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "not_more_than_n_on_a_log",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'not more than' is 'no more than', never 'more than'.",
+  "question": "stephen curry games with not more than 10 points",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": "<=",
+     "value": 10,
+     "period": null,
+     "as_typed": "not more than 10 points",
+     "keyed": false,
+     "narrows": true,
+     "per": "game",
+     "whose": "own"
+    },
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 10,
+     "period": null,
+     "as_typed": "10 points",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'games with not more than 10 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'games with not more than 10 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry games with not more than 10 points in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry games with not more than 10 points including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "no_fewer_than_n_on_a_log",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'no fewer than' is at least, never the ceiling 'fewer than' alone reads.",
+  "question": "stephen curry games with no fewer than 40 points",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 40,
+     "period": null,
+     "as_typed": "40 points",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'games with no fewer than 40 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_games/rows/date",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'games with no fewer than 40 points' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [
+     [
+      "points",
+      ">=",
+      40
+     ]
+    ],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry games with no fewer than 40 points in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "stephen curry games with no fewer than 40 points including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_floor_after_its_stat_on_a_count",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'or more' after the stat is the plus, read and claimed with the line.",
+  "question": "how many games did stephen curry score 30 points or more",
+  "names": [
+   "stephen curry"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "scalar",
+    "by": "count"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 30,
+     "period": null,
+     "as_typed": "30 points or more",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": true,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Stephen Curry"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "scalar",
+     "by": "count"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Stephen Curry']; model players the question supports ['stephen curry']; question spells 'stephen curry' as 'Stephen Curry'; the words 'how many games did stephen curry score 30' name player_games/scalar/count"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Stephen Curry"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_seasons/scalar/line",
+     "after": "player_games/scalar/count",
+     "reason": "the words 'how many games did stephen curry score 30' name player_games/scalar/count"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "scalar",
+    "by": "count",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [
+     [
+      "points",
+      ">=",
+      30
+     ]
+    ],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "how many games did stephen curry score 30 points or more in 2026"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "how many games did stephen curry score 30 points or more including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a_floor_after_its_stat_on_a_record",
+  "why": "ISSUES.md #580: a line's comparison stated after its stat, or by a 'maximum' lead, is the same typed Line as the comparison before it - 'or better' after the stat is the plus.",
+  "question": "tyrese maxey record when he scores 20 points or better",
+  "names": [
+   "tyrese maxey"
+  ],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_games",
+    "shape": "split",
+    "by": "line"
+   },
+   "who": {
+    "kind": "player",
+    "players": [
+     "Tyrese Maxey"
+    ],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [
+    {
+     "measure": "points",
+     "op": ">=",
+     "value": 20,
+     "period": null,
+     "as_typed": "20 points or better",
+     "keyed": true,
+     "narrows": false,
+     "per": "game",
+     "whose": "own"
+    }
+   ],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": null,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "player",
+    "players": [
+     "Tyrese Maxey"
+    ],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": null,
+    "asked": {
+     "relation": "player_games",
+     "shape": "split",
+     "by": "line"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "player",
+     "reason": "question names players ['Tyrese Maxey']; model players the question supports ['tyrese maxey']; question spells 'tyrese maxey' as 'Tyrese Maxey'; the words 'record when he scores 20' name player_games/split/line"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Tyrese Maxey"
+     ],
+     "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "asked",
+     "before": "player_seasons/scalar/line",
+     "after": "player_games/split/line",
+     "reason": "the words 'record when he scores 20' name player_games/split/line"
+    }
+   ],
+   "point": {
+    "relation": "player",
+    "on": "player_games",
+    "shape": "split",
+    "by": "line",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "none",
+    "predicates": [
+     [
+      "points",
+      ">=",
+      20
+     ]
+    ],
+    "order": "date",
+    "direction": "desc",
+    "limit": null,
+    "minimum_games": null,
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "span",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": true,
+      "since": null,
+      "until": null
+     },
+     "question": "tyrese maxey record when he scores 20 points or better over his career"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "tyrese maxey record when he scores 20 points or better including the playoffs"
+    }
+   ]
+  }
  }
 ]

@@ -946,7 +946,18 @@ by its `PointShape` key. The populations record the typed Reading
     ranking of players' seasons a line is the SEASON figure (`Line.per`,
     the `season_line` cell, `season_line.ranking_statement`), counted by
     `reading.PLAYERS_COUNTED`. `threshold_named` is what the grammar's
-    rules ask first (a count with no line is a ranking).
+    rules ask first (a count with no line is a ranking). A line's
+    comparison is read wherever the words put it - before the number
+    ("under 14", "10 or fewer", "at most", "a maximum of", "no fewer
+    than") or after its stat ("10 points or fewer", "20 points or more",
+    `lexicon.OR_FEWER_AFTER`, `OR_MORE_AFTER`) - into one `Line`: a ceiling
+    is a line the relation narrows by (`lexicon.BELOW`), which every reader
+    of a player's games honors and says ("with at most 10 points"), and the
+    pair inside it sets no line on the games. A line a shape is KEYED on is
+    read at or over its number by every reader but the team's record
+    (`lines.keyed_at_least`, which refuses one facing any other way as
+    `keyed_line_compared`; a run under a ceiling on its own stat is refused
+    the same, `point._streak_ceiling_refused`; ISSUES.md #410, #580).
     `read_period_line` runs before the grammar and BLANKS its words to
     spaces, so later claims keep their offsets. Lines are read from the
     WHOLE question, a companion's phrase included, and built from the

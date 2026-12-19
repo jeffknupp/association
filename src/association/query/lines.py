@@ -91,9 +91,13 @@ def phrase_line(phrase: str, *, below: bool) -> Line:
     if below:
         op = "<=" if lead.startswith(lexicon.AT_MOST_LEADS) or " or less" in words else "<"
         or_fewer = lexicon.OR_FEWER.match(words)
+        or_fewer_after = lexicon.OR_FEWER_AFTER.search(words)
         if or_fewer is not None:
             # "10 or fewer turnovers": at or under, the stat after the words (ISSUES.md #325).
             op, words = "<=", words[or_fewer.end() :]
+        elif or_fewer_after is not None:
+            # "10 points or fewer": at or under, the stat before the words (ISSUES.md #580).
+            op, words = "<=", words[: or_fewer_after.start()]
     return Line(measure=measure_column(words), op=op, value=int(match.group("n")), as_typed=text, narrows=True)
 
 
