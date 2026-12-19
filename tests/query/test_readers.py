@@ -7150,3 +7150,57 @@ def test_a_leaderboard_ranked_by_another_measure_refuses_to_the_compiler() -> No
     count - the same reading without it - states every cell."""
     assert [cell for cell, _ in cells_unhonored(Reading(measure=Measure(key="triple_double", as_typed="triple_double"), window=Window(count=10, by="points")), PLAYER_RANKING)] == ["ranked_by"]
     assert [cell for cell, _ in cells_unhonored(Reading(measure=Measure(key="triple_double", as_typed="triple_double"), window=Window(count=10)), PLAYER_RANKING)] == []
+
+
+#: The ten names on record that are one player's whole name and, with a
+#: suffix, another's (the frozen warehouse's ``players``, measured 2026-12-19).
+_SUFFIX_PAIRS = [
+    ("Gary Payton", "Gary Payton II"),
+    ("Gary Trent", "Gary Trent Jr."),
+    ("Glen Rice", "Glen Rice Jr."),
+    ("Glenn Robinson", "Glenn Robinson III"),
+    ("Jabari Smith", "Jabari Smith Jr."),
+    ("Jaren Jackson", "Jaren Jackson Jr."),
+    ("Larry Nance", "Larry Nance Jr."),
+    ("Patrick Ewing", "Patrick Ewing Jr."),
+    ("Ron Harper", "Ron Harper Jr."),
+    ("Tim Hardaway", "Tim Hardaway Jr."),
+]
+
+
+def _suffixed(ctx: AnswerContext, *players: tuple[str, str, int]) -> None:
+    """Each ``(id, name, season)`` as a player with one regular season's line."""
+    ctx.con.executemany("INSERT INTO players VALUES (?, ?)", [(pid, name) for pid, name, _ in players])
+    ctx.con.executemany(
+        "INSERT INTO player_season_stats_deduped (athlete_id, season, season_type, gamesPlayed, avgPoints, points, avgRebounds, avgAssists, assists) VALUES (?, ?, 2, 60, 7.0, 420, 3.0, 2.0, 120)",
+        [(pid, season) for pid, _, season in players],
+    )
+
+
+@pytest.mark.parametrize(
+    ("bare", "suffixed"), [("Kelly Oubre", "Kelly Oubre Jr."), ("Michael Porter", "Michael Porter Jr."), ("Wendell Carter", "Wendell Carter Jr."), ("Lonnie Walker", "Lonnie Walker IV")]
+)
+def test_a_bare_name_no_player_holds_is_the_suffixed_player(curry_ctx: AnswerContext, bare: str, suffixed: str) -> None:
+    """A name no player holds without his suffix reaches the one who holds
+    it with one (Jeff, 2026-12-19): "kelly oubre" is Kelly Oubre Jr., with
+    nothing to say about a namesake - there is none. Measured on the frozen
+    warehouse: every one of the 74 such names resolves to its suffixed
+    player."""
+    _suffixed(curry_ctx, ("901", suffixed, current_season()))
+    with collect_name_readings() as readings:
+        answer = player_line(curry_ctx, Reading(who=Who(kind="player", players=(bare,)))).text
+    assert answer.startswith(f"{suffixed} averaged 7 points")
+    assert readings == []
+
+
+@pytest.mark.parametrize(("bare", "suffixed"), _SUFFIX_PAIRS)
+def test_a_bare_name_an_unsuffixed_player_holds_is_his_and_says_the_namesake(curry_ctx: AnswerContext, bare: str, suffixed: str) -> None:
+    """Where a player holds the bare name, it stays his wherever he has
+    numbers, and the answer names the suffixed namesake and how to reach him
+    (Jeff, 2026-12-19, revising the suffix ruling: the exact-name rule of
+    ``entities._named_in_full`` stands) - each of the ten pairs on record."""
+    _suffixed(curry_ctx, ("901", bare, 2000), ("902", suffixed, current_season()))
+    with collect_name_readings() as readings:
+        career = resolve_player(curry_ctx.con, bare, Availability("player_season_stats_deduped"), None, current_season())
+    assert isinstance(career, Entity) and career.name == bare
+    assert readings == [f"('{bare}' was read as {bare}, whose whole name it is. {suffixed} also matches - use the full name to ask about him.)"]
