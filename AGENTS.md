@@ -897,7 +897,10 @@ by its `PointShape` key. The populations record the typed Reading
   them** (`parse._blanked`: a ranking's stated minimum, the line in a
   quarter, a situation nothing reads before the window tagger;
   `split._split_blanked`, a teammate's start or bench phrase;
-  `measure.stats_named`, each stat read): equal length, so every claim
+  `measure.stats_named`, each stat read; and
+  `subject._read_subject_without_players`, which writes a player's full
+  name as `lexicon.TYPED` rather than spaces before the teams are read, so
+  a versus word does not lead the word after the name): equal length, so every claim
   stays where the question holds it. Skipping claimed tokens instead would
   put a check in every later pattern of the grammar and the seven taggers,
   larger than the blanking (measured at Phase 7, step 5), so the blanking
@@ -1009,7 +1012,7 @@ by its `PointShape` key. The populations record the typed Reading
     span of its own but one: a span it settles apart from the scope's is
     `Reading.subject_span`, the one typed override, and a count of a
     player's games ("how many ... has he won", a yes/no stat counted) reads
-    his career where no season is named (`point._career_scope`) - recorded
+    his career where no season is named (`reading._career_scope`) - recorded
     as the parser's span decision, so the answer says it as every D13
     career is said (14 of the 2,698 readings read it unsaid until
     2026-10-17). Where no season is
@@ -1084,7 +1087,8 @@ by its `PointShape` key. The populations record the typed Reading
     word no name holds), not by the model having copied it. The words that
     END a name are a list (`lexicon.NAME_STOPWORDS`, and the team and
     player homograph lists `COMMON_WORDS_THAT_NAME_TEAMS`,
-    `COMMON_WORDS_THAT_NAME_PLAYERS`, `NEVER_A_NAME`), because the
+    `COMMON_WORDS_THAT_NAME_PLAYERS`, `NEVER_A_NAME`, with the measure's
+    `MEASURE_ORDINARY_WORDS`), because the
     closed-class rule says whether a word IS a name, not where one ends or
     which team an abbreviation reaches: of their 114 entries 103 move no
     reading of the 2,698 when removed one at a time (Phase 7, step 5), and

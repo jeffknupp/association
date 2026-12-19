@@ -2594,6 +2594,43 @@ with nothing to read fills the silence from its own weights), and more data
     new ones are one right answer and three refusals by `unread_number`
     (research `stages/grammar_rows_dropped.py`). 0 tests deleted, 1 added.
 
+80. **Phase 7, step 6: the close (2026-12-18, the lead, two fix lanes).**
+    Bought: the record that the token-stream reader answers as the reader
+    before it did - `live_parser35` on `5e9d1db0` and `live_parser36` on
+    `32fe70ee`, each 164/175 and 153/166, parser34's score, with 0 of the
+    196 graded wordings moved; the feed sample's rates current for the
+    first time since Phase 6 (119 of 425 answers re-graded blind in three
+    passes: correct 64.6% -> 76.2%, wrong 13.9% -> 8.3%, false-cause
+    refusals 27.6% -> 34.5% of refusals, seven refusals once graded a true
+    limit now naming a cause the key shows false, most of them playoff
+    rounds); and an Opus review whose three P1s were fixed before the
+    close: a line's comparison after its stat or by "maximum" read as "N
+    or more" (#580, with #410's readers now refusing a ceiling by name
+    where they compare at or over; "no fewer than" and "not more than"
+    read the opposite way too), two model-copied names sharing a word
+    collapsed to the first (`subject._same_person` decided identity by
+    the generous support test), and a copied nickname read as whoever has
+    it as a word of his name ("shaq" as Shaq Buchanan). With them, the
+    shared surname the re-grade surfaced ("wiggins vs durant game log"
+    answered Durant alone since at least October): a name two players
+    share, left unread, is kept where it stands and asked about. 12 feed
+    answers and 0 corpus answers moved across the two lanes, each matched
+    to SQL or a question back; 0 graded answers regressed. Cost: the
+    reader grew again, 18,684 -> 18,999 lines (`src/association/query`
+    +450/-53 over eleven files), further over D22's bar; a second guarded
+    re-read of the question (`parse._read_route_shared`) beside the
+    stray-name one; `reading.CAUSES` 68 -> 70; 14 entries filed (#581-#594,
+    four of them P1: a given name that is also a surname, a named player
+    not on record beside one who is, a line beside a single game's high
+    replacing the stat asked). What the review showed about the
+    populations is the cost that matters: the feed carries model-copied
+    names on 13 of 2,070 questions and no corpus question has two names
+    sharing a word, so every name path is measured on the 628 alone, and
+    three research harnesses could not fail (`grammar_rows_dropped.py`
+    skipped 582 of 2,698 readings until that day; #586). The reviewer's
+    feed run asked the ollama server for its version during
+    `live_parser35` (#587); parser36 was run alone.
+
 ## AGENTS.md's provenance, folded 2026-10-14
 
 Phase 5, step 7 (Jeff's call, 2026-10-14) compacted `AGENTS.md` to its rules: each rule a short
