@@ -46,33 +46,6 @@ before that commit needs re-checking against the current warehouse.
 
 ## P1: wrong answer
 
-### A line beside a single game's high replaces the stat asked: "stephen curry most points in a game with 10+ rebounds" answers his highest rebound game
-- **Found:** 2026-12-18, lane `p7-line-comparison` (Phase 7's close), probed through the agent on its tip `3542b363`, frozen warehouse.
-- **Evidence:** with names `["stephen curry"]`, stat `points`: the `10+ rebounds` pair is keyed on `GAME_HIGHS`, the line's stat becomes the measure, and `point._default_single_game_high` reads no keyed line (predicates `[]`): "Stephen Curry's highest rebound total in a single game ... was 14". Related, on the feed: "How many times did player score 50 points in a game last year" answers the league's single-game high.
-- **User sees:** a fluent answer about another stat.
-- **Next step:** on a high, a pair beside a measure the words name narrows the games rather than keying the shape; decide what a keyed line means on a high, or refuse it by `keyed_line_compared`'s neighbor.
-- **Priority:** P1 - fluent, a different stat.
-- **Source:** ours.
-- **GitHub:** #592
-
-### A second player named by a word that is also a given name is dropped: "kobe vs jordan" answers Kobe alone
-- **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
-- **Evidence:** the shared-name reading (`subject.players_shared_in`) leaves out a word that is some player's given name, so "jordan" (a surname and many given names) stays unread: "Kobe and jordan career shooting stats", "kobe vs jordan" (three feed wordings), "Karl anything town", "og antetokounmpo". Allowing a given name standing alone was measured and reverted: 34 feed answers moved, some from a refusal to a doubtful default ("Nba jamison career high" as Jamison Battle, "kent state defense stats" as Kent Bazemore); the list is in the lane's report.
-- **User sees:** one player's line where two were named.
-- **Next step:** a given-name word in a NAME POSITION only (after a versus word or "and" beside a read player) is kept as typed and asked about; nowhere else.
-- **Priority:** P1 - fluent, about half the question.
-- **Source:** ours.
-- **GitHub:** #588
-
-### A named player not on record beside one who is answers the other alone: "larry bird vs hakeem stats" answers Hakeem
-- **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
-- **Evidence:** "larry bird vs hakeem stats", "bill russell vs maurice stokes record", "dave cowens/billy cunningham win% per season", "ron artest vs carmelo anthony": the name the warehouse holds no row of is read as nobody (or its surname reaches somebody else), and the answer is the other player's line or the league's records.
-- **User sees:** a fluent answer that ignores a named player.
-- **Next step:** `lexicon.NAMES_NOT_ON_RECORD` entries for the pre-1994 names the feed asks, and a two-word run after a versus word that names nobody is refused by name (`parse._slots_from_names_unknown` reads only what the model copied).
-- **Priority:** P1 - fluent, about half the question.
-- **Source:** ours.
-- **GitHub:** #589
-
 ### Several named stats outside the fixed line, or a sum beyond a log, are still not read: "stephen curry ts% and efg% this season" is refused "ask about one stat"
 - **Found:** 2026-10-23, the lead, measuring the feed's multi-stat questions (#540); **lane p6-stats fixed the rest** (merged after `e78e1770`): every named stat on a line, a log and a period log is read in the words' order and shown leading, a sum ("points + rebounds + assists") is a column on a log, the period floor and bounds read the named columns (the Giannis log answered: 439 first-half points over 37 games), and "pippen ppg, rpg apg for the bulls" reads Scottie Pippen (376 games, 19.6/6.9/5.4).
 - **Evidence:** what remains - several advanced stats together (TS%, eFG%, usage) are refused "ask about one stat" (`point._WHOLE_LINES[PLAYER_LINE]` lacks them and the season line's advanced reader reads one stat per Result); a sum on a line or a quarter ("lebron pts+reb+ast vs boston") is refused `measures_combined` (the season line has no PRA figure); a list on the by-quarter split reads its first stat only; "lebron pra game log" is the compiler's own sentence, not the log reader.
@@ -117,15 +90,6 @@ before that commit needs re-checking against the current warehouse.
 - **Priority:** P1 - fluent wrong.
 - **Source:** ours.
 - **GitHub:** #506
-
-### Two adjacent bare years are read as a two-season range: "nba most steals player 2023 2024" answers the two seasons' total where the key reads 2023-24
-- **Found:** 2026-10-17, lane p6-sentence (D17), FS243 against its key.
-- **Evidence:** `lexicon.RANGE_BARE_YEARS` (deliberate since #289) reads "2023 2024" as 2023 through 2024. The sample's key reads the one season 2023-24 (Shai Gilgeous-Alexander and De'Aaron Fox, 150 each); the answer is the two-season total (Gilgeous-Alexander 262). Three feed wordings ("nba most blocks / steals / steals player 2023 2024").
-- **User sees:** a two-season figure where one season was meant (the heading shows the range).
-- **Next step:** Jeff's call between the two readings; if one season, "YYYY YYYY+1" reads as that season (the name it ends in), a reader case per wording.
-- **Priority:** P1 pending Jeff's call - fluent, the span visible in the heading.
-- **Source:** ours.
-- **GitHub:** #507
 
 ### A singular "game" against a team is read as the career's log: "D'Angelo Russell game against the Timberwolves" lists his last 10 of 21 meetings
 - **Found:** 2026-10-17, the lead, the keyed score (`~/association-research/stages/score_keyed.py`) over step 2 (runs 79 -> 86): the feed sample's FS331, graded `correct` when it answered his most recent game, moved under decision D13's "versus" career rule to "D'Angelo Russell vs the Minnesota Timberwolves, last 10 of 21 games of his career (2016-2026 regular seasons)".
@@ -234,6 +198,14 @@ before that commit needs re-checking against the current warehouse.
 - **Priority:** P1 - a fluent wrong answer.
 - **Source:** ours.
 - **GitHub:** #573
+
+### A first name that is an ordinary word is dropped before a versus word: "curry vs jordan poole" answers Poole alone
+- **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
+- **Evidence:** "curry vs jordan poole" with the names given: "curry" is a dictionary word standing before "vs", so the subject reading leaves it out and Jordan Poole's line answers alone.
+- **User sees:** one player's line where two were named.
+- **Next step:** a word before a versus word that is one active player's surname is in a name's place, as the word after it now is (`subject._players_shared_in_placed`).
+- **Priority:** P1 - fluent, about half the question.
+- **Source:** ours.
 
 ## P2: misleading or incomplete
 
@@ -2141,6 +2113,30 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #577
 
+### A one-season "most <stat>" ranks per game where the asker likely means the total: "nba most steals player 2023 2024" leads with Marcus Smart's 2.1 in 20 games
+- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`), against the sample's key FS243.
+- **Evidence:** after #507 the wording reads 2023-24 and ranks steals per game (Smart 2.1, Fox 2.0, Gilgeous-Alexander 2.0, minimum 20 games); the key's one-season reading is the total (Gilgeous-Alexander and Fox, 150 each). FS243 was graded correct on the two-season total before the ruling. "nba most steals 2023-24" answered per game before the lane too; "nba most blocks 2023 2024" the same (Wembanyama 3.6).
+- **User sees:** a per-game leader where a total was asked; the unit is said.
+- **Next step:** Jeff's call (asked 2026-12-19): whether "most <stat>" over one season ranks by total.
+- **Priority:** P2 - visible unit, graded wrong against the key.
+- **Source:** ours.
+
+### A one-season shot chart's sentence names no season: "Kawhi shot chart 2018 2019" says only "560/1129 made"
+- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
+- **Evidence:** "Rendered shot chart for Kawhi Leonard (560/1129 made, 49.6%)" - the two-season reading before it said "from 2018 through 2019"; the chart's subtitle names the season, the sentence does not. Also "fred vanvleet shot chart 2018 2019 playoffs".
+- **User sees:** a figure with its span only on the chart.
+- **Next step:** the shot chart's sayer states a single season as it states a range.
+- **Priority:** P2 - the default is not visible in the sentence.
+- **Source:** ours.
+
+### A player on record under a later legal name is refused with the pre-1994 hedge: "ron artest vs carmelo anthony"
+- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
+- **Evidence:** Ron Artest has no row; he is on record as Metta World Peace (2000-2017). The refusal: "No player found matching 'Ron Artest'. ESPN's box scores ... start with 1993-94, so a player whose career ended before then may not be on record" (`compose/say._say_name_unmatched`) - a false cause for him. "dave cowens win% per season" carries the same hedge truly.
+- **User sees:** a refusal naming the wrong reason.
+- **Next step:** Jeff's call: a former legal name as an alias (neither an abbreviation nor an epithet); meanwhile the hedge is said only for a name in `NAMES_NOT_ON_RECORD` marked pre-1994.
+- **Priority:** P2 - a refusal with a false cause.
+- **Source:** ours.
+
 ## P3: refusal or gap
 
 ### A count under a ceiling with no "N stat" pair reads as his line: "how many games did stephen curry have 10 or fewer points" answers a 2026 average
@@ -3260,6 +3256,38 @@ those were found.
 - **Priority:** P4 - an unread word of no meaning.
 - **Source:** ours.
 - **GitHub:** #565
+
+### "lebron and oscar robertson stats" reads Alvin Robertson
+- **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
+- **Evidence:** Oscar Robertson has no row; the surname reaches Alvin Robertson. Predates the lane.
+- **User sees:** another player's line beside LeBron's.
+- **Next step:** `NAMES_NOT_ON_RECORD` entry, or the unknown-run rule after "and".
+- **Priority:** P3 - rare wording; fluent.
+- **Source:** ours.
+
+### "jaren jackson per career" is refused: the full name is not in a name's place
+- **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
+- **Evidence:** the run "jaren jackson" is read as a shared name only in a name's place; standing first with "per career" it is left unread and the question refused.
+- **User sees:** a refusal where the father's career (with the note naming Jaren Jackson Jr.) is the ruled answer.
+- **Next step:** read a run that is one player's whole name wherever it stands.
+- **Priority:** P3 - refusal.
+- **Source:** ours.
+
+### "kobe and glen rice stats" compares two retired players in 2026, all dashes
+- **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
+- **Evidence:** a comparison with no season named reads the current season; both players are retired. Predates the lane (#591's shape).
+- **User sees:** a table of dashes.
+- **Next step:** with #591.
+- **Priority:** P3 - visible, useless.
+- **Source:** ours.
+
+### "Kobe and jordan career shooting stats" gets the comparison's decline where "vs" gets the question back
+- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
+- **Evidence:** "Kobe vs jordan career shooting stats" asks which Jordan; the "and" wording answers "Nothing here answers this question as a comparison of players: every season of a career cannot be read here". Before the lane both answered Kobe alone.
+- **User sees:** a decline that does not say a name is ambiguous.
+- **Next step:** resolve the names before the shape declines the span.
+- **Priority:** P3 - refusal, wrong order of causes.
+- **Source:** ours.
 
 ## P4: tooling, docs, low impact
 
@@ -4615,3 +4643,11 @@ those were found.
 - **Priority:** P4 - held ledger entries.
 - **Source:** ours.
 - **GitHub:** #567
+
+### "lebron james most rebounds in a game with 30+ points" lists five rows where its neighbors list three
+- **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
+- **Evidence:** not examined.
+- **User sees:** nothing wrong seen; an inconsistency.
+- **Next step:** find which limit the high's list takes under a line.
+- **Priority:** P4 - cosmetic.
+- **Source:** ours.
