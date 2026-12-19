@@ -1973,3 +1973,19 @@ def test_a_line_beside_a_single_games_high_narrows_its_games_and_never_becomes_i
     assert _read(con, "luka doncic most points in a game with 50+ points", ["luka doncic"], "points").predicates == []
     counted = _read(con, "how many times did luka doncic score 50 points in a game", ["luka doncic"], "points")
     assert counted.asked == GAMES_COUNTED and counted.predicates == [("points", ">=", 50)]
+
+
+def test_a_given_name_in_a_names_place_is_a_name_kept_as_typed(con: duckdb.DuckDBPyConnection) -> None:
+    """ "jordan" after a versus word, or after "and" beside a player read,
+    stands where only a name stands: kept as typed, so resolution asks
+    which (ISSUES.md #588: "kobe vs jordan" answered Kobe alone, the word
+    being some players' given name). A given name standing elsewhere names
+    nobody (the first reading's rule, held since 34 feed answers moved when
+    it was dropped), and a name given whole keeps its owner."""
+    con.execute("INSERT INTO players VALUES ('20', 'Kobe Bryant'), ('21', 'Michael Jordan'), ('22', 'DeAndre Jordan'), ('23', 'Jordan Clarkson'), ('24', 'Jordan Poole')")
+    assert _read(con, "kobe vs jordan", [], "").who.players == ("Kobe Bryant", "jordan")
+    assert _read(con, "kobe and jordan career stats", [], "").who.players == ("Kobe Bryant", "jordan")
+    assert "jordan" not in _read(con, "kobe stats in jordan's era", [], "").who.players
+    assert _read(con, "michael jordan vs kobe", [], "").who.players == ("Michael Jordan", "Kobe Bryant")
+    assert _read(con, "jordan clarkson stats", [], "").who.players == ("Jordan Clarkson",)
+    assert "jordan" not in _read(con, "kobe stats for jordan fans", [], "").who.players

@@ -657,7 +657,13 @@ for what follows, the third the one first got wrong:
   ordinary word alone, no given name, no team's word, and never a word a
   tagger read - "christmas" is the holiday), so resolution asks which or
   reads the one namesake who played; dropped, "wiggins vs durant game log"
-  answered Durant's whole log.
+  answered Durant's whole log. Where the word stands in a name's place -
+  after a versus word, or after "and", a comma or a slash beside a player
+  read (`subject._players_shared_in_placed`) - a given name is a name too
+  ("kobe vs jordan" asks which Jordan), and a run that is a name in its
+  order is read whole ("giannis vs jabari smith", never "jabari"); a given
+  name standing anywhere else stays unread (measured: 34 feed answers moved
+  when it was read everywhere).
 - **Trim a name back to the part the question holds only where that part
   is ambiguous.** "luka", "jokic", "embiid" reach one player each, so the
   model's completion stands; "brown" is ten players, and choosing among
