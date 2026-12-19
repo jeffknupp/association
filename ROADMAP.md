@@ -1094,6 +1094,61 @@ drafted into rows when it opens:
    "wemby"). The lead's borderline calls, Jeff's to reverse: kept "ant",
    "joker", "book", "jojo", "penny"; removed "boogie", "flash", "birdman".
 
+**Phase 8, the expected steps (drafted 2026-12-19 by the lead, before the
+phase; Jeff's to accept).** The two sources are ESPN itself and ESPN
+Analytics (espnanalytics.com, its NBA tab) - nothing else (Jeff, the same
+day). The demand side is counted on the feed's 2,070 questions by the words
+that ask each class (the count is questions holding the word, not graded
+refusals). How a source is found (Jeff's): the lead lists the classes of
+missing data, Jeff leaves the URL of a page that shows each, and the lead
+reads what the page requests and names the endpoint - never a guess from the
+files the pull already reads.
+
+| # | step | what it brings | done when |
+| --- | --- | --- | --- |
+| 0 | **The classes and their pages.** The list of classes below, each with its demand, what the warehouse holds today and what `DATA.md` claims; Jeff's URL per class; per URL the lead's finding: the request that serves it, its parameters, how far back it reaches, whether it answers a conditional request, and whether it is refused from this server (`DATA.md`, the host block). A class with no page on either source is recorded as a true limit and keeps its refusal | no code; `DATA.md` entries rewritten where a claim is false | every class has an endpoint or "not published", with evidence |
+| 1 | **The absence audit.** Every `DATA.md` entry saying the source does not publish something, every `lexicon.ABSENT_FACTS` kind (17) and every refusal sentence saying a fact is not held, checked against step 0's findings; each is rewritten as "published, not read" where that is true, and each refusal names the cause that is actually true | a test holding `ABSENT_FACTS` to a list with each kind's evidence | no absence claim stands without a dated check |
+| 2 | **The athlete record** (birth date, height, weight, draft, college, jersey, position, country - one endpoint if step 0 finds it so): fetch, parse, a `player_bio` table keyed by athlete, coverage floor, fixture test, backfill for every athlete on record; then age as a derived figure and the `birth`, `age`, `height`, `draft`, `jersey` kinds leave `ABSENT_FACTS` each with the reader that answers it (a new shape is Jeff's lifting, D11 - named per kind in the step's draft, none assumed) | the table, the backfill, the lifted shapes | the feed's ~47 questions of these kinds answered or refused by a true cause |
+| 3 | **Transactions: trade and signing dates** (#510). A player's stint ends at the transaction, not at his next team's first game; the tenure cell and the companions read it | a `transactions` table or a stint table rebuilt over it; the tenure steps | "kyrie ... without luka" counts the key's 30 games; the widening harness clean |
+| 4 | **Honors** (awards, All-Star, All-NBA, champions), if step 0 finds a collection: a table per honor by season; the `award` kind and the championship refusal become reads | tables; shapes by Jeff's lifting | the feed's ~22 award and ~48 title-word questions answered or truly refused |
+| 5 | **Games the warehouse lacks**: play-in games (`DATA.md`, "Play-in games are not in `games` at all"), the 2000 and 2001 postseasons past the point they stop, the real postseason games with no box score, and whatever ESPN's own pages show for seasons before 1993-94 that the pull's endpoints return empty for | fetch fixes with backfills; floors moved in `nba/coverage.py` and verified by `check_coverage.py` | each gap filled or re-verified as the source's, dated |
+| 6 | **What the plays hold.** The simulation branch's lineup segments ported into `fetch/repairs/`: minutes and plus-minus for the empty Chicago and New Orleans games (2013-2018), flagged as rebuilt; starters and lineups as a table if the segments carry them | the repair, its column flag, the `lines_rebuilt` note extended | the 2016 measurement reproduced on every season (318 of 322 team-games exact there) |
+| 7 | **ESPN Analytics beyond NetPoints.** What the NBA tab serves that nothing fetches or reads: the four NetPoints tables with no reader, #556, the 197 per-game rows matching no player (a curated alias), what the team rates divide by, and any model the tab shows that the pull does not know of (step 0) | fetches and tables; readers only by Jeff's lifting | each object the tab requests is fetched, read or recorded as left out |
+| 8 | **Integrity checks that fail loudly, after every load**: each table against the sibling that restates it (box-score sums against the team row, the season table against the box scores, the plays against the final score, by season), as one script `data load` runs and `data check` reports; today's known disagreements held by name, as the ratchets are | `scripts/check_integrity.py` and its held list | a perturbed row fails the load's check |
+| 9 | **The abbreviations a fan types, sourced** (item 5 above) | the audited table; the ambiguous ones recorded as left out | `check_nicknames.py` clean on the sourced list |
+| 10 | **The close**: the feed sample re-graded (the true-limit refusals are the phase's number: 34 of 116 at Phase 7's close), a live run, the frozen warehouse re-frozen or kept by Jeff's call (new tables move no pinned answer unless a reader reads them), an Opus review | the rates, the review | the score not lower; the true-limit count recorded |
+
+Order: 0 and 1 first and together; 2, 3, 5 and 6 are disjoint fetch lanes and
+run in parallel; 4 and 7 wait on what step 0 finds; 8 after the tables it
+checks exist. One rule from `AGENTS.md` binds every step: a warehouse change
+is loaded before the code that reads it merges.
+
+**The classes of missing data** (feed questions holding the class's words;
+"held" is what the warehouse has today):
+
+| class | feed | held today |
+| --- | --- | --- |
+| a player's birth date and age | 22 | nothing; `DATA.md` says published, not read |
+| height, weight | 5 | nothing |
+| draft year, round, pick, team | 17 | nothing |
+| college, country, hometown | 0 | nothing |
+| jersey number by season | 3 | the current one only, stored as static |
+| position by season (specific, not G/F/C) | 45 | generic codes in the current season |
+| awards (MVP, DPOY, ROTY, Sixth Man, MIP, Finals MVP) | 22 | nothing |
+| All-Star and All-NBA / All-Defensive selections | with the above | nothing |
+| champions by season, a player's titles | 48 hold a title word | derivable from the bracket since 1989; no reader |
+| trades and signings, with dates | #510 | nothing |
+| injuries and reasons for absence | 3 | `dnp_reason`, unreliable |
+| coaches by team and season | 2 | nothing; the league collection is not historical |
+| betting lines (spread, total, against the spread) | 27 | nothing |
+| starters and lineups | 6 | a `starter` flag per box score; no lineups |
+| player efficiency rating and other advanced figures ESPN shows | 4 (+ part of 122 advanced-stat questions) | some in `player_season_advanced_stats` |
+| tracking figures: defended shots, double teams, clutch | 5 | nothing |
+| play-in games | - | none |
+| regular seasons before 1993-94, box scores before 1993-94 | pre-1994 legends | one team per season |
+| the 2000 and 2001 postseasons' last rounds | - | missing |
+| salaries and contracts | 0 | nothing; not planned unless asked |
+
 ## How a note survives a rewording
 
 A note today is a sentence: a string appended to the answer and to
