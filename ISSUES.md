@@ -46,6 +46,14 @@ before that commit needs re-checking against the current warehouse.
 
 ## P1: wrong answer
 
+### A line beside a single game's high replaces the stat asked: "stephen curry most points in a game with 10+ rebounds" answers his highest rebound game
+- **Found:** 2026-12-18, lane `p7-line-comparison` (Phase 7's close), probed through the agent on its tip `3542b363`, frozen warehouse.
+- **Evidence:** with names `["stephen curry"]`, stat `points`: the `10+ rebounds` pair is keyed on `GAME_HIGHS`, the line's stat becomes the measure, and `point._default_single_game_high` reads no keyed line (predicates `[]`): "Stephen Curry's highest rebound total in a single game ... was 14". Related, on the feed: "How many times did player score 50 points in a game last year" answers the league's single-game high.
+- **User sees:** a fluent answer about another stat.
+- **Next step:** on a high, a pair beside a measure the words name narrows the games rather than keying the shape; decide what a keyed line means on a high, or refuse it by `keyed_line_compared`'s neighbor.
+- **Priority:** P1 - fluent, a different stat.
+- **Source:** ours.
+
 ### A second player named by a word that is also a given name is dropped: "kobe vs jordan" answers Kobe alone
 - **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
 - **Evidence:** the shared-name reading (`subject.players_shared_in`) leaves out a word that is some player's given name, so "jordan" (a surname and many given names) stays unread: "Kobe and jordan career shooting stats", "kobe vs jordan" (three feed wordings), "Karl anything town", "og antetokounmpo". Allowing a given name standing alone was measured and reverted: 34 feed answers moved, some from a refusal to a doubtful default ("Nba jamison career high" as Jamison Battle, "kent state defense stats" as Kent Bazemore); the list is in the lane's report.
@@ -63,15 +71,6 @@ before that commit needs re-checking against the current warehouse.
 - **Priority:** P1 - fluent, about half the question.
 - **Source:** ours.
 - **GitHub:** #589
-
-### A line's comparison word after its stat, or "maximum", is read as "N or more": "stephen curry games with 10 points or fewer" counts his 10+ point games
-- **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 1; the first case re-run by the lead on `5e9d1db0`, frozen warehouse.
-- **Evidence:** through the agent with names `["stephen curry"]`, stat `points`: the reading keys `points >= 10`, "fewer" stands in `Reading.unread`, and the answer is "1008 games with 10+ points"; the reviewer counts 125 games at `<= 10` in `player_game_log`. Same family: "jokic games with a maximum of 10 rebounds" (527 answered, 370 true), "jokic record in games with 10 rebounds or less" (narrows to 10+), and the recorded feed wordings "myles tirner games with maximum 5 points" (670 answered, 64 true) and "rudy gobert games with maximum 2 points", both held in `scripts/ledger_held.json`'s `unclaimed`. "10 or fewer points" and "at most 5 points" (the comparison before the stat) read rightly. This is the road by which #410 (every reader compares a keyed line with `>=`) is live.
-- **User sees:** the opposite count or record, fluently.
-- **Next step:** `line.read_lines` reads the comparison where it follows the stat and "maximum|max of N"; the readers compare by the line's own `op` (#410), or the point refuses a comparison its shape does not say; until then an unread comparison word is a `Reading.defaulted` class, so nothing answers past it.
-- **Priority:** P1 - a fluent opposite answer on a common wording.
-- **Source:** ours.
-- **GitHub:** #580
 
 ### Several named stats outside the fixed line, or a sum beyond a log, are still not read: "stephen curry ts% and efg% this season" is refused "ask about one stat"
 - **Found:** 2026-10-23, the lead, measuring the feed's multi-stat questions (#540); **lane p6-stats fixed the rest** (merged after `e78e1770`): every named stat on a line, a log and a period log is read in the words' order and shown leading, a sum ("points + rebounds + assists") is a column on a log, the period floor and bounds read the named columns (the Giannis log answered: 439 first-half points over 37 games), and "pippen ppg, rpg apg for the bulls" reads Scottie Pippen (376 games, 19.6/6.9/5.4).
@@ -397,15 +396,6 @@ before that commit needs re-checking against the current warehouse.
 - **Priority:** P2 - (4) and (5) answer a narrower or different question on 2 of the 2,082, the rest are refusals.
 - **Source:** ours.
 - **GitHub:** #390 (#391, the count of seasons, folded into it)
-### Every reader keyed on a line but the team's record reads its number as "N+", whatever its comparison
-- **Found:** 2026-10-13, the P1 sweep's lane T, fixing #325's answer half.
-- **Evidence:** `lines.threshold_of` hands a reader the keyed line's NUMBER alone, and every caller but the team's record (since lane T) compares with `>=`: the point reader's log predicate (`point._threshold_line`: `[(col, ">=", threshold)]`) and its count, record, run and high points (`point.py` 382, 399, 690, 839, 914, 998), the player's record over a line (`compose.records._own_line`), the count (`compose.counts`), the run (`compose.runs`), the log (`compose.logs`). No reading writes a keyed line with another comparison today (0 of the 123 keyed lines on the 2,710 readings are not `>=`), so nothing answers wrong yet - but the reading half of #325 (or any "more than N" / "N or fewer" a tagger keys) would be answered as "N+" on every one of these shapes, fluently.
-- **User sees:** nothing yet; once a keyed line under a number is read, "maxey record when he scores 10 or fewer points" would answer his 10+ point games. Since #325's reading half (2026-10-13, lane L's `sweep-L-325`) the reader keys a line under a number on a TEAM's record alone (`point._team_record_own_line`), the one reader that reads the comparison; a player's record keeps the line as a narrowing beside its keyed `>=`, as before.
-- **Next step:** read the keyed line whole (`threshold_line`) where a reader compares, as `compile_team_line` does, or refuse a comparison the shape does not say (a cause naming the line) - in the same change that first writes a keyed line other than `>=`, with a test per shape.
-- **Source:** ours.
-- **Priority:** P2 - no longer latent (2026-12-18): the P1 entry "A line's comparison word after its stat..." is the road by which it answers wrong; fix the two together.
-- **GitHub:** #410
-
 ### A team's stat asked under a companion's line or presence answers the team's record: "how many fgm did the celtics make when tatum scored 30" answers the Celtics' record when Tatum had 30+ points
 - **Found:** 2026-10-13, the Phase 4 review (`~/association-research/reviews/phase4-2026-10-13/REVIEW.md`, finding 2); measured and narrowed to the reader in the P1 sweep's lane T3 (2026-10-14).
 - **Evidence:** on `8de7d33`, through the agent with the recorded-reply shape of reply: "how many fgm did the celtics make when tatum scored 30", "celtics rebounds when tatum scored 30" and "celtics points per game when tatum scores 30+" all read `player_games/split/line` with the measure `points` - the companion's line's stat (`point._measure_key_by_words`: `context.line_stat` overwrites the key the words or the model named) - and answer "Boston Celtics record when Jayson Tatum had 30+ points ..."; the asked stat survives nowhere on the Reading, and the claims ledger cannot see it either (the model's `fieldGoalsMade` accounts for "fgm", so `unread` is empty). The presence half: "sixers rebounds per game when embiid plays" answers "Philadelphia 76ers with and without Joel Embiid" (W-L and margin, no rebounds), and the feed holds 3 of the class - "golden state's offensive rating with green", "suns offensive rating when all three of kevin durant, devin booker, and bradley beal played", "Suns offensive rating when durant, booker and beel played" (`offensive`, `rating` unread). 0 of the 628.
@@ -2151,6 +2141,22 @@ those were found.
 - **GitHub:** #577
 
 ## P3: refusal or gap
+
+### A count under a ceiling with no "N stat" pair reads as his line: "how many games did stephen curry have 10 or fewer points" answers a 2026 average
+- **Found:** 2026-12-18, lane `p7-line-comparison` (Phase 7's close), probed through the agent on its tip `3542b363`, frozen warehouse.
+- **Evidence:** the grammar names a count only from a pair (`line.threshold_named`), so "10 or fewer points" names none: the answer is "averaged 8 points per game in 2 games with at most 10 points in the 2026 regular season", where the count would read the career.
+- **User sees:** a visible, narrower answer (the season's line, not a career count).
+- **Next step:** `LinesNamed.below` names the count's key as a pair does.
+- **Priority:** P3.
+- **Source:** ours.
+
+### A run under a ceiling is refused, and a run narrowed by another stat's line is unmeasured
+- **Found:** 2026-12-18, lane `p7-line-comparison` (Phase 7's close), probed through the agent on its tip `3542b363`, frozen warehouse.
+- **Evidence:** "jokic longest streak of games with 10 or fewer points" is refused by `keyed_line_compared` (the run reads a line only at or over its number). "longest streak of 20+ point games with under 5 turnovers" narrows the games and runs over what is left; whether a narrowed-out game ends a run was not measured.
+- **User sees:** a refusal naming the line; possibly a run counted across games the narrowing removed.
+- **Next step:** the run's predicate compares by the line's `op` with a phrase in `say_streak`; measure the narrowed run against SQL.
+- **Priority:** P3.
+- **Source:** ours.
 
 ### A second window on one question is dropped with nothing said: "luka points last 5 games and last 10 games" reads the last 5
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 11.
