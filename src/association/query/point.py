@@ -30,7 +30,7 @@ from association.query.cuts import CutsRead
 from association.query.decisions import Decision
 from association.query.entities import BOX_SCORES, SHOT_AVAILABILITY
 from association.query.line import LineCandidate, LineCandidates, LinesRead
-from association.query.lines import measure_filters, relation_lines, threshold_count_line, threshold_line, threshold_of
+from association.query.lines import keyed_at_least, measure_filters, relation_lines, threshold_count_line, threshold_line, threshold_of
 from association.query.measure import (
     GAMES_STATS,
     MADE_TO_ATTEMPTED,
@@ -305,7 +305,7 @@ def _everyone_threshold_predicates(scope: Filtered, measure: str | None, predica
     a line was built with no words of its own (one built by hand). The
     typed line is the one reading of the number's words, so a comma inside
     them ("most games with 20 pt,s 10 reb, 5 ast") keeps the words' stat."""
-    line = threshold_line(scope)
+    line = keyed_at_least(scope)
     if line is None or int(line.value) <= 0:
         return predicates
     column = line.measure or stat_measure(scope.measure)
@@ -893,7 +893,7 @@ def _move_boolean_count(question: str, measure: str | None, asked: PointShape | 
         return None
     lexicon.claim(lexicon.HOW_MANY_OR_OFTEN, how_many if asked not in (GAMES_COUNTED, PLAYER_LINE, PLAYER_SPLITS, None) else None)
     predicates: list[tuple[str, str, Any]] = [(measure, "=", True)]
-    line = threshold_line(career)
+    line = keyed_at_least(career)
     if asked == GAMES_COUNTED and line is not None and line.measure is not None and int(line.value) > 0:
         # "how many 30 point triple doubles does jokic have": the games the
         # yes/no measure holds over the line, both on the same game (ISSUES.md
@@ -1232,7 +1232,14 @@ def _default_streak(scope: Filtered) -> Reading:
     (:func:`~association.query.compose.plan.cells_declined`).
 
     .. versionadded:: 5.0.0
+
+    .. versionchanged:: 7.0.0
+       A ceiling on the run's own stat ("games with 10 points or fewer") is
+       refused by the cause naming it (``keyed_line_compared``, ISSUES.md
+       #410, #580), where the run was read at or over its number - or, with
+       the ceiling as the relation's line beside it, as no game at all.
     """
+    _streak_ceiling_refused(scope)
     threshold = threshold_of(scope)
     column = streak_column(scope.measure, threshold)
     want_win = scope.measure is None or scope.measure.won is not False
@@ -1260,6 +1267,21 @@ def _default_streak(scope: Filtered) -> Reading:
     if column is not None:
         return Reading(**scope.filters(), read_as=LINE_RUNS, measures=(), group="none", predicates=predicates, limit=limit, relation="everyone")
     return Reading(**scope.filters(), read_as=_TEAM_RUN, measures=_measured("won"), group="none", predicates=predicates, limit=limit, relation="team")
+
+
+def _streak_ceiling_refused(scope: Filtered) -> None:
+    """Refuse a run whose own stat the words keep at or under a number (a
+    ceiling the relation would narrow by, :attr:`~association.query.reading.Line.below`):
+    a run reads its line at or over its number only, and a narrowing
+    removes games from the run's order, so neither reading says "the
+    longest run of games with 10 points or fewer" - refused by the cause
+    naming the line rather than answered as a run of 10+ point games."""
+    keyed = threshold_line(scope)
+    own = keyed.measure if keyed is not None and keyed.measure is not None else stat_column(scope.measure)
+    ceiling = next((line for line in relation_lines(scope) if line.below and line.measure is not None and line.measure == own), None)
+    if ceiling is not None:
+        side = "at or under" if ceiling.op == "<=" else "under"
+        raise PointRefused(Cause(kind="keyed_line_compared", facts={"phrase": ceiling.as_typed, "side": side}), f"{ceiling.as_typed!r} keeps a run's own stat {side} its number")
 
 
 def _default_player_matchup(scope: Filtered) -> Reading:

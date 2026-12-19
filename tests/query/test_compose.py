@@ -2111,6 +2111,55 @@ def test_a_count_under_a_ceiling_with_no_threshold_is_counted(cx_ctx: AnswerCont
     assert result.data["leaders"] == [{"player": "Stephen Curry", "games": 4}]
 
 
+def test_a_count_under_a_ceiling_stated_after_its_stat_counts_the_games_under_it(cx_ctx: AnswerContext) -> None:
+    """ "curry games with 25 points or fewer" (ISSUES.md #580): the tagger
+    reads the ceiling as the relation's line beside the count's keyed pair
+    ("25 points", as "under 25 points" reads), and the count counts the
+    games at or under it - 25 and 22 of Curry's 35, 40, 25 and 22 - where
+    it counted his three games of 25+."""
+    result = compose_answer(
+        cx_ctx,
+        GAMES_COUNTED,
+        Reading(
+            who=Who(kind="player", players=("Stephen Curry",)),
+            lines=(
+                Line(measure="points", value=25, as_typed="25 points", keyed=True),
+                Line(measure="points", op="<=", value=25, as_typed="25 points or fewer", narrows=True),
+            ),
+            measure=Measure(key="points", as_typed="points"),
+        ),
+        "curry games with 25 points or fewer",
+    )
+    assert result is not None
+    assert result.text == f"Stephen Curry had 2 games with at most 25 points in the {current_season()} regular season."
+
+
+@pytest.mark.parametrize("asked", [GAMES_COUNTED, LINE_RECORD, LINE_RUNS, PLAYER_LOG])
+def test_a_keyed_line_under_its_number_is_refused_by_every_reader_that_compares_at_or_over(cx_ctx: AnswerContext, asked: PointShape) -> None:
+    """ISSUES.md #410: a line a player's count, record, run or log is keyed
+    on, facing under its number, is refused by the cause naming it -
+    never read as "25+" by a reader that compares its games ``>=`` the
+    number (Curry's 35, 40 and 25 this season, where the line asks for his
+    25 and 22)."""
+    reading = with_point(
+        "curry 25 or fewer points",
+        _reading(
+            cx_ctx.con,
+            asked,
+            Reading(
+                who=Who(kind="player", players=("Stephen Curry",)),
+                lines=(Line(measure="points", op="<=", value=25, as_typed="25 or fewer points", keyed=True),),
+                measure=Measure(key="points", as_typed="points"),
+            ),
+            "curry 25 or fewer points",
+            None,
+        ),
+    )
+    planned = plan_point(reading)
+    assert isinstance(planned, Refusal) and planned.kind == "keyed_line_compared", planned
+    assert refusal_result(reading.point_verdict).text.startswith("'25 or fewer points' keeps the games at or under its number")  # type: ignore[arg-type]
+
+
 def test_a_teams_own_threshold_record_is_said_by_the_teams_record_reader(cx_ctx: AnswerContext) -> None:
     """ "What was the warriors record when they scored 100 points" (#144's
     shape): a team's record above and below its OWN line, which the
@@ -2495,6 +2544,7 @@ _CAUSE_EXAMPLES: dict[str, dict[str, Any]] = {
     "threshold_counts_every_game": {"shape": GAMES_COUNTED, "threshold": 0},
     "line_names_no_stat": {"phrase": "under 30 gizmos", "side": "under"},
     "line_on_a_percentage": {"phrase": "more than 40 field goal percentage", "side": "over"},
+    "keyed_line_compared": {"phrase": "10 or fewer points", "side": "at or under"},
     "season_line_unread": {"words": "averaged 30"},
     "seasons_counted": {"words": "most seasons averaging 30 ppg"},
     "needs_line": {},

@@ -199,7 +199,7 @@ def read_team_record_when(con: duckdb.DuckDBPyConnection, q: TeamQuery) -> Resul
        Phase 3, step 2's closing slice).
     """
     scope = q
-    if threshold_of(scope) is None:
+    if threshold_line(scope) is None:
         return None
     refused = coverage_refusal(_TEAM_RECORD_LINE_SHAPE, scope)
     if refused is not None:
@@ -210,10 +210,10 @@ def read_team_record_when(con: duckdb.DuckDBPyConnection, q: TeamQuery) -> Resul
         return team
     if team is None:
         raise Unsupported("a record over a line needs a player or a team")
-    stat, threshold = _record_when_team_stat(spelled(scope.measure), threshold_of(scope))
     # The line's own comparison: "10 or fewer turnovers" splits the games at
     # or under 10 from the rest, never as "10+" (ISSUES.md #325).
     keyed = threshold_line(scope)
+    stat, threshold = _record_when_team_stat(spelled(scope.measure), int(keyed.value) if keyed is not None else None)
     op = keyed.op if keyed is not None else ">="
     # Whose figure the line is on: "when allowing 100+ points" is the
     # opponents' (ISSUES.md #426).
