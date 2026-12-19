@@ -857,7 +857,7 @@ def _move_single_game(asked: PointShape | None, scope: Filtered, question: str, 
         read_as=_ROWS_BY.get(asked, GAME_HIGHS),
         measures=_led_by(measure),
         group="none",
-        predicates=[],
+        predicates=_single_game_high_line(scope, measure),
         order="measure",
         direction=_asc_or_desc(question),
         limit=_clamp_limit(scope.window.count, DEFAULT_SINGLE_GAME_LIMIT),
@@ -1194,11 +1194,37 @@ def _default_single_game_high(scope: Filtered) -> Reading:
         read_as=GAME_HIGHS,
         measures=_measured(col),
         group="none",
-        predicates=[],
+        predicates=_single_game_high_line(scope, col),
         order="measure",
         direction="desc",
         limit=_clamp_limit(scope.window.count, DEFAULT_SINGLE_GAME_LIMIT),
     )
+
+
+def _single_game_high_line(scope: Filtered, col: str) -> list[tuple[str, str, Any]]:
+    """The keyed line beside a named player's high on ANOTHER stat - the
+    shape's default point's and :func:`_move_single_game`'s ("most
+    points in a game with 10+ rebounds") as the predicate the games are kept
+    by - as the league's high keeps them
+    (:func:`_everyone_threshold_predicates`) - where it was read by nothing
+    and the high answered over every game (ISSUES.md #592). A line on the
+    high's own stat keeps none: the top game is the line's or nothing is.
+    The reader of the high steps aside for a predicate, and the compiler's
+    own sentence says the line."""
+    line = keyed_at_least(scope)
+    if line is None or line.narrows or isinstance(line.value, bool) or int(line.value) <= 0:
+        # (A keyed line the relation narrows by already - the first of two
+        # pairs on one game - is said with the narrowing.)
+        return []
+    if line.as_typed and any(other.below and other.measure == line.measure and line.as_typed in (other.as_typed or "") for other in scope.lines):
+        # The pair inside a ceiling ("5 threes" of "5 threes or fewer") is
+        # the ceiling's number, which the relation narrows by: no line of
+        # its own (ISSUES.md #580).
+        return []
+    column = stat_column(Measure(key=line.measure)) if line.measure else None
+    if column is None or column == col:
+        return []
+    return [(column, ">=", int(line.value))]
 
 
 def _streak_season(scope: Filtered) -> int | None:
@@ -2645,6 +2671,7 @@ def measure_under(asked: PointShape | None, words: MeasureWords, context: Measur
         claims.append(words.worded[1])
     key = _measure_key_by_ask(asked, words, context, key, claims, from_words=words.worded is not None)
     key = _measure_key_by_words(asked, words, context, key, claims)
+    key = _measure_key_beside_line(asked, words, context, key, claims)
     key, listed_beside = _measure_whole_line(asked, words, context, key, claims)
     key, unit = _measure_rate(asked, words, key, claims)
     how = _measure_how(asked, words, key, unit, claims)
@@ -2895,6 +2922,27 @@ def _measure_key_by_words(asked: PointShape | None, words: MeasureWords, context
     if context.line_stat is not None:
         key = context.line_stat
     return key
+
+
+def _measure_key_beside_line(asked: PointShape | None, words: MeasureWords, context: MeasureContext, key: str | None, claims: list[Claim]) -> str | None:
+    """On a single game's high, the stat the words rank games by where the
+    longest stat word stands inside a line ("stephen curry most points in a
+    game with 10+ rebounds"): the first stat named outside every line, and
+    the line the filter on the games it is - where the high read the line's
+    stat as its measure and answered his highest rebound game (ISSUES.md
+    #592). :func:`measure_under`'s step for a line beside the measure."""
+    if asked != GAME_HIGHS or words.worded is None:
+        return key
+    inside = [(start, end) for start, end in context.line_claims]
+    worded = words.worded[1]
+    if not any(start <= worded.start and worded.end <= end for start, end in inside):
+        return key
+    own = [(stat, claim) for stat, claim in words.stats if not any(start <= claim.start and claim.end <= end for start, end in inside)]
+    if not own:
+        return key
+    stat, claim = own[0]
+    claims.append(claim)
+    return stat
 
 
 def _measure_key_attempted(words: MeasureWords, key: str | None, claims: list[Claim]) -> str | None:

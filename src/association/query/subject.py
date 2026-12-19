@@ -152,6 +152,9 @@ _PLAYER_RELATION_PARENTS: frozenset[PointShape | None] = frozenset({PLAYER_LOG, 
 _CHILD_GRAMMARS: tuple[tuple[PointShape, lexicon.Ask, frozenset[str], frozenset[PointShape | None]], ...] = (
     # "per game" is an average, never one game; "single game" is one game
     # with an article or without (the lexicon's CHILD_SINGLE_GAME_HIGH).
+    # "how many times ... 50 points in a game" counts the line's games: the
+    # "in a game" is the line's, never a high's (ISSUES.md #592).
+    (GAMES_COUNTED, lexicon.CHILD_TIMES_COUNT, _NOT_A_TEAM, _PLAYER_RELATION_PARENTS | {PRESENCE_SPLIT}),
     (GAME_HIGHS, lexicon.CHILD_SINGLE_GAME_HIGH, _NOT_A_TEAM, _PLAYER_RELATION_PARENTS),
     # A team's own best single game, or every team's ("most 3s made in a
     # game by the 76ers", "most 3s made in a single game by a team"): under
@@ -579,13 +582,106 @@ def players_shared_in(index: names.NameIndex, question: str, unread: frozenset[s
     whole |= {w.casefold() for w in words if w.casefold() not in unread}
     found = _question_players_shared_runs(index.players, words, whole)
     whole |= {w.casefold() for name in found for w in _words(name)}
-    for at, word in enumerate(words):
-        sharing = _question_players_shared_by(index, word.casefold(), whole)
-        if not sharing or (at and _question_players_shared_other_name(index, words[at - 1].casefold(), sharing)):
-            continue
-        found.append(word)
-        whole.add(word.casefold())
+    placed = _players_shared_in_placed(question, read=bool(taken or found))
+    for at in range(len(words)):
+        name = _players_shared_in_at(index, words, at, whole, placed)
+        if name is not None:
+            found.append(name)
+            whole |= {w.casefold() for w in _words(name)}
     return found
+
+
+def _players_shared_in_at(index: names.NameIndex, words: list[str], at: int, whole: set[str], placed: frozenset[str]) -> str | None:
+    """The name, as typed, :func:`players_shared_in` reads at ``words[at]``,
+    or None: where only a name stands (``placed``), a name given whole or
+    two words naming nobody; else a surname two or more players share (a
+    given name too, where it stands in a name's place)."""
+    word = words[at]
+    if word.casefold() in placed:
+        # A name given whole where only a name stands ("giannis vs jabari
+        # smith"): read whole, as typed, for the entity index to resolve
+        # (``entities._named_in_full``) - never its given name alone. Two
+        # words there that name nobody ("magic johnson vs larry bird"): kept
+        # as typed and refused by that name (ISSUES.md #589) - never the
+        # given name alone, which read Larry Nance Jr. as the only Larry who
+        # played in 2025-26.
+        run = _players_shared_in_run(index.players, words, at, whole) or _players_shared_in_unknown(index, words, at, whole)
+        if run is not None:
+            return run
+    # A given name before another word of some player's name is half of a
+    # name, never a name alone ("lebron and oscar robertson" is no Oscar
+    # Tshiebwe).
+    given = word.casefold() in placed and not (at + 1 < len(words) and _players_shared_in_name_word(index, words[at + 1].casefold()))
+    sharing = _question_players_shared_by(index, word.casefold(), whole, given=given)
+    if not sharing or (at and _question_players_shared_other_name(index, words[at - 1].casefold(), sharing)):
+        return None
+    return word
+
+
+def _players_shared_in_run(players: names.PlayerIndex, words: list[str], at: int, whole: set[str]) -> str | None:
+    """The longest run of words from ``words[at]``, two or more, that two or
+    more players' names hold in their order and no word of which is read
+    already (``whole``) - "jabari smith" (Jabari Smith, Jabari Smith Jr.) -
+    as typed, or None. :func:`players_shared_in`'s step for a name in a
+    name's place."""
+    for size in range(min(lexicon.MAX_NAME_WORDS, len(words) - at), 1, -1):
+        span = words[at : at + size]
+        folded = [w.casefold() for w in span]
+        if any(w in whole or w in lexicon.NAME_STOPWORDS or w in lexicon.CONTENT_STOPWORDS or _classed(w) for w in folded):
+            continue
+        if len(_question_players_shared_in_order(players, folded)) >= 2:
+            return " ".join(span)
+    return None
+
+
+def _players_shared_in_unknown(index: names.NameIndex, words: list[str], at: int, whole: set[str]) -> str | None:
+    """``words[at]`` and the word after it, as typed, where each is a word of
+    some player's name and together they are nobody's name in their order
+    ("larry bird": Larry Nance's given name, Jabari Bird's surname) - a name
+    the warehouse holds no row of - or None. Not a word read already
+    (``whole``), a word that ends a name, a stopword, a word of a closed
+    class or a team's. :func:`players_shared_in`'s step for a name in a
+    name's place."""
+    if at + 1 >= len(words):
+        return None
+    pair = [words[at].casefold(), words[at + 1].casefold()]
+    if any(folded in whole or not _players_shared_in_name_word(index, folded) for folded in pair):
+        return None
+    if _question_players_shared_in_order(index.players, pair):
+        return None
+    return " ".join(words[at : at + 2])
+
+
+def _players_shared_in_name_word(index: names.NameIndex, folded: str) -> bool:
+    """Whether ``folded`` is a word of some player's name that could stand
+    in one: three letters or more, no word that ends a name, no stopword,
+    no word of a closed class, no team's."""
+    if folded in lexicon.NAME_STOPWORDS or folded in lexicon.CONTENT_STOPWORDS or _classed(folded) or len(folded) < 3:
+        return False
+    if is_team_name(folded) or team_named_in(index.teams, folded) is not None:
+        return False
+    return bool(_exact_name_span(index.players, [folded], limit=1))
+
+
+def _players_shared_in_placed(question: str, *, read: bool) -> frozenset[str]:
+    """The words, folded and possessive off, standing where only a name
+    stands (ISSUES.md #588): right after a versus word ("kobe vs jordan"),
+    or after "and", "&", a comma or a slash beside a player already read
+    (``read``: "kobe and jordan"). There a word that is also some player's
+    given name is a name all the same, kept as typed so resolution asks
+    which or reads the one who played - dropped, the answer was Kobe's line
+    alone. Nowhere else: a given name standing alone ("nba jamison career
+    high", "kent state") read as somebody was measured and reverted (34
+    feed answers moved, some to a doubtful default).
+    :func:`players_shared_in`'s step."""
+    found = lexicon.tokens(question)
+    placed: set[str] = set()
+    for before, token in itertools.pairwise(found):
+        after_versus = "versus" in before.kinds
+        after_and = read and (before.word in ("and", "&") or before.text.endswith((",", "/")))
+        if (after_versus or after_and) and token.word:
+            placed.add(token.word.removesuffix("'s").removesuffix("\u2019s"))
+    return frozenset(placed)
 
 
 def _question_players_placed(words: list[tuple[str, int, int]], named: list[str], shared: list[str]) -> list[str]:
@@ -649,9 +745,11 @@ def _question_players_shared_in_order(players: names.PlayerIndex, folded: list[s
     ]
 
 
-def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[str]) -> list[Entity]:
+def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[str], *, given: bool = False) -> list[Entity]:
     """The players whose surname ``folded`` is, where two or more are and it
-    is a word :func:`_question_players_shared` reads - or none."""
+    is a word :func:`_question_players_shared` reads - or none. Where the
+    word stands in a name's place (``given``, :func:`_players_shared_in_placed`),
+    a given name too: "jordan" after "vs" is a name, whoever's."""
     if len(folded) < 4 or folded in whole or folded in _dictionary() or folded in lexicon.NOT_A_SUBJECT or lexicon.TEAM_SINGULARS.get(folded):
         return []
     if is_team_name(folded) or team_named_in(index.teams, folded) is not None:
@@ -659,7 +757,7 @@ def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[
     sharing = _exact_name_span(index.players, [folded], limit=100)
     # A surname, never a given name ("larry bird" is no Larry: ISSUES.md
     # #346 reads nobody there).
-    if len(sharing) < 2 or any(_words(entity.name)[0].casefold() == folded for entity in sharing):
+    if len(sharing) < 2 or (not given and any(_words(entity.name)[0].casefold() == folded for entity in sharing)):
         return []
     return sharing
 

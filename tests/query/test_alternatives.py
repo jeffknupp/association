@@ -280,6 +280,19 @@ def test_last_season_in_the_off_season_offers_the_season_just_finished(con: duck
     assert _alternatives(con, "egor vs tor last season", ["egor", "tor"], kinds=("last_season",)) == []
 
 
+def test_two_adjacent_bare_years_read_as_one_season_offer_both(con: duckdb.DuckDBPyConnection) -> None:
+    """ "nba most steals player 2023 2024" reads the one season 2023-24 by
+    default (Jeff, 2026-12-19, ISSUES.md #507), and offers the other reading,
+    both seasons, in the asker's words with the years joined by "and" - the
+    range the span tagger reads. Not beside a season written as one
+    ("2023-24") or two years already joined."""
+    assert _alternatives(con, "nba most steals player 2023 2024", kinds=("seasons",)) == [("seasons", "nba most steals player 2023 and 2024")]
+    [both] = [each for each in read(con, "nba most steals player 2023 2024").alternatives if each.kind == "seasons"]
+    assert both.span == Span(season_type=2, since=2023, until=2024)
+    assert _alternatives(con, "nba most steals player 2023-24", kinds=("seasons",)) == []
+    assert _alternatives(con, "nba most steals player 2023 and 2024", kinds=("seasons",)) == []
+
+
 def test_each_alternative_changes_its_own_slot_alone(con: duckdb.DuckDBPyConnection) -> None:
     """Decision D25's guard against a product: an alternative's span differs
     from the reading's in its own slot only - the seasons, the career or the
@@ -288,7 +301,7 @@ def test_each_alternative_changes_its_own_slot_alone(con: duckdb.DuckDBPyConnect
         reading = read(con, case["question"], case["names"] or None, case["stat"])
         for each in reading.alternatives:
             moved = {name for name in ("season", "career", "both", "since", "until", "season_type") if getattr(each.span, name) != getattr(reading.span, name)}
-            allowed = {"season_type": {"both"}, "last_season": {"season"}, "round": {"career"}, "latest": {"both"}, "span": {"season", "career"}}[each.kind]
+            allowed = {"season_type": {"both"}, "last_season": {"season"}, "round": {"career"}, "latest": {"both"}, "span": {"season", "career"}, "seasons": {"season", "since", "until"}}[each.kind]
             assert moved and moved <= allowed, (case["question"], each)
         kinds = [each.kind for each in reading.alternatives]
         assert not ("latest" in kinds and "season_type" in kinds), case["question"]

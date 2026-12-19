@@ -336,9 +336,6 @@ def _validate_range(question: str) -> tuple[int, int | None, list[Claim]] | None
     for span in lexicon.season_spans(question):
         if span.is_range:
             return span.first, span.season, [Claim(span.start, span.end, "range")]
-    bare_years = lexicon.RANGE_BARE_YEARS.search(question)
-    if bare_years is not None and int(bare_years.group(2)) == int(bare_years.group(1)) + 1:
-        return int(bare_years.group(1)), int(bare_years.group(2)), [Claim(bare_years.start(), bare_years.end(), "range")]
     for span in lexicon.season_spans(question):
         before = lexicon.SINCE_SPAN.search(question, 0, span.start)
         if before is not None:

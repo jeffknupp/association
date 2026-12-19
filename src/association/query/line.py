@@ -356,10 +356,13 @@ def _read_lines_phrases(question: str) -> list[LineCandidate]:
                 # "How many times did bill Russell score below 10" (the feed
                 # sample's FS241): the verb names the stat the phrase does
                 # not, where the line was refused as naming none.
-                # The verb is the grammar's to claim (a count's "score"), so
-                # the line claims its own phrase alone.
+                # The line claims the verb it read: the reading turns on it
+                # whether or not a rule of the grammar also read it (the
+                # count's subject, "bill Russell score", before "bill russell"
+                # was a name read whole - ISSUES.md #589).
                 line = replace(line, measure="points", as_typed=f"{question[scored.start() : m.start()]}{m.group(0)}".casefold())
-            found.append(LineCandidate(line, start, Claim(m.start(), m.end(), "line"), "phrase", phrase_number, stat, lead))
+            claimed = Claim(scored.start() if scored is not None else m.start(), m.end(), "line")
+            found.append(LineCandidate(line, start, claimed, "phrase", phrase_number, stat, lead))
     return found
 
 

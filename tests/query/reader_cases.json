@@ -20492,12 +20492,12 @@
     "beside": []
    },
    "span": {
-    "season": null,
+    "season": 2025,
     "season_type": 2,
     "both": false,
     "career": false,
-    "since": 2024,
-    "until": 2025
+    "since": null,
+    "until": null
    },
    "split": "month",
    "period": null,
@@ -20521,7 +20521,7 @@
     "own_team": null,
     "companions": [],
     "invented": [],
-    "named_season": null,
+    "named_season": 2025,
     "asked": {
      "relation": "team_games",
      "shape": "scalar",
@@ -20580,14 +20580,26 @@
    "point_verdict": "read",
    "alternatives": [
     {
-     "kind": "season_type",
+     "kind": "seasons",
      "span": {
       "season": null,
       "season_type": 2,
-      "both": true,
+      "both": false,
       "career": false,
       "since": 2024,
       "until": 2025
+     },
+     "question": "knicks record by month 2024 and 2025"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2025,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
      },
      "question": "knicks record by month 2024 2025 including the playoffs"
     }
@@ -54657,7 +54669,7 @@
      "field": "kind",
      "before": null,
      "after": "pair",
-     "reason": "question names players ['Magic Johnson', 'Jabari Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
+     "reason": "question names players ['Magic Johnson', 'Larry Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
     },
     {
      "stage": "subject",
@@ -55146,7 +55158,7 @@
      "field": "kind",
      "before": null,
      "after": "pair",
-     "reason": "question names players ['Magic Johnson', 'Jabari Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
+     "reason": "question names players ['Magic Johnson', 'Larry Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
     },
     {
      "stage": "subject",
@@ -82076,19 +82088,21 @@
  },
  {
   "name": "issue_346_a_surname_back_off_names_nobody",
-  "why": "ISSUES.md #346: \"larry bird\" is no near spelling of one player, and \"bird\" alone (Jabari Bird) is an ordinary word: nobody is read.",
+  "why": "ISSUES.md #346, #589: \"larry bird\" is no player on record (lexicon.NAMES_NOT_ON_RECORD): read whole as typed, so the answer refuses by his name - never Jabari Bird by \"bird\", never a Larry by \"larry\".",
   "question": "larry bird career points",
   "names": [],
   "stat": "",
   "expected": {
    "asked": {
     "relation": "player_seasons",
-    "shape": "ranking",
-    "by": "player"
+    "shape": "scalar",
+    "by": "line"
    },
    "who": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Larry Bird"
+    ],
     "teams": [],
     "position": null
    },
@@ -82134,13 +82148,12 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "larry",
-    "bird"
-   ],
+   "unread": [],
    "subject": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Larry Bird"
+    ],
     "teams": [],
     "position": null,
     "opponent": null,
@@ -82150,8 +82163,8 @@
     "named_season": null,
     "asked": {
      "relation": "player_seasons",
-     "shape": "ranking",
-     "by": "player"
+     "shape": "scalar",
+     "by": "line"
     },
     "conditions": [],
     "filler": []
@@ -82162,15 +82175,24 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "everyone",
-     "reason": ""
+     "after": "player",
+     "reason": "question names players ['Larry Bird']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Larry Bird"
+     ],
+     "reason": "from the question's own words"
     }
    ],
    "point": {
-    "relation": "everyone",
+    "relation": "player",
     "on": "player_seasons",
-    "shape": "ranking",
-    "by": "player",
+    "shape": "scalar",
+    "by": "line",
     "measures": [
      {
       "key": "points",
@@ -82185,12 +82207,12 @@
       "beside": []
      }
     ],
-    "group": "player",
+    "group": "none",
     "predicates": [],
-    "order": "measure",
+    "order": "date",
     "direction": "desc",
-    "limit": 10,
-    "minimum_games": 20,
+    "limit": null,
+    "minimum_games": null,
     "available": null,
     "subject_span": null
    },
@@ -99040,19 +99062,21 @@
  },
  {
   "name": "a_shared_surname_with_another_name_reads_nobody",
-  "why": "ISSUES.md #540: \"billy\" is a given name none of the Cunninghams on record has, so \"cunningham\" is no shared surname to read (Billy Cunningham is not on record).",
+  "why": "ISSUES.md #540, #589: Billy Cunningham is not on record (lexicon.NAMES_NOT_ON_RECORD): read whole as typed, so the answer refuses by his name - never the league's team records it answered with him read as nobody.",
   "question": "Billy Cunningham win% per season for games played",
   "names": [],
   "stat": "",
   "expected": {
    "asked": {
-    "relation": "team_seasons",
-    "shape": "ranking",
-    "by": "team"
+    "relation": "player_games",
+    "shape": "split",
+    "by": "splits"
    },
    "who": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Billy Cunningham"
+    ],
     "teams": [],
     "position": null
    },
@@ -99068,18 +99092,7 @@
    },
    "companions": [],
    "lines": [],
-   "measure": {
-    "key": "record",
-    "as_typed": "win%",
-    "how": null,
-    "unit": null,
-    "whose": "own",
-    "side": null,
-    "shot_value": null,
-    "category": null,
-    "won": null,
-    "beside": []
-   },
+   "measure": null,
    "span": {
     "season": null,
     "season_type": 2,
@@ -99099,15 +99112,16 @@
    },
    "minimum": null,
    "unread": [
-    "cunningham",
     "per",
     "season",
     "games",
     "played"
    ],
    "subject": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Billy Cunningham"
+    ],
     "teams": [],
     "position": null,
     "opponent": null,
@@ -99116,9 +99130,9 @@
     "invented": [],
     "named_season": null,
     "asked": {
-     "relation": "team_seasons",
-     "shape": "ranking",
-     "by": "team"
+     "relation": "player_games",
+     "shape": "split",
+     "by": "splits"
     },
     "conditions": [],
     "filler": []
@@ -99129,23 +99143,143 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "everyone",
-     "reason": ""
+     "after": "player",
+     "reason": "question names players ['Billy Cunningham']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Billy Cunningham"
+     ],
+     "reason": "from the question's own words"
     }
    ],
    "point": {
-    "relation": "team_seasons",
-    "on": "team_seasons",
-    "shape": "ranking",
-    "by": "team",
-    "measures": [],
-    "group": "none",
+    "relation": "player",
+    "on": "player_games",
+    "shape": "split",
+    "by": "splits",
+    "measures": [
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "blocks",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "turnovers",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "threePointFieldGoalsMade",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "fieldGoalPct",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "venue",
     "predicates": [],
     "order": "date",
     "direction": "desc",
     "limit": null,
     "minimum_games": null,
-    "available": null,
+    "available": {
+     "table": "player_box_stats"
+    },
     "subject_span": null
    },
    "point_verdict": "read",
@@ -99160,7 +99294,7 @@
       "since": null,
       "until": null
      },
-     "question": "Billy Cunningham win% per season for games played of all time"
+     "question": "Billy Cunningham win% per season for games played over his career"
     },
     {
      "kind": "season_type",
@@ -100447,20 +100581,21 @@
  },
  {
   "name": "a_surname_two_players_share_beside_a_named_player_is_kept_as_typed#3",
-  "why": "A run that is one player's whole name is not read as a shared name: \"jabari smith\" is the father's, which the entity index would read as him where the son was meant - so it stays dropped here (the gap is reported, not guessed).",
+  "why": "A whole name where only a name stands, after a versus word, is read as typed for the entity index to resolve (ISSUES.md #588): \"jabari smith\" is the father's, which the answer says beside the son's match - never Giannis alone, never \"jabari\" alone.",
   "question": "giannis vs jabari smith",
   "names": [],
   "stat": "",
   "expected": {
    "asked": {
-    "relation": "player_seasons",
-    "shape": "scalar",
-    "by": "line"
+    "relation": "player_games",
+    "shape": "comparison",
+    "by": "met"
    },
    "who": {
-    "kind": "player",
+    "kind": "pair",
     "players": [
-     "Giannis Antetokounmpo"
+     "Giannis Antetokounmpo",
+     "jabari smith"
     ],
     "teams": [],
     "position": null
@@ -100482,7 +100617,7 @@
     "season": null,
     "season_type": 2,
     "both": false,
-    "career": false,
+    "career": true,
     "since": null,
     "until": null
    },
@@ -100496,14 +100631,12 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "jabari",
-    "smith"
-   ],
+   "unread": [],
    "subject": {
-    "kind": "player",
+    "kind": "pair",
     "players": [
-     "Giannis Antetokounmpo"
+     "Giannis Antetokounmpo",
+     "jabari smith"
     ],
     "teams": [],
     "position": null,
@@ -100513,9 +100646,9 @@
     "invented": [],
     "named_season": null,
     "asked": {
-     "relation": "player_seasons",
-     "shape": "scalar",
-     "by": "line"
+     "relation": "player_games",
+     "shape": "comparison",
+     "by": "met"
     },
     "conditions": [],
     "filler": []
@@ -100526,84 +100659,64 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "player",
-     "reason": "question names players ['Giannis Antetokounmpo']"
+     "after": "pair",
+     "reason": "question names players ['Giannis Antetokounmpo', 'jabari smith']"
     },
     {
      "stage": "subject",
      "field": "players",
      "before": null,
      "after": [
-      "Giannis Antetokounmpo"
+      "Giannis Antetokounmpo",
+      "jabari smith"
      ],
      "reason": "from the question's own words"
+    },
+    {
+     "stage": "parser",
+     "field": "span",
+     "before": null,
+     "after": "career",
+     "reason": "no season named, and the words imply the career (decision D13)"
     }
    ],
    "point": {
     "relation": "player",
-    "on": "player_seasons",
-    "shape": "scalar",
-    "by": "line",
-    "measures": [
-     {
-      "key": "points",
-      "as_typed": null,
-      "how": null,
-      "unit": null,
-      "whose": "own",
-      "side": null,
-      "shot_value": null,
-      "category": null,
-      "won": null,
-      "beside": []
-     },
-     {
-      "key": "rebounds",
-      "as_typed": null,
-      "how": null,
-      "unit": null,
-      "whose": "own",
-      "side": null,
-      "shot_value": null,
-      "category": null,
-      "won": null,
-      "beside": []
-     },
-     {
-      "key": "assists",
-      "as_typed": null,
-      "how": null,
-      "unit": null,
-      "whose": "own",
-      "side": null,
-      "shot_value": null,
-      "category": null,
-      "won": null,
-      "beside": []
-     }
-    ],
+    "on": "player_games",
+    "shape": "comparison",
+    "by": "met",
+    "measures": [],
     "group": "none",
     "predicates": [],
     "order": "date",
     "direction": "desc",
     "limit": null,
     "minimum_games": null,
-    "available": null,
-    "subject_span": null
+    "available": {
+     "table": "player_box_stats"
+    },
+    "subject_span": {
+     "season": null,
+     "season_type": 2,
+     "both": false,
+     "career": true,
+     "since": null,
+     "until": null
+    }
    },
    "point_verdict": "read",
    "alternatives": [
     {
      "kind": "span",
      "span": {
-      "season": null,
+      "season": 2026,
       "season_type": 2,
       "both": false,
-      "career": true,
+      "career": false,
       "since": null,
       "until": null
      },
-     "question": "giannis vs jabari smith over his career"
+     "question": "giannis vs jabari smith in 2026"
     },
     {
      "kind": "season_type",
@@ -100611,7 +100724,7 @@
       "season": null,
       "season_type": 2,
       "both": true,
-      "career": false,
+      "career": true,
       "since": null,
       "until": null
      },
@@ -106964,6 +107077,451 @@
      }
     }
    }
+  }
+ },
+ {
+  "name": "two_adjacent_bare_years_are_one_season",
+  "why": "ISSUES.md #507 (Jeff, 2026-12-19): two adjacent bare years with nothing joining them are ONE season, the one ending in the second (2023-24), as \"2023-2024\" is - a default, offered with the two seasons joined by \"and\".",
+  "question": "nba most blocks 2023 2024",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "blocks",
+    "as_typed": "blocks",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "blocks",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "seasons",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": 2023,
+      "until": 2024
+     },
+     "question": "nba most blocks 2023 and 2024"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "nba most blocks 2023 2024 including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_adjacent_bare_years_are_one_season#2",
+  "why": "ISSUES.md #507 (Jeff, 2026-12-19): two adjacent bare years with nothing joining them are ONE season, the one ending in the second (2023-24), as \"2023-2024\" is - a default, offered with the two seasons joined by \"and\".",
+  "question": "nba most steals 2023 2024",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "steals",
+    "as_typed": "steals",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "seasons",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": 2023,
+      "until": 2024
+     },
+     "question": "nba most steals 2023 and 2024"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "nba most steals 2023 2024 including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_adjacent_bare_years_are_one_season#3",
+  "why": "ISSUES.md #507 (Jeff, 2026-12-19): two adjacent bare years with nothing joining them are ONE season, the one ending in the second (2023-24), as \"2023-2024\" is - a default, offered with the two seasons joined by \"and\".",
+  "question": "nba most steals player 2023 2024",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "steals",
+    "as_typed": "steals",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most",
+    "player"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "seasons",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": 2023,
+      "until": 2024
+     },
+     "question": "nba most steals player 2023 and 2024"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "nba most steals player 2023 2024 including the playoffs"
+    }
+   ]
   }
  }
 ]

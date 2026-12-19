@@ -1614,11 +1614,13 @@ def test_a_surname_two_players_share_is_read_beside_another_name(namesakes: duck
 def test_a_run_of_words_two_players_names_hold_in_order_is_read_as_typed(namesakes: duckdb.DuckDBPyConnection) -> None:
     """A run in a name's own order is a name whatever its words are alone:
     "porter jr" after "with" (Michael and Kevin Porter Jr.). Not a run that
-    is one of them's whole name - "jabari smith" is the father's, which the
-    entity index would read as him where the son was meant (the feed
-    sample's key reads "jaren jackson per career" as the son)."""
+    is one of them's whole name standing where a name need not ("jaren
+    jackson per career"), which stays unread - but where only a name stands,
+    after a versus word, the whole name is read as typed for the entity
+    index to resolve ("giannis vs jabari smith": the father, saying the son
+    matches; ISSUES.md #588), never its given name alone."""
     assert [c.player for c in _parsed(namesakes, "lebron stats with porter jr", [], "").companions] == ["porter jr"]
-    assert _parsed(namesakes, "giannis vs jabari smith", [], "").who.players == ("Giannis Antetokounmpo",)
+    assert _parsed(namesakes, "giannis vs jabari smith", [], "").who.players == ("Giannis Antetokounmpo", "jabari smith")
 
 
 def test_an_ordinary_word_or_a_word_a_tagger_reads_is_no_shared_name(namesakes: duckdb.DuckDBPyConnection) -> None:
@@ -1630,7 +1632,9 @@ def test_an_ordinary_word_or_a_word_a_tagger_reads_is_no_shared_name(namesakes: 
     assert _parsed(namesakes, "lebron stats in green jerseys", ["LeBron James"], "").who.players == ("LeBron James",)
     assert _parsed(namesakes, "lebron stats on christmas eve", ["LeBron James"], "").who.players == ("LeBron James",)
     index = names_of(namesakes)
-    assert subject.players_shared_in(index, "lebron vs larry stats", frozenset({"larry", "stats"})) == []
+    assert subject.players_shared_in(index, "lebron stats like larry", frozenset({"larry", "stats", "like"})) == []
+    # ... but a given name where only a name stands, after a versus word, is a name (ISSUES.md #588).
+    assert subject.players_shared_in(index, "lebron vs larry stats", frozenset({"larry", "stats"})) == ["larry"]
     assert subject.players_shared_in(index, "lebron in green", frozenset({"green"})) == []
     assert subject.players_shared_in(index, "wiggins vs durant", frozenset({"wiggins"})) == ["wiggins"]
     assert subject.players_shared_in(index, "wiggins vs durant", frozenset({"wiggins"}), taken=("Andrew Wiggins",)) == []

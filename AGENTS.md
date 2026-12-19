@@ -647,7 +647,11 @@ for what follows, the third the one first got wrong:
   exact (`Subject.supported`) or reports it for the by-name refusal. A
   full name the warehouse holds no row of, one word of which is a whole
   word of one player on record ("kareem abdul jabbar" and Kareem Rush), is
-  read whole first (`lexicon.NAMES_NOT_ON_RECORD`), so no namesake answers.
+  read whole first (`lexicon.NAMES_NOT_ON_RECORD`, each entry checked
+  against the frozen warehouse), so no namesake answers; elsewhere, two
+  words standing in a name's place that are words of players' names and
+  nobody's name in their order ("kobe vs jerry west") are kept as typed and
+  refused by that name (`subject._players_shared_in_unknown`).
   A name two or more players share - a surname of each ("wiggins"), or a
   run of their names' words in order that is none of them's whole name
   ("porter jr") - that
@@ -657,7 +661,13 @@ for what follows, the third the one first got wrong:
   ordinary word alone, no given name, no team's word, and never a word a
   tagger read - "christmas" is the holiday), so resolution asks which or
   reads the one namesake who played; dropped, "wiggins vs durant game log"
-  answered Durant's whole log.
+  answered Durant's whole log. Where the word stands in a name's place -
+  after a versus word, or after "and", a comma or a slash beside a player
+  read (`subject._players_shared_in_placed`) - a given name is a name too
+  ("kobe vs jordan" asks which Jordan), and a run that is a name in its
+  order is read whole ("giannis vs jabari smith", never "jabari"); a given
+  name standing anywhere else stays unread (measured: 34 feed answers moved
+  when it was read everywhere).
 - **Trim a name back to the part the question holds only where that part
   is ambiguous.** "luka", "jokic", "embiid" reach one player each, so the
   model's completion stands; "brown" is ten players, and choosing among
@@ -778,13 +788,15 @@ classes). Where the words left a default open - D13's career or the
 current season with no season named (`span`, and `latest` for one
 player's figure against an opponent), a round or a game of a series read
 in the current season (`round`), "last season" read as the one before in
-the off-season (`last_season`, `nba.season.off_season`), the regular
+the off-season (`last_season`, `nba.season.off_season`), two adjacent
+bare years read as the one season ending in the second (`seasons`, "nba
+most steals 2023 2024" as 2023-24, Jeff's ruling on ISSUES.md #507), the regular
 season read alone with no season type named (`season_type`) - the parser
 writes each other reading as the asker's own words with it stated
 (`Reading.alternatives`, a `reading.Alternative(kind, span, question)`,
 the span the alternative reads: "... in 2026", "... over his career",
 "... of all time", "... in his last game", "... 2025-26 season", "...
-including the playoffs"). Each ambiguous slot is its own alternative
+2023 and 2024", "... including the playoffs"). Each ambiguous slot is its own alternative
 changing that slot alone, never a product of two. The answering loop
 reads each wording again with the question's own names and stat and
 offers it (`Answer.alternatives`, the page's buttons, the CLI's "Also:"

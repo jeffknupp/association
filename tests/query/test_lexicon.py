@@ -46,6 +46,9 @@ def test_an_explicit_year_wins() -> None:
         ("the 2023-2024 season", 2024),
         ("stats for 2023 - 24", 2024),
         ("the 1999-00 season", 2000),
+        # Two adjacent bare years with nothing joining them (ISSUES.md #507).
+        ("nba most steals player 2023 2024", 2024),
+        ("nba most blocks 2023 2024", 2024),
     ],
 )
 def test_a_season_span_means_the_year_it_ends(question: str, expected: int) -> None:

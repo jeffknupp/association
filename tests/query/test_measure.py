@@ -176,6 +176,18 @@ def test_the_words_read_as_one_measure(question: str, shape: PointShape | None, 
     assert _read(question, shape, key) == expected
 
 
+def test_a_single_games_high_ranks_by_the_stat_named_outside_its_line() -> None:
+    """On a high, the longest stat word standing inside a line ("10+
+    rebounds") is the line's filter, and the stat named outside it the
+    measure (ISSUES.md #592: his highest rebound game answered "most points
+    in a game with 10+ rebounds"). With no stat outside the line, the
+    line's stat stands."""
+    line = ((41, 53),)
+    assert _read("stephen curry most points in a game with 10+ rebounds", GAME_HIGHS, "points", line_claims=line) == measure_of("points")
+    assert _read("stephen curry most points in a game with 10+ rebounds", GAME_HIGHS, "points") == measure_of("rebounds")
+    assert _read("stephen curry best game with 10 threes", GAME_HIGHS, "threes", line_claims=((26, 34),)) == measure_of("threePointFieldGoalsMade")
+
+
 def test_stats_added_up_are_read_as_their_sum() -> None:
     """ "+", "plus" or "combined" between counting stats is a sum the catalog
     declares (``SUMS``, #540); an arithmetic of other measures is none."""

@@ -19,6 +19,7 @@ from association.query.lines import threshold_of
 from association.query.measure import named
 from association.query.parse import classify_span, grammar_text, parent_read, read_route
 from association.query.reading import (
+    GAME_HIGHS,
     GAMES_COUNTED,
     LINE_RECORD,
     NETPOINTS_FINGERPRINT,
@@ -609,7 +610,7 @@ def test_each_move_of_the_key_off_the_grammars_parent_is_a_decision(con: duckdb.
     route = _route(con, "How many times did embiid score 30+ points", ["embiid"], "points")
     career = Decision("parser", "span", None, "career", "no season named, and the words imply the career (decision D13)")
     assert route.decisions == (
-        Decision("parser", "asked", "player_seasons/scalar/line", "player_games/scalar/count", "the words 'How many times did embiid score 30+' name player_games/scalar/count"),
+        Decision("parser", "asked", "player_seasons/scalar/line", "player_games/scalar/count", "the words 'How many times' name player_games/scalar/count"),
         career,
     )
     route = _route(con, "rebounds allowed per team", [], "rebounds")
@@ -1541,7 +1542,7 @@ def test_a_players_ranking_with_no_measure_read_is_refused_naming_the_stat(con: 
 
 @pytest.mark.parametrize(
     "question",
-    ["chrry vs rockets", "Kumminga logs vs wizards", "What position did Larry Bird play?", "11/29/24 Al Horford", "Lyngby bk total corners last 5 games average"],
+    ["chrry vs rockets", "Kumminga logs vs wizards", "11/29/24 Al Horford", "Lyngby bk total corners last 5 games average"],
 )
 def test_a_question_naming_nobody_read_and_no_ranking_is_refused_by_who_it_is_about(con: duckdb.DuckDBPyConnection, question: str) -> None:
     """#448: with nobody read and no ranking word, the league's ranking is
@@ -1952,3 +1953,53 @@ def test_a_range_named_is_no_career_the_words_imply(con: duckdb.DuckDBPyConnecti
     reading = _read(con, question, names, stat)
     assert reading.span.since is not None
     assert not any(each.stage == "parser" and each.field == "span" for each in reading.decisions)
+
+
+def test_a_line_beside_a_single_games_high_narrows_its_games_and_never_becomes_its_stat(con: duckdb.DuckDBPyConnection) -> None:
+    """ "most points in a game with 10+ rebounds" is the highest-scoring of
+    his games with 10+ rebounds: the stat named outside the line is the
+    measure, and the line keeps the games (ISSUES.md #592: the line's stat,
+    the longer word, became the measure and the line was read by nothing -
+    his highest REBOUND game answered). The league's high reads the same.
+    "how many times ... 50 points in a game" counts the line's games, the
+    "in a game" the line's own, where the league's single-game high
+    answered with the "50" read by nothing."""
+    named = _read(con, "luka doncic most points in a game with 10+ rebounds", ["luka doncic"], "points")
+    assert named.asked == GAME_HIGHS and named.measure is not None and named.measure.key == "points"
+    assert named.predicates == [("rebounds", ">=", 10)]
+    league = _read(con, "most points in a game with 10+ rebounds", [], "points")
+    assert league.measure is not None and league.measure.key == "points" and ("rebounds", ">=", 10) in league.predicates
+    # A line on the high's own stat keeps none: the top game is the line's or nothing is.
+    assert _read(con, "luka doncic most points in a game with 50+ points", ["luka doncic"], "points").predicates == []
+    counted = _read(con, "how many times did luka doncic score 50 points in a game", ["luka doncic"], "points")
+    assert counted.asked == GAMES_COUNTED and counted.predicates == [("points", ">=", 50)]
+
+
+def test_a_given_name_in_a_names_place_is_a_name_kept_as_typed(con: duckdb.DuckDBPyConnection) -> None:
+    """ "jordan" after a versus word, or after "and" beside a player read,
+    stands where only a name stands: kept as typed, so resolution asks
+    which (ISSUES.md #588: "kobe vs jordan" answered Kobe alone, the word
+    being some players' given name). A given name standing elsewhere names
+    nobody (the first reading's rule, held since 34 feed answers moved when
+    it was dropped), and a name given whole keeps its owner."""
+    con.execute("INSERT INTO players VALUES ('20', 'Kobe Bryant'), ('21', 'Michael Jordan'), ('22', 'DeAndre Jordan'), ('23', 'Jordan Clarkson'), ('24', 'Jordan Poole')")
+    assert _read(con, "kobe vs jordan", [], "").who.players == ("Kobe Bryant", "jordan")
+    assert _read(con, "kobe and jordan career stats", [], "").who.players == ("Kobe Bryant", "jordan")
+    assert "jordan" not in _read(con, "kobe stats in jordan's era", [], "").who.players
+    assert _read(con, "michael jordan vs kobe", [], "").who.players == ("Michael Jordan", "Kobe Bryant")
+    assert _read(con, "jordan clarkson stats", [], "").who.players == ("Jordan Clarkson",)
+    assert "jordan" not in _read(con, "kobe stats for jordan fans", [], "").who.players
+
+
+def test_a_name_not_on_record_beside_one_who_is_is_kept_and_never_half_read(con: duckdb.DuckDBPyConnection) -> None:
+    """A full name the warehouse holds no row of is read whole
+    (``lexicon.NAMES_NOT_ON_RECORD``: "larry bird vs hakeem stats" answered
+    Hakeem alone), and two words where only a name stands that name nobody
+    are kept as typed, so the answer refuses by that name ("kobe vs jerry
+    west"; ISSUES.md #589) - never a given name alone ("lebron and oscar
+    robertson" is no Oscar Tshiebwe)."""
+    names = ["Kobe Bryant", "Hakeem Olajuwon", "Jabari Bird", "Larry Nance", "Larry Hughes", "Jerry Stackhouse", "Jerry Reynolds", "David West", "Delonte West", "Oscar Tshiebwe", "Oscar Torres"]
+    con.executemany("INSERT INTO players VALUES (?, ?)", [(str(40 + at), name) for at, name in enumerate([*names, "LeBron James", "Alvin Robertson"])])
+    assert _read(con, "larry bird vs hakeem olajuwon stats", [], "").who.players == ("Larry Bird", "Hakeem Olajuwon")
+    assert _read(con, "kobe vs jerry west", [], "").who.players == ("Kobe Bryant", "jerry west")
+    assert "oscar" not in _read(con, "lebron and oscar robertson stats", [], "").who.players
