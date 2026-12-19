@@ -206,6 +206,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** a word before a versus word that is one active player's surname is in a name's place, as the word after it now is (`subject._players_shared_in_placed`).
 - **Priority:** P1 - fluent, about half the question.
 - **Source:** ours.
+- **GitHub:** #595
 
 ## P2: misleading or incomplete
 
@@ -2120,6 +2121,7 @@ those were found.
 - **Next step:** Jeff's call (asked 2026-12-19): whether "most <stat>" over one season ranks by total.
 - **Priority:** P2 - visible unit, graded wrong against the key.
 - **Source:** ours.
+- **GitHub:** #596
 
 ### A one-season shot chart's sentence names no season: "Kawhi shot chart 2018 2019" says only "560/1129 made"
 - **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
@@ -2128,6 +2130,7 @@ those were found.
 - **Next step:** the shot chart's sayer states a single season as it states a range.
 - **Priority:** P2 - the default is not visible in the sentence.
 - **Source:** ours.
+- **GitHub:** #597
 
 ### A player on record under a later legal name is refused with the pre-1994 hedge: "ron artest vs carmelo anthony"
 - **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
@@ -2136,6 +2139,7 @@ those were found.
 - **Next step:** Jeff's call: a former legal name as an alias (neither an abbreviation nor an epithet); meanwhile the hedge is said only for a name in `NAMES_NOT_ON_RECORD` marked pre-1994.
 - **Priority:** P2 - a refusal with a false cause.
 - **Source:** ours.
+- **GitHub:** #598
 
 ## P3: refusal or gap
 
@@ -3264,6 +3268,7 @@ those were found.
 - **Next step:** `NAMES_NOT_ON_RECORD` entry, or the unknown-run rule after "and".
 - **Priority:** P3 - rare wording; fluent.
 - **Source:** ours.
+- **GitHub:** #599
 
 ### "jaren jackson per career" is refused: the full name is not in a name's place
 - **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
@@ -3272,6 +3277,7 @@ those were found.
 - **Next step:** read a run that is one player's whole name wherever it stands.
 - **Priority:** P3 - refusal.
 - **Source:** ours.
+- **GitHub:** #600
 
 ### "kobe and glen rice stats" compares two retired players in 2026, all dashes
 - **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
@@ -3280,6 +3286,7 @@ those were found.
 - **Next step:** with #591.
 - **Priority:** P3 - visible, useless.
 - **Source:** ours.
+- **GitHub:** #601
 
 ### "Kobe and jordan career shooting stats" gets the comparison's decline where "vs" gets the question back
 - **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
@@ -3288,6 +3295,7 @@ those were found.
 - **Next step:** resolve the names before the shape declines the span.
 - **Priority:** P3 - refusal, wrong order of causes.
 - **Source:** ours.
+- **GitHub:** #602
 
 ## P4: tooling, docs, low impact
 
@@ -4651,3 +4659,4 @@ those were found.
 - **Next step:** find which limit the high's list takes under a line.
 - **Priority:** P4 - cosmetic.
 - **Source:** ours.
+- **GitHub:** #603
