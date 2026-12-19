@@ -720,6 +720,17 @@ entry concluded it from the files the pull happened to read.
   pull does not call. `games.conference_game` is separately False on all
   43,504 rows checked - the per-game flag is useless regardless of the
   standings' own grouping, covered below.
+- **The endpoint** (probed 2026-12-19, Phase 8 step 0):
+  `sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/{id}`
+  holds `dateOfBirth`, `height` (inches), `weight`, `birthPlace` (city, state,
+  country), `draft` (year, round, selection, team), a `college` reference,
+  `debutYear`, `jersey` and `position` - checked on Luka Doncic and on Michael
+  Jordan (1963-02-17; 1984, round 1, pick 3). It answers this server and
+  carries no `ETag` (a `cache-control` max-age only). `jersey`, `position`,
+  `age` and `experience` are point-in-time even under
+  `seasons/{year}/athletes/{id}`: Jordan's 1995 record says 23 (he wore 45)
+  and Doncic's 2019 record says age 27. A season's draft is also its own
+  collection, `seasons/{year}/draft/rounds`, every pick.
 - **Does a refetch fix it?** A fetch of the athlete endpoint would; a refetch
   of what the pull reads today would not. Data completeness is the theme
   after the query pipeline (ROADMAP.md, Phase 8).
@@ -808,9 +819,23 @@ the table's 1988 floor and are easy to get wrong from the response alone.
   (see "The athlete gamelog ... counts All-Star games", below). It is false on
   all 30 rows of the warehouse's `teams` table and nothing on the query side
   reads it.
-- **Whether ESPN publishes honors at all through some other collection has
-  not been checked** - this records that nothing fetched holds them, not that
-  nothing exists upstream. The coach entry above is the model for that probe.
+- **ESPN publishes honors, through two collections the pull does not read**
+  (probed 2026-12-19, Phase 8 step 0). The core API's
+  `seasons/{year}/awards` lists a season's awards and
+  `seasons/{year}/awards/{id}` its winners (athlete and team references): 20
+  awards in 2024, 14 in 1996, 9 in 1980, 5 in 1960. The ids seen: MVP (33),
+  Rookie of the Year (35), Most Improved (36), Defensive Player (39), Sixth
+  Man (40), Finals MVP (43), All-NBA 1st/2nd/3rd (44-46), All-Rookie 1st/2nd
+  (47, 48), All-Defensive 1st/2nd (49, 50), All-Star MVP (53), Teammate of
+  the Year (77), the conference finals MVPs (217, 218), Clutch Player (297),
+  NBA Cup MVP and All-Tournament Team (377, 378). And
+  `site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/{id}/bio`
+  lists one player's awards with their seasons (Michael Jordan: MVP 5x, Finals
+  MVP 6x, All-NBA 1st Team 10x, ...) beside a `teamHistory` by season range.
+  **No All-Star SELECTION is among them** - only the game's MVP; the All-Star
+  game itself is on the scoreboard (2025-02-16, filed as regular season), so a
+  selection would be read from its box score, not checked. One 2024 winner
+  carries the note "Test Note": the collection is not clean.
 - **What we do about it:** the question is refused by name
   (`lexicon.ABSENT_FACTS`' `award`); ISSUES.md, "Awards and All-Star
   selections are refused by name; whether ESPN serves an honors collection
@@ -921,6 +946,64 @@ the useful half of this entry is what is wrong with it.
   template, and six corpus questions want one" (#160).
 
 ---
+
+### Transactions are published as dated sentences, from 2000
+
+- **What ESPN does** (probed 2026-12-19, Phase 8 step 0):
+  `site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?season={year}`
+  serves a CALENDAR year's transactions, paged, each a date, a team and a
+  sentence ("Acquired G Kris Dunn and Fs Rui Hachimura and Derrick Jones Jr.
+  from the L.A. Clippers in exchange for ..."). Counts: 0 for 1990, 1996,
+  1997, 1998 and 1999; 103 in 2000 (its first entries seen are late
+  December), 646 in 2004, 310 in 2011, 481 in 2025, 457 so far in 2026. The
+  core API's `transactions` collection is empty.
+- **What it is not:** structured. No athlete id, no "from" or "to" team as a
+  field: the players and the other team are words in the sentence, positions
+  abbreviated before the names.
+- **How we handle it:** nothing reads it; a stint ends at the player's next
+  team's first game (ISSUES.md #510). Phase 8's transactions step.
+
+### The injury report is today's, with no history
+
+- **What ESPN does** (probed 2026-12-19):
+  `site.web.api.espn.com/apis/site/v2/sports/basketball/nba/injuries` serves
+  each team's current injuries - a status, a date and two comments per
+  player. No parameter was found that asks for a past date.
+- **How we handle it:** nothing is fetched. Why a player sat a past game is
+  not answerable from it; a history would have to be collected from now on.
+
+### ESPN Analytics serves the fingerprint through its own API, with a category the warehouse lacks
+
+- **What the site does** (probed 2026-12-19): the page
+  `espnanalytics.com/nba-fingerprint` reads
+  `espnanalytics.com/api/fingerprint-data?league=nba&season={year}`, one
+  object per player keyed by NBA.com id, 81 fields. **Its `season` is the
+  year the season STARTS**: 2018 through 2026 answer (2026 is 2026-27, 25
+  games in), 2017 and 2027 are 404 - the same seasons the bucket holds, not
+  one more.
+- **What it holds that we do not:** a `clutch` category (offense, defense,
+  total) beside the 22 in `nba.netpoints.FINGERPRINT_CATEGORIES`; and `dob`,
+  `height` and `draftYear` per player. Whether the bucket's season file now
+  carries `clutch` too is not checked.
+- **`average_position` is already held**: a decimal position 1.0-5.0 per
+  player-season, in `net_points_player_fingerprint` (every row, 2019-2026)
+  and `net_points_player_components`; no reader uses it.
+- **Other NBA views the site routes to**, their requests not yet read:
+  `nba-net-pts` (and `-100`, `-Day`, `-WAR`), `nba-player-gamelog`,
+  `nba-daily-summary`, `nba-teams`, `nba-team-4FA` (and `-game`),
+  `nba-lineups`, `nba-box`, `nba-award-leaders`, `nba-award-calendar`.
+
+### What was looked for on 2026-12-19 and not found
+
+- **`www.espn.com` pages answer this server with an empty 202**, so a page's
+  own requests cannot be watched from here; the API hosts answer.
+- **Player efficiency rating:** not in
+  `common/v3/.../statistics/byathlete` (three categories, none Hollinger's);
+  the Hollinger pages could not be read from this server. Not established
+  either way.
+- **A jersey or a position by season:** not in the athlete record (above).
+- **Tracking figures** (defended shots, double teams): NBA.com's, not
+  ESPN's (Dean Oliver, to Jeff).
 
 ## Wrong values
 
@@ -1603,8 +1686,12 @@ measured. Count foul-outs from the box score.
   lead): from 2021 on, no postseason pairing in `real_games` has fewer than
   four games, and no game falls on the 2023 play-in dates (April 11-14, 0
   of 0); `net_points_player` holds 545 `PlayIn` rows for the same seasons.
-- **Does a refetch fix it?** Not tested; it needs the play-in's own request
-  shape if ESPN has one.
+- **Does a refetch fix it?** Yes, with a request the pull does not make
+  (probed 2026-12-19): the play-in is its own SEASON TYPE, 5 ("Play-In
+  Season", `seasons/{year}/types/5`, six events in 2025). The scoreboard
+  serves the games by date with `season.type` 5 (2025-04-15: ATL @ ORL
+  `401766458`, MEM @ GS `401766459`; 2021-05-18: CHA @ IND, WSH @ BOS), each
+  with a note naming the seeds. The pull asks for types 2 and 3 only.
 - **How we handle it:** nothing - a play-in game is in no answer. Tracked in
   ISSUES.md ("Play-in games are in no answer").
 
