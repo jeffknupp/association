@@ -81,7 +81,11 @@ def _read(question: str, shape: PointShape | None = PLAYER_LINE, **context: Any)
         ("kobe playoff stats from 02-03 to 06-07", Span(season_type=3, since=2003, until=2007)),
         ("games between 2020 and 2024", Span(season_type=2, since=2020, until=2024)),
         ("sga 20+ point games 2024-2026", Span(season_type=2, since=2024, until=2026)),
-        ("knicks record by month 2024 2025", Span(season_type=2, since=2024, until=2025)),
+        # Two adjacent bare years are ONE season, the one ending in the second (Jeff, 2026-12-19, #507), as
+        # "2023-2024" is; joined by "and" or "to" they stay the range.
+        ("knicks record by month 2024 2025", Span(season=2025, season_type=2)),
+        ("nba most steals player 2023 2024", Span(season=2024, season_type=2)),
+        ("nba most steals 2023 and 2024", Span(season_type=2, since=2023, until=2024)),
         # Two bare years joined by "to"/"through", or two adjacent ones by "and" (#345, #289), are the
         # range between them, not the current season.
         ("most three pointers from 2002 to 2004", Span(season_type=2, since=2002, until=2004)),

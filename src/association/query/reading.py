@@ -1662,7 +1662,7 @@ class LeftOut:
     names: tuple[str, ...] = ()
 
 
-AlternativeKind = Literal["span", "latest", "season_type", "round", "last_season"]
+AlternativeKind = Literal["span", "latest", "season_type", "round", "last_season", "seasons"]
 """Which default the words left open an :class:`Alternative` reads the
 other way (decision D23, D25): each kind one ambiguous slot, changed alone.
 
@@ -1675,7 +1675,10 @@ other way (decision D23, D25): each kind one ambiguous slot, changed alone.
 - ``round``: a round or a game of a series named with no season, the
   current season's read (his career instead: ISSUES.md #519);
 - ``last_season``: "last season" in the off-season, the season before the
-  one just finished read (the season just finished instead).
+  one just finished read (the season just finished instead);
+- ``seasons``: two adjacent bare years ("2023 2024"), the one season ending
+  in the second read (both seasons instead, "2023 and 2024": ISSUES.md
+  #507).
 
 A kind is added with the detection its class needs, never as a free value.
 

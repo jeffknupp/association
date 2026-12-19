@@ -853,7 +853,7 @@ season's leaders.
 SEASON_SPAN = re.compile(
     r"\b(?P<start>(?:19|20)\d{2})\s*[-/]\s*(?P<end>(?:19|20)?\d{2})\b"
     r"|(?<![\d/.:-])\b(?P<short_start>\d{2})(?P<separator>[-/])(?P<short_end>\d{2})\b(?![-/:%]|\.\d)"
-    r"|\b(?P<spaced_start>(?:19|20)\d{2})[ \t]+(?P<spaced_end>\d{2})\b"
+    r"|\b(?P<spaced_start>(?:19|20)\d{2})[ \t]+(?P<spaced_end>(?:(?:19|20)(?=\d{2}\b))?\d{2})\b"
     r"(?![-/:%+]|\.\d|\s*(?:\+|or\b|pts?\b|points?\b|games?\b|rebounds?\b|rebs?\b|assists?\b|asts?\b|threes?\b|3s\b|steals?\b|blocks?\b|minutes?\b|mins?\b|wins?\b|fga\b|fgm\b))",
     re.IGNORECASE,
 )
@@ -1103,15 +1103,12 @@ RANGE_SHORT_YEARS = re.compile(
 # since=2023/until=2024 would overwrite a right answer with a wrong one.
 # "2024-2026" is Jeff's own yardstick wording ("how many 20+ point games did
 # SGA have 2024-2026?"); "2015-18" and "00-02" are ranges too (#261).
-# "knicks record by month 2024 2025": two bare, ADJACENT season numbers with
-# nothing joining them - only when the second is exactly one more than the
-# first, so this reads as a range and not two unrelated years mentioned in
-# passing.
-RANGE_BARE_YEARS = re.compile(r"\b((?:19|20)\d\d)\s+((?:19|20)\d\d)\b")
-"""Two bare years with nothing between them.
-
-.. versionadded:: 6.0.0
-"""
+# Two bare, ADJACENT years with nothing joining them ("nba most steals player
+# 2023 2024", "knicks record by month 2024 2025") are ONE season, the one
+# ending in the second year, as "2023-2024" is (Jeff, 2026-12-19, ISSUES.md
+# #507: a default, the asker's intent unknowable; the heading says the
+# season) - read by ``SEASON_SPAN``'s spaced form. Joined ("2023 and 2024",
+# "2023 to 2024") they are the range, as before (#289).
 # "from 2002 to 2004", "2009 through 2023": two bare years joined by "to" or
 # "through" are the closed range between them, both ends season numbers - the
 # reading "between 2013 and 2018" and "2013-2018" already get. Without it
@@ -2263,9 +2260,11 @@ def _season_spans_years(match: re.Match[str]) -> tuple[int, int, bool] | None:
     whether it is a range, or None where a short pair is neither a season
     nor a range (:func:`season_spans`)."""
     if match.group("spaced_start") is not None:
-        # A year and the next one's last two digits, and nothing else.
-        first = int(match.group("spaced_start"))
-        return (first, first + 1, False) if (int(match.group("spaced_end")) - first) % 100 == 1 else None
+        # A year and the next one, by its last two digits ("2023 24") or
+        # written out ("2023 2024", ISSUES.md #507), and nothing else.
+        first, end = int(match.group("spaced_start")), match.group("spaced_end")
+        follows = int(end) == first + 1 if len(end) == 4 else (int(end) - first) % 100 == 1
+        return (first, first + 1, False) if follows else None
     if match.group("start") is not None:
         first, end = int(match.group("start")), match.group("end")
         if len(end) == 4:

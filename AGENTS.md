@@ -788,13 +788,15 @@ classes). Where the words left a default open - D13's career or the
 current season with no season named (`span`, and `latest` for one
 player's figure against an opponent), a round or a game of a series read
 in the current season (`round`), "last season" read as the one before in
-the off-season (`last_season`, `nba.season.off_season`), the regular
+the off-season (`last_season`, `nba.season.off_season`), two adjacent
+bare years read as the one season ending in the second (`seasons`, "nba
+most steals 2023 2024" as 2023-24, Jeff's ruling on ISSUES.md #507), the regular
 season read alone with no season type named (`season_type`) - the parser
 writes each other reading as the asker's own words with it stated
 (`Reading.alternatives`, a `reading.Alternative(kind, span, question)`,
 the span the alternative reads: "... in 2026", "... over his career",
 "... of all time", "... in his last game", "... 2025-26 season", "...
-including the playoffs"). Each ambiguous slot is its own alternative
+2023 and 2024", "... including the playoffs"). Each ambiguous slot is its own alternative
 changing that slot alone, never a product of two. The answering loop
 reads each wording again with the question's own names and stat and
 offers it (`Answer.alternatives`, the page's buttons, the CLI's "Also:"

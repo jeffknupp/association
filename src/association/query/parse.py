@@ -1402,7 +1402,7 @@ def _reading_alternatives(index: names.NameIndex, question: str, reading: Readin
         # offered three, all one player's figure against an opponent).
         return spans, ()
     season_type, guarded = _reading_alternatives_of_season_type(question, reading)
-    return (*spans, *_reading_alternatives_of_last_season(index, question, reading), *season_type), guarded
+    return (*spans, *_reading_alternatives_of_last_season(index, question, reading), *_reading_alternatives_of_adjacent_years(question, reading), *season_type), guarded
 
 
 def _reading_alternatives_of_span(index: names.NameIndex, question: str, reading: Reading) -> tuple[Alternative, ...]:
@@ -1457,6 +1457,25 @@ def _reading_alternatives_of_last_season(index: names.NameIndex, question: str, 
         return ()
     worded = f"{question[: previous.start()]}{season_label(season)} season{question[previous.end() :]}"
     return (Alternative(kind="last_season", span=replace(reading.span, season=season), question=worded),)
+
+
+def _reading_alternatives_of_adjacent_years(question: str, reading: Reading) -> tuple[Alternative, ...]:
+    """The two seasons, where two adjacent bare years ("nba most steals
+    player 2023 2024") were read as the one season ending in the second
+    (Jeff, 2026-12-19, ISSUES.md #507: a default, the asker's intent
+    unknowable): the words with the years joined by "and", which the span
+    tagger reads as the range of both (D25's class of a default the words
+    left open)."""
+    span = reading.span
+    if span.season is None or span.since is not None or span.until is not None or span.career:
+        return ()
+    for each in lexicon.season_spans(question):
+        years = question[each.start : each.end].split()
+        if each.is_range or each.season != span.season or len(years) != 2 or not all(len(year) == 4 and year.isdigit() for year in years):
+            continue
+        worded = f"{question[: each.start]}{years[0]} and {years[1]}{question[each.end :]}"
+        return (Alternative(kind="seasons", span=replace(span, season=None, since=each.first, until=each.season), question=worded),)
+    return ()
 
 
 def _reading_alternatives_of_season_type(question: str, reading: Reading) -> tuple[tuple[Alternative, ...], tuple[Claim, ...]]:

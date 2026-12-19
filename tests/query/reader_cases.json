@@ -20492,12 +20492,12 @@
     "beside": []
    },
    "span": {
-    "season": null,
+    "season": 2025,
     "season_type": 2,
     "both": false,
     "career": false,
-    "since": 2024,
-    "until": 2025
+    "since": null,
+    "until": null
    },
    "split": "month",
    "period": null,
@@ -20521,7 +20521,7 @@
     "own_team": null,
     "companions": [],
     "invented": [],
-    "named_season": null,
+    "named_season": 2025,
     "asked": {
      "relation": "team_games",
      "shape": "scalar",
@@ -20580,14 +20580,26 @@
    "point_verdict": "read",
    "alternatives": [
     {
-     "kind": "season_type",
+     "kind": "seasons",
      "span": {
       "season": null,
       "season_type": 2,
-      "both": true,
+      "both": false,
       "career": false,
       "since": 2024,
       "until": 2025
+     },
+     "question": "knicks record by month 2024 and 2025"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2025,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
      },
      "question": "knicks record by month 2024 2025 including the playoffs"
     }
@@ -107065,6 +107077,451 @@
      }
     }
    }
+  }
+ },
+ {
+  "name": "two_adjacent_bare_years_are_one_season",
+  "why": "ISSUES.md #507 (Jeff, 2026-12-19): two adjacent bare years with nothing joining them are ONE season, the one ending in the second (2023-24), as \"2023-2024\" is - a default, offered with the two seasons joined by \"and\".",
+  "question": "nba most blocks 2023 2024",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "blocks",
+    "as_typed": "blocks",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "blocks",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "seasons",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": 2023,
+      "until": 2024
+     },
+     "question": "nba most blocks 2023 and 2024"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "nba most blocks 2023 2024 including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_adjacent_bare_years_are_one_season#2",
+  "why": "ISSUES.md #507 (Jeff, 2026-12-19): two adjacent bare years with nothing joining them are ONE season, the one ending in the second (2023-24), as \"2023-2024\" is - a default, offered with the two seasons joined by \"and\".",
+  "question": "nba most steals 2023 2024",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "steals",
+    "as_typed": "steals",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "seasons",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": 2023,
+      "until": 2024
+     },
+     "question": "nba most steals 2023 and 2024"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "nba most steals 2023 2024 including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "two_adjacent_bare_years_are_one_season#3",
+  "why": "ISSUES.md #507 (Jeff, 2026-12-19): two adjacent bare years with nothing joining them are ONE season, the one ending in the second (2023-24), as \"2023-2024\" is - a default, offered with the two seasons joined by \"and\".",
+  "question": "nba most steals player 2023 2024",
+  "names": [],
+  "stat": "",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "steals",
+    "as_typed": "steals",
+    "how": null,
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most",
+    "player"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "seasons",
+     "span": {
+      "season": null,
+      "season_type": 2,
+      "both": false,
+      "career": false,
+      "since": 2023,
+      "until": 2024
+     },
+     "question": "nba most steals player 2023 and 2024"
+    },
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "nba most steals player 2023 2024 including the playoffs"
+    }
+   ]
   }
  }
 ]
