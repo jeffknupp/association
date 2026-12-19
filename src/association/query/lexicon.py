@@ -4990,6 +4990,22 @@ narrowing and no date defaulted past.
 .. versionadded:: 6.0.0
 """
 
+MEANING_COMPARISON_AFTER: frozenset[str] = frozenset({"fewer", "less", "under", "below", "lower", "worse"})
+"""The words after "or" that keep a line at or under its number ("10 point
+games or fewer"): unread, a line read beside them would be answered at or
+over its number, the opposite count (``unread_comparison``, ISSUES.md
+#580). Not the words of a floor ("or more", "or better"): unread, the line
+beside them is read at or over its number, as they say.
+
+.. versionadded:: 7.0.0
+"""
+MEANING_COMPARISON_LEADS: frozenset[str] = frozenset({"maximum", "max"})
+"""The words before a number (or its "of") that keep a line at or under it
+("maximum 5 points", "max of 2"; ``unread_comparison``) - not "minimum",
+whose line read at or over its number is what it says.
+
+.. versionadded:: 7.0.0
+"""
 MEANING_SLASHED_DAY = re.compile(r"\d{1,2}/\d{1,2}(?:/\d{2,4})?")
 """A day written with slashes ("1/26", "1/26/20"), matched whole against one
 unread word.

@@ -1928,7 +1928,7 @@ def _denied_companion(roles: tuple[Companion, ...], predicate: str, before: str)
     return named[0] if named else next(c.player for c in roles if c.predicate == predicate)
 
 
-_DEFAULTED_ORDER: tuple[str, ...] = ("number", "stat", "window", "date")
+_DEFAULTED_ORDER: tuple[str, ...] = ("number", "stat", "window", "date", "comparison")
 """The classes of a word the reading defaulted past, in the order one is
 said where a question holds more than one: a number first (the sharpest
 loss - "last 5 games" read as the season), then a stat, a window word, a
@@ -1945,7 +1945,9 @@ def _reading_from_route_defaulted(tokens: tuple[lexicon.Token, ...], reading: Re
     other than the one the reading took (``unread_stat``); a window word
     where the window read no count and no end (``unread_window``); a month,
     or a slashed day after a word that leads a date, where the cuts hold no
-    calendar narrowing and no date (``unread_date``). One cause, the first
+    calendar narrowing and no date (``unread_date``); a word that keeps a
+    line at or under its number, after "or" or before a number, where no
+    line read it (``unread_comparison``). One cause, the first
     class by :data:`_DEFAULTED_ORDER`, its facts the words of every class
     found, and a claim over each such word, since the refusal reads them.
     A word that restates the shape ("record", "stats", "most") is in no
@@ -2010,6 +2012,9 @@ class _DefaultedContext:
     values: frozenset[str]
     window: Window
     cuts: Cuts
+    #: The words of every line the reading holds ("or fewer" of "125 or
+    #: fewer points"): a comparison word among them was read with its line.
+    line_words: frozenset[str]
     #: What the point is read as: the stat class applies on a shape that
     #: reads ONE stat (a ranking, a count, a single game's high), never on a
     #: log or a line, which show the whole line ("luka doncic points rebounds
@@ -2036,7 +2041,8 @@ class _DefaultedContext:
             # "4th quarter stats 4th quarter": the second names the period read.
             values |= {str(reading.period.number), *lexicon.ordinal_forms(reading.period.number)}
         shape = reading.read_as if reading.has_point else reading.asked
-        return cls(key, read_words, years, frozenset(values), reading.window, reading.cuts, shape)
+        line_words = lexicon.letter_words(" ".join(line.as_typed for line in reading.lines))
+        return cls(key, read_words, years, frozenset(values), reading.window, reading.cuts, line_words, shape)
 
 
 def _defaulted_class(lower: str, before: str, after: str, context: _DefaultedContext, names_read: dict[str, str]) -> str | None:
@@ -2061,11 +2067,31 @@ def _defaulted_class(lower: str, before: str, after: str, context: _DefaultedCon
         return "number" if _defaulted_number(lower, before, context) else None
     if named is None and lexicon.MEANING_GLUED_DIGITS.fullmatch(lower) and not lexicon.MEANING_SEASON_FORM.fullmatch(lower) and lower.strip("'") not in context.years:
         return "number"
+    return _defaulted_beside(lower, before, after, context)
+
+
+def _defaulted_beside(lower: str, before: str, after: str, context: _DefaultedContext) -> str | None:
+    """The classes an unread word falls in by the words beside it: a window
+    word beside a stretch, a month or a day, a word that says which way a
+    line faces."""
     if lower in lexicon.MEANING_WINDOW_WORDS and context.window.count is None and context.window.order is None and _beside_a_stretch(after):
         return "window"
     if _defaulted_date(lower, before, after, context):
         return "date"
+    if lower not in context.line_words and _defaulted_comparison(lower, before, after):
+        return "comparison"
     return None
+
+
+def _defaulted_comparison(lower: str, before: str, after: str) -> bool:
+    """Whether an unread word keeps a line at or under its number: after
+    "or" ("10 point games or fewer") or a lead before a number ("maximum 5
+    points", "max of 2") - where the reading read no line facing it, a line
+    it read would be answered at or over its number, the opposite count
+    (ISSUES.md #580)."""
+    if before == "or" and lower in lexicon.MEANING_COMPARISON_AFTER:
+        return True
+    return lower in lexicon.MEANING_COMPARISON_LEADS and (after == "of" or bool(lexicon.MEANING_NUMBER.fullmatch(after)))
 
 
 def _reads_no_result(context: _DefaultedContext) -> bool:

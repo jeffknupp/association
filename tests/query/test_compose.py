@@ -2564,6 +2564,7 @@ _CAUSE_EXAMPLES: dict[str, dict[str, Any]] = {
     "unread_stat": {"shape": PLAYER_RANKING, "words": ("3pm",), "classes": {"stat": ("3pm",)}, "names": "3-pointers made", "read": "field goal percentage"},
     "unread_window": {"shape": PLAYER_LINE, "words": ("last",), "classes": {"window": ("last",)}},
     "unread_date": {"shape": PLAYER_LINE, "words": ("november",), "classes": {"date": ("november",)}},
+    "unread_comparison": {"shape": GAMES_COUNTED, "words": ("fewer",), "classes": {"comparison": ("fewer",)}},
     "denied_role": {"player": "Joel Embiid", "words": "when embiid doesn't start", "role": "start", "shape": PLAYER_LOG},
     "playoff_round": {"shape": PLAYER_LOG, "round": "finals"},
     "non_calendar_situation": {"shape": PLAYER_LINE, "situation": "18 year old", "reads_as": "age"},

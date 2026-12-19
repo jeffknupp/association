@@ -957,7 +957,8 @@ by its `PointShape` key. The populations record the typed Reading
     read at or over its number by every reader but the team's record
     (`lines.keyed_at_least`, which refuses one facing any other way as
     `keyed_line_compared`; a run under a ceiling on its own stat is refused
-    the same, `point._streak_ceiling_refused`; ISSUES.md #410, #580).
+    the same, `point._streak_ceiling_refused`), and a ceiling word no line
+    read is `unread_comparison`, refused by name (ISSUES.md #410, #580).
     `read_period_line` runs before the grammar and BLANKS its words to
     spaces, so later claims keep their offsets. Lines are read from the
     WHOLE question, a companion's phrase included, and built from the
@@ -1240,7 +1241,7 @@ ollama, and it narrows a relation only through the shared steps.
   point reader refuses (a ranking by a stat nothing ranks, a shape over a
   line missing its stat, its number or its subject, a matchup without two
   players, ...), the Reading carries a `reading.Cause` - a kind from the
-  closed `CAUSES` (69 kinds) and plain facts - and the planner says it
+  closed `CAUSES` (70 kinds) and plain facts - and the planner says it
   (`compose.plan.refusal_result`): the reader builds no sentence, and a new
   cause is an entry in `CAUSES` and a phrase in the sayer. It is raised as
   `reading.PointRefused`, a kind of `Unsupported`, so a shared helper the
@@ -1268,7 +1269,8 @@ ollama, and it narrows a relation only through the shared steps.
   quarter's stat nothing rebuilds, ...) only where the answer side
   declined, so a question the compiler answers is answered; and
   `Reading.defaulted` - a word carrying a meaning the reading defaulted
-  past: `unread_number`, `unread_stat`, `unread_window`, `unread_date`, by
+  past: `unread_number`, `unread_stat`, `unread_window`, `unread_date`,
+  `unread_comparison`, by
   the lexicon's `MEANING_*` classes, read in the parser's last step
   (`parse._reading_from_route_defaulted`), claiming its words - only where
   the planning produced a query, so a question that would be answered

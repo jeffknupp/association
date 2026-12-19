@@ -1433,6 +1433,7 @@ CAUSES: frozenset[str] = frozenset(
         "unread_stat",
         "unread_window",
         "unread_date",
+        "unread_comparison",
         # A team-season reader's declines, said by the
         # planner as the shapes' own are (ShapeDeclined).
         "no_team_metric",
@@ -2315,7 +2316,9 @@ class Reading(Filtered):
     #: (``unread_number``), an unread stat word naming a measure other than
     #: the one read (``unread_stat``), an unread window word where no window
     #: was read (``unread_window``), an unread month or slashed day where no
-    #: calendar narrowing was (``unread_date``) - one :class:`Cause`, the
+    #: calendar narrowing was (``unread_date``), an unread word that keeps
+    #: a line at or under its number where no line read it
+    #: (``unread_comparison``) - one :class:`Cause`, the
     #: first class by that order, its facts the words by class and what was
     #: read instead. Read by the parser's last step after the unread words
     #: are known (``parse._reading_from_route_defaulted``), which then claims

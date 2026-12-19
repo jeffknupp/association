@@ -5402,6 +5402,13 @@ def _say_unread_window(facts: Mapping[str, Any]) -> str:
     return f'{words} asks for a stretch of games this reading did not count - say how many ("{first} 5 games") or which one ("{first} game").'
 
 
+def _say_unread_comparison(facts: Mapping[str, Any]) -> str:
+    """A word that keeps a line at or under its number ("or fewer",
+    "maximum") where no line was read facing it."""
+    words = _unread_words(facts)
+    return f'{words} keeps a line at or under its number, and this reading did not read it with the line - say it before the number ("10 or fewer points", "at most 10 points").'
+
+
 def _say_unread_date(facts: Mapping[str, Any]) -> str:
     """A month or a slashed day where no calendar narrowing was read."""
     words = _unread_words(facts)
@@ -5472,6 +5479,7 @@ _WORDS_PHRASES: dict[str, Callable[[Mapping[str, Any]], str]] = {
     "unread_stat": _say_unread_stat,
     "unread_window": _say_unread_window,
     "unread_date": _say_unread_date,
+    "unread_comparison": _say_unread_comparison,
     "opponent_not_read": lambda facts: (
         f"'{facts['words']}' after the versus word names no team or player on record, so the games against it cannot be picked out - spell the team or the player as the warehouse has them."
     ),

@@ -1374,6 +1374,9 @@ def test_game_score_is_ranked_by_game_score_not_by_points(con: duckdb.DuckDBPyCo
         ("tyler herro (last week)", ["Tyler Herro"], "points", "unread_window", ("last",)),
         ("Tyrese maxey last first quarter game stats", ["Tyrese Maxey"], "points", "unread_window", ("last",)),
         ("curry stats november", ["Stephen Curry"], "points", "unread_date", ("november",)),
+        # A word that keeps a line at or under its number, standing where no line reads it, is never answered as
+        # the line at or over its number (ISSUES.md #580).
+        ("stephen curry 10 point games or fewer", ["Stephen Curry"], "points", "unread_comparison", ("fewer",)),
         # A second stat on a line or a history that says one stat, where its whole line does not show both (#454).
         ("lebron points and true shooting this season", ["LeBron James"], "", "unread_stat", ("points",)),
         ("lebron steals and blocks by season", ["LeBron James"], "steals", "unread_stat", ("blocks",)),
