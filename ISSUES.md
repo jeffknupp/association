@@ -53,6 +53,7 @@ before that commit needs re-checking against the current warehouse.
 - **Next step:** on a high, a pair beside a measure the words name narrows the games rather than keying the shape; decide what a keyed line means on a high, or refuse it by `keyed_line_compared`'s neighbor.
 - **Priority:** P1 - fluent, a different stat.
 - **Source:** ours.
+- **GitHub:** #592
 
 ### A second player named by a word that is also a given name is dropped: "kobe vs jordan" answers Kobe alone
 - **Found:** 2026-12-18, lane `p7-shared-name` (Phase 7's close), measured on the feed at its tip `6888973b`, frozen warehouse.
@@ -2149,6 +2150,7 @@ those were found.
 - **Next step:** `LinesNamed.below` names the count's key as a pair does.
 - **Priority:** P3.
 - **Source:** ours.
+- **GitHub:** #593
 
 ### A run under a ceiling is refused, and a run narrowed by another stat's line is unmeasured
 - **Found:** 2026-12-18, lane `p7-line-comparison` (Phase 7's close), probed through the agent on its tip `3542b363`, frozen warehouse.
@@ -2157,6 +2159,7 @@ those were found.
 - **Next step:** the run's predicate compares by the line's `op` with a phrase in `say_streak`; measure the narrowed run against SQL.
 - **Priority:** P3.
 - **Source:** ours.
+- **GitHub:** #594
 
 ### A second window on one question is dropped with nothing said: "luka points last 5 games and last 10 games" reads the last 5
 - **Found:** 2026-12-18, the Phase 7 review (`~/association-research/reviews/phase7-2026-12-18/REVIEW.md`), finding 11.
