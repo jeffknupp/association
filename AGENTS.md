@@ -647,7 +647,11 @@ for what follows, the third the one first got wrong:
   exact (`Subject.supported`) or reports it for the by-name refusal. A
   full name the warehouse holds no row of, one word of which is a whole
   word of one player on record ("kareem abdul jabbar" and Kareem Rush), is
-  read whole first (`lexicon.NAMES_NOT_ON_RECORD`), so no namesake answers.
+  read whole first (`lexicon.NAMES_NOT_ON_RECORD`, each entry checked
+  against the frozen warehouse), so no namesake answers; elsewhere, two
+  words standing in a name's place that are words of players' names and
+  nobody's name in their order ("kobe vs jerry west") are kept as typed and
+  refused by that name (`subject._players_shared_in_unknown`).
   A name two or more players share - a surname of each ("wiggins"), or a
   run of their names' words in order that is none of them's whole name
   ("porter jr") - that

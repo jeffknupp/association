@@ -1542,7 +1542,7 @@ def test_a_players_ranking_with_no_measure_read_is_refused_naming_the_stat(con: 
 
 @pytest.mark.parametrize(
     "question",
-    ["chrry vs rockets", "Kumminga logs vs wizards", "What position did Larry Bird play?", "11/29/24 Al Horford", "Lyngby bk total corners last 5 games average"],
+    ["chrry vs rockets", "Kumminga logs vs wizards", "11/29/24 Al Horford", "Lyngby bk total corners last 5 games average"],
 )
 def test_a_question_naming_nobody_read_and_no_ranking_is_refused_by_who_it_is_about(con: duckdb.DuckDBPyConnection, question: str) -> None:
     """#448: with nobody read and no ranking word, the league's ranking is
@@ -1989,3 +1989,17 @@ def test_a_given_name_in_a_names_place_is_a_name_kept_as_typed(con: duckdb.DuckD
     assert _read(con, "michael jordan vs kobe", [], "").who.players == ("Michael Jordan", "Kobe Bryant")
     assert _read(con, "jordan clarkson stats", [], "").who.players == ("Jordan Clarkson",)
     assert "jordan" not in _read(con, "kobe stats for jordan fans", [], "").who.players
+
+
+def test_a_name_not_on_record_beside_one_who_is_is_kept_and_never_half_read(con: duckdb.DuckDBPyConnection) -> None:
+    """A full name the warehouse holds no row of is read whole
+    (``lexicon.NAMES_NOT_ON_RECORD``: "larry bird vs hakeem stats" answered
+    Hakeem alone), and two words where only a name stands that name nobody
+    are kept as typed, so the answer refuses by that name ("kobe vs jerry
+    west"; ISSUES.md #589) - never a given name alone ("lebron and oscar
+    robertson" is no Oscar Tshiebwe)."""
+    names = ["Kobe Bryant", "Hakeem Olajuwon", "Jabari Bird", "Larry Nance", "Larry Hughes", "Jerry Stackhouse", "Jerry Reynolds", "David West", "Delonte West", "Oscar Tshiebwe", "Oscar Torres"]
+    con.executemany("INSERT INTO players VALUES (?, ?)", [(str(40 + at), name) for at, name in enumerate([*names, "LeBron James", "Alvin Robertson"])])
+    assert _read(con, "larry bird vs hakeem olajuwon stats", [], "").who.players == ("Larry Bird", "Hakeem Olajuwon")
+    assert _read(con, "kobe vs jerry west", [], "").who.players == ("Kobe Bryant", "jerry west")
+    assert "oscar" not in _read(con, "lebron and oscar robertson stats", [], "").who.players

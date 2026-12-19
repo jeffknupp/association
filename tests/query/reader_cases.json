@@ -54657,7 +54657,7 @@
      "field": "kind",
      "before": null,
      "after": "pair",
-     "reason": "question names players ['Magic Johnson', 'Jabari Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
+     "reason": "question names players ['Magic Johnson', 'Larry Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
     },
     {
      "stage": "subject",
@@ -55146,7 +55146,7 @@
      "field": "kind",
      "before": null,
      "after": "pair",
-     "reason": "question names players ['Magic Johnson', 'Jabari Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
+     "reason": "question names players ['Magic Johnson', 'Larry Bird']; model players the question supports ['Larry Bird', 'Magic Johnson']"
     },
     {
      "stage": "subject",
@@ -82076,19 +82076,21 @@
  },
  {
   "name": "issue_346_a_surname_back_off_names_nobody",
-  "why": "ISSUES.md #346: \"larry bird\" is no near spelling of one player, and \"bird\" alone (Jabari Bird) is an ordinary word: nobody is read.",
+  "why": "ISSUES.md #346, #589: \"larry bird\" is no player on record (lexicon.NAMES_NOT_ON_RECORD): read whole as typed, so the answer refuses by his name - never Jabari Bird by \"bird\", never a Larry by \"larry\".",
   "question": "larry bird career points",
   "names": [],
   "stat": "",
   "expected": {
    "asked": {
     "relation": "player_seasons",
-    "shape": "ranking",
-    "by": "player"
+    "shape": "scalar",
+    "by": "line"
    },
    "who": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Larry Bird"
+    ],
     "teams": [],
     "position": null
    },
@@ -82134,13 +82136,12 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "larry",
-    "bird"
-   ],
+   "unread": [],
    "subject": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Larry Bird"
+    ],
     "teams": [],
     "position": null,
     "opponent": null,
@@ -82150,8 +82151,8 @@
     "named_season": null,
     "asked": {
      "relation": "player_seasons",
-     "shape": "ranking",
-     "by": "player"
+     "shape": "scalar",
+     "by": "line"
     },
     "conditions": [],
     "filler": []
@@ -82162,15 +82163,24 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "everyone",
-     "reason": ""
+     "after": "player",
+     "reason": "question names players ['Larry Bird']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Larry Bird"
+     ],
+     "reason": "from the question's own words"
     }
    ],
    "point": {
-    "relation": "everyone",
+    "relation": "player",
     "on": "player_seasons",
-    "shape": "ranking",
-    "by": "player",
+    "shape": "scalar",
+    "by": "line",
     "measures": [
      {
       "key": "points",
@@ -82185,12 +82195,12 @@
       "beside": []
      }
     ],
-    "group": "player",
+    "group": "none",
     "predicates": [],
-    "order": "measure",
+    "order": "date",
     "direction": "desc",
-    "limit": 10,
-    "minimum_games": 20,
+    "limit": null,
+    "minimum_games": null,
     "available": null,
     "subject_span": null
    },
@@ -99040,19 +99050,21 @@
  },
  {
   "name": "a_shared_surname_with_another_name_reads_nobody",
-  "why": "ISSUES.md #540: \"billy\" is a given name none of the Cunninghams on record has, so \"cunningham\" is no shared surname to read (Billy Cunningham is not on record).",
+  "why": "ISSUES.md #540, #589: Billy Cunningham is not on record (lexicon.NAMES_NOT_ON_RECORD): read whole as typed, so the answer refuses by his name - never the league's team records it answered with him read as nobody.",
   "question": "Billy Cunningham win% per season for games played",
   "names": [],
   "stat": "",
   "expected": {
    "asked": {
-    "relation": "team_seasons",
-    "shape": "ranking",
-    "by": "team"
+    "relation": "player_games",
+    "shape": "split",
+    "by": "splits"
    },
    "who": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Billy Cunningham"
+    ],
     "teams": [],
     "position": null
    },
@@ -99068,18 +99080,7 @@
    },
    "companions": [],
    "lines": [],
-   "measure": {
-    "key": "record",
-    "as_typed": "win%",
-    "how": null,
-    "unit": null,
-    "whose": "own",
-    "side": null,
-    "shot_value": null,
-    "category": null,
-    "won": null,
-    "beside": []
-   },
+   "measure": null,
    "span": {
     "season": null,
     "season_type": 2,
@@ -99099,15 +99100,16 @@
    },
    "minimum": null,
    "unread": [
-    "cunningham",
     "per",
     "season",
     "games",
     "played"
    ],
    "subject": {
-    "kind": "everyone",
-    "players": [],
+    "kind": "player",
+    "players": [
+     "Billy Cunningham"
+    ],
     "teams": [],
     "position": null,
     "opponent": null,
@@ -99116,9 +99118,9 @@
     "invented": [],
     "named_season": null,
     "asked": {
-     "relation": "team_seasons",
-     "shape": "ranking",
-     "by": "team"
+     "relation": "player_games",
+     "shape": "split",
+     "by": "splits"
     },
     "conditions": [],
     "filler": []
@@ -99129,23 +99131,143 @@
      "stage": "subject",
      "field": "kind",
      "before": null,
-     "after": "everyone",
-     "reason": ""
+     "after": "player",
+     "reason": "question names players ['Billy Cunningham']"
+    },
+    {
+     "stage": "subject",
+     "field": "players",
+     "before": null,
+     "after": [
+      "Billy Cunningham"
+     ],
+     "reason": "from the question's own words"
     }
    ],
    "point": {
-    "relation": "team_seasons",
-    "on": "team_seasons",
-    "shape": "ranking",
-    "by": "team",
-    "measures": [],
-    "group": "none",
+    "relation": "player",
+    "on": "player_games",
+    "shape": "split",
+    "by": "splits",
+    "measures": [
+     {
+      "key": "minutes",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "rebounds",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "assists",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "blocks",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "turnovers",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "threePointFieldGoalsMade",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     },
+     {
+      "key": "fieldGoalPct",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "venue",
     "predicates": [],
     "order": "date",
     "direction": "desc",
     "limit": null,
     "minimum_games": null,
-    "available": null,
+    "available": {
+     "table": "player_box_stats"
+    },
     "subject_span": null
    },
    "point_verdict": "read",
@@ -99160,7 +99282,7 @@
       "since": null,
       "until": null
      },
-     "question": "Billy Cunningham win% per season for games played of all time"
+     "question": "Billy Cunningham win% per season for games played over his career"
     },
     {
      "kind": "season_type",

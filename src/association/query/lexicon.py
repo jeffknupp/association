@@ -4525,6 +4525,19 @@ def whole_phrases(phrases: list[str] | tuple[str, ...], *, possessive: bool = Fa
 NAMES_NOT_ON_RECORD: dict[str, str] = {
     "kareem abdul jabbar": "Kareem Abdul-Jabbar",
     "kareem abduljabbar": "Kareem Abdul-Jabbar",
+    # The feed's (ISSUES.md #589), each checked against the frozen
+    # warehouse's ``players`` (no row of the name): "larry bird vs hakeem
+    # stats" answered Hakeem alone, "bird" being Jabari Bird's and "larry"
+    # ten players' words.
+    "larry bird": "Larry Bird",
+    "bill russell": "Bill Russell",
+    "maurice stokes": "Maurice Stokes",
+    "dave cowens": "Dave Cowens",
+    "billy cunningham": "Billy Cunningham",
+    # On record under his later name, Metta World Peace: a former name is
+    # no abbreviation or short form (the nickname table's rule), so it is
+    # refused by the name as typed rather than read as somebody else.
+    "ron artest": "Ron Artest",
 }
 """Full names of players the warehouse holds no row of whose one word
 would read a namesake on record, by spelling: the name each is read as.
