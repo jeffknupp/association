@@ -1394,6 +1394,10 @@ CAUSES: frozenset[str] = frozenset(
         "threshold_counts_every_game",
         "line_names_no_stat",
         "line_on_a_percentage",
+        # A line a shape is keyed on that faces another way than at or over
+        # its number, which every reader but the team's record compares
+        # ">=" (ISSUES.md #410).
+        "keyed_line_compared",
         "season_line_unread",
         "seasons_counted",
         "needs_line",
@@ -1429,6 +1433,7 @@ CAUSES: frozenset[str] = frozenset(
         "unread_stat",
         "unread_window",
         "unread_date",
+        "unread_comparison",
         # A team-season reader's declines, said by the
         # planner as the shapes' own are (ShapeDeclined).
         "no_team_metric",
@@ -1499,7 +1504,9 @@ missing thing, never only the slot"):
   ``threshold``), a below/above phrase naming no stat
   (``line_names_no_stat``: ``phrase``, ``side``), or one on a percentage,
   which no game's box score holds (``line_on_a_percentage``: ``phrase``,
-  ``side``, ISSUES.md #371);
+  ``side``, ISSUES.md #371), or a line the shape is keyed on facing another
+  way than at or over its number, which its reader compares ``>=``
+  (``keyed_line_compared``: ``phrase``, ``side``, ISSUES.md #410);
 - a ranking of players' seasons stating a line on the season's average or
   a career total on a figure the season line holds no column of
   (``season_line_unread``: ``words``, ISSUES.md #390), or counting a
@@ -2309,7 +2316,9 @@ class Reading(Filtered):
     #: (``unread_number``), an unread stat word naming a measure other than
     #: the one read (``unread_stat``), an unread window word where no window
     #: was read (``unread_window``), an unread month or slashed day where no
-    #: calendar narrowing was (``unread_date``) - one :class:`Cause`, the
+    #: calendar narrowing was (``unread_date``), an unread word that keeps
+    #: a line at or under its number where no line read it
+    #: (``unread_comparison``) - one :class:`Cause`, the
     #: first class by that order, its facts the words by class and what was
     #: read instead. Read by the parser's last step after the unread words
     #: are known (``parse._reading_from_route_defaulted``), which then claims

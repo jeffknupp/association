@@ -91,9 +91,13 @@ def phrase_line(phrase: str, *, below: bool) -> Line:
     if below:
         op = "<=" if lead.startswith(lexicon.AT_MOST_LEADS) or " or less" in words else "<"
         or_fewer = lexicon.OR_FEWER.match(words)
+        or_fewer_after = lexicon.OR_FEWER_AFTER.search(words)
         if or_fewer is not None:
             # "10 or fewer turnovers": at or under, the stat after the words (ISSUES.md #325).
             op, words = "<=", words[or_fewer.end() :]
+        elif or_fewer_after is not None:
+            # "10 points or fewer": at or under, the stat before the words (ISSUES.md #580).
+            op, words = "<=", words[: or_fewer_after.start()]
     return Line(measure=measure_column(words), op=op, value=int(match.group("n")), as_typed=text, narrows=True)
 
 
@@ -156,12 +160,43 @@ def threshold_line(scope: Filtered) -> Line | None:
     return next((line for line in scope.lines if line.keyed and line.period is None), None)
 
 
-def threshold_of(scope: Filtered) -> int | None:
-    """The number of :func:`threshold_line`, or None.
+#: How a keyed line facing another way than at or over its number is said
+#: where a reader refuses it (``keyed_line_compared``).
+_KEYED_SIDES: dict[str, str] = {"<": "under", "<=": "at or under", ">": "over", "=": "at"}
 
-    .. versionadded:: 6.0.0
+
+def keyed_at_least(scope: Filtered) -> Line | None:
+    """:func:`threshold_line` where a reader compares it at or over its
+    number - the count, the player's record, the run and the log each key
+    their games ``>=`` the line - or None; a keyed line facing any
+    other way is refused by a cause naming it (``keyed_line_compared``,
+    ISSUES.md #410), never answered as "N+". The tagger reads a ceiling as
+    a line the relation narrows by ("10 points or fewer"), which every one
+    of those readers honors and says; only the team's record keys a line
+    under a number, and reads its comparison (:func:`threshold_line`).
+
+    .. versionadded:: 7.0.0
     """
     line = threshold_line(scope)
+    if line is not None and line.op != ">=" and not isinstance(line.value, bool):
+        raise PointRefused(
+            Cause(kind="keyed_line_compared", facts={"phrase": line.as_typed or f"{line.op} {line.value}", "side": _KEYED_SIDES[line.op]}),
+            f"{line.as_typed!r} keys the games {line.op} its number, which this reader compares at or over",
+        )
+    return line
+
+
+def threshold_of(scope: Filtered) -> int | None:
+    """The number of :func:`keyed_at_least`, or None.
+
+    .. versionadded:: 6.0.0
+
+    .. versionchanged:: 7.0.0
+       Refuses a keyed line that faces any way but at or over its number
+       (``keyed_line_compared``, ISSUES.md #410), where it handed the
+       number alone to readers that compare it ``>=``.
+    """
+    line = keyed_at_least(scope)
     return None if line is None else int(line.value)
 
 

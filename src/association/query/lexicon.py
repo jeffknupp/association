@@ -2695,7 +2695,7 @@ inside his phrase (``subject._condition_role`` reads it through this too).
 # "anthony edwards log with at least 50 points": the floor said in words before
 # the number - a line stated outright, as "50+ points" is, where a bare "50
 # points" beside a log can as well name one game ("harden 61 points").
-AT_LEAST_PAIR = re.compile(rf"\b(?:at\s+least|min(?:imum)?(?:\s+of)?)\s+(\d{{1,3}})[\s-]*({_THRESHOLD_ALTERNATION})\b", re.IGNORECASE)
+AT_LEAST_PAIR = re.compile(rf"\b(?:at\s+least|no[t]?\s+(?:fewer|less)\s+than|min(?:imum)?(?:\s+of)?)\s+(\d{{1,3}})[\s-]*({_THRESHOLD_ALTERNATION})\b", re.IGNORECASE)
 """A line at or above a number said as "at least N stat" or "min N stat".
 
 .. versionadded:: 6.0.0
@@ -2703,6 +2703,10 @@ AT_LEAST_PAIR = re.compile(rf"\b(?:at\s+least|min(?:imum)?(?:\s+of)?)\s+(\d{{1,3
 .. versionchanged:: 6.0.0
    "min"/"minimum" before the number states the floor as "at least" does
    ("centers min 2 threes v bos gamelog", Phase 5, step 2).
+
+.. versionchanged:: 7.0.0
+   "no fewer than" and "no less than" state the floor as "at least" does
+   (ISSUES.md #580).
 """
 # A line the words set on the games themselves - "games with 2 threes", "2
 # threes in games he played", "30 point games" - which a reader of a player's
@@ -2768,16 +2772,26 @@ to the phrase.
 .. versionadded:: 7.0.0
 """
 BELOW = re.compile(
-    r"\b(?:under|fewer\s+than|less\s+than|below|at\s+most|no\s+more\s+than)\s+\d+%?(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|fewer|less|below|no|over|more|this|last|since|including|excluding)\b)[a-z][a-z-]*){0,3}"
+    r"\b(?:under|(?<!no\s)(?<!not\s)fewer\s+than|(?<!no\s)(?<!not\s)less\s+than|below|at\s+most|no[t]?\s+more\s+than|max(?:imum)?(?:\s+of)?(?!\s+3[\s-]*(?:pointers?|pt\b|point(?!s))))\s+\d+%?(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|fewer|less|below|no|over|more|this|last|since|including|excluding)\b)[a-z][a-z-]*){0,3}"
     r"|\b\d+\+?\s*(?:minutes|mins?)\s+or\s+less\b"
     # "10 or fewer turnovers", "12 or less fga" (ISSUES.md #325): at or
     # under the number, the stat after the words that say so.
-    r"|\b\d+\s+or\s+(?:fewer|less)\s+(?!(?:and|or|with|in|for|vs|against|on|at|games?|minutes|mins?)\b)[a-z][a-z-]*(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|games?|this|last|since|including|excluding)\b)[a-z][a-z-]*){0,2}",
+    r"|\b\d+\s+or\s+(?:fewer|less)\s+(?!(?:and|or|with|in|for|vs|against|on|at|games?|minutes|mins?)\b)[a-z][a-z-]*(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|games?|this|last|since|including|excluding)\b)[a-z][a-z-]*){0,2}"
+    # "10 points or fewer", "10 rebounds or less" (ISSUES.md #580): the
+    # words that keep it at or under the number stand AFTER its stat. Not a
+    # count of games, seasons or times ("10 games or less").
+    r"|\b\d+\s+(?!(?:and|or|with|in|for|vs|against|on|at|games?|seasons?|years?|times|days)\b)[a-z][a-z-]*(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|games?|this|last|since|including|excluding)\b)[a-z][a-z-]*){0,2}?\s+or\s+(?:fewer|less|under|below)\b",
     re.IGNORECASE,
 )
 """A line a game is kept under, as worded.
 
 .. versionadded:: 6.0.0
+
+.. versionchanged:: 7.0.0
+   Reads the words that keep a line at or under its number after its stat
+   ("10 points or fewer"), a "maximum (of) N" and "not more than" lead, and
+   no longer reads the "fewer than" of "no fewer than" as a ceiling
+   (ISSUES.md #580).
 """
 # A comparison AT OR ABOVE a number, on minutes: "with 25 minutes", "20+
 # mins", "30 minutes or more", "when playing 20 or more minutes" - read out
@@ -2793,7 +2807,7 @@ BELOW = re.compile(
 # (a rate, PER_MINUTES) or "last"/"final" ("the last 5 minutes of a game"),
 # which is no floor (ISSUES.md #388).
 ABOVE = re.compile(
-    r"\b(?:(?:with|playing)\s+)?(?:(?:at\s+least|over|(?<!no\s)more\s+than)\s+|(?<!than\s)(?<!under\s)(?<!below\s)(?<!per\s)(?<!last\s)(?<!final\s))"
+    r"\b(?:(?:with|playing)\s+)?(?:(?:at\s+least|over|(?<!no\s)(?<!not\s)more\s+than)\s+|(?<!than\s)(?<!under\s)(?<!below\s)(?<!per\s)(?<!last\s)(?<!final\s))"
     r"\d+(?:\+|\s+or\s+more)?\s*(?:minutes|mins?)\b(?!\s+or\s+less)(?:\s+(?:or\s+more|played))?",
     re.IGNORECASE,
 )
@@ -2817,7 +2831,7 @@ ABOVE = re.compile(
 # number glued to its lead ("over1346").
 LINE_OVER_OR_AT = re.compile(
     r"(?<!averaged\s)(?<!average\s)(?<!averages\s)(?<!averaging\s)"
-    r"\b(?:(?<!no\s)more\s+than|over|above|greater\s+than|exactly)\s+\d+%?"
+    r"\b(?:(?<!no\s)(?<!not\s)more\s+than|over|above|greater\s+than|exactly)\s+\d+%?"
     r"(?!\s*(?:minutes|mins?|games?|seasons?|years?|times|days|ppg|rpg|apg|spg|bpg|mpg|a\s+game|per\s+game)\b)"
     r"(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|fewer|less|below|no|over|more|per|a|this|last|since|including|excluding)\b)[a-z][a-z%-]*){1,3}",
     re.IGNORECASE,
@@ -2832,7 +2846,7 @@ LINE_OVER_OR_AT = re.compile(
 # read only the threshold spellings: a stated line, read as LINE_OVER_OR_AT's
 # are. A threshold spelling inside one stays the pair's (``line.read_lines``).
 LINE_AT_LEAST = re.compile(
-    r"\b(?:at\s+least\s+\d{1,3}|\d{1,3}\s*(?:\+|\s+plus\b|\s+or\s+more\b))"
+    r"\b(?:(?:at\s+least|no[t]?\s+(?:fewer|less)\s+than)\s+\d{1,3}|\d{1,3}\s*(?:\+|\s+plus\b|\s+or\s+more\b))"
     r"(?!\s*(?:minutes|mins?|games?|seasons?|years?|times|days|ppg|rpg|apg|spg|bpg|mpg|a\s+game|per\s+game)\b)"
     r"(?:\s+(?!(?:and|or|with|in|for|vs|against|on|at|under|fewer|less|below|no|over|more|per|a|this|last|since|including|excluding)\b)[a-z][a-z%-]*){1,3}",
     re.IGNORECASE,
@@ -3027,12 +3041,29 @@ OR_FEWER = re.compile(r"or\s+(?:fewer|less)\s+", re.IGNORECASE)
 
 .. versionadded:: 6.0.0
 """
-AT_MOST_LEADS: tuple[str, ...] = ("at most", "no more than")
+OR_FEWER_AFTER = re.compile(r"\s+or\s+(?:fewer|less|under|below)\b", re.IGNORECASE)
+"""The words after a line's STAT that keep it at or under the number ("10
+points or fewer", "10 rebounds or less"; ISSUES.md #580).
+
+.. versionadded:: 7.0.0
+"""
+OR_MORE_AFTER = re.compile(r"\s+or\s+(?:more|above|better|over|higher|greater)\b", re.IGNORECASE)
+"""The words after a line's stat that keep it at or over the number ("10
+points or more", "20 rebounds or better"; ISSUES.md #580): the line is
+stated as "10+ points" is.
+
+.. versionadded:: 7.0.0
+"""
+AT_MOST_LEADS: tuple[str, ...] = ("at most", "no more than", "not more than", "max")
 """The leads of a below phrase that read as "at or under" ("at most 5
-turnovers"); every other lead of :data:`BELOW` ("under", "fewer than",
-"less than", "below") reads as under.
+turnovers", "a maximum of 10 rebounds", "max 5 points"); every other
+lead of :data:`BELOW` ("under", "fewer than", "less than", "below") reads
+as under.
 
 .. versionadded:: 6.0.0
+
+.. versionchanged:: 7.0.0
+   "not more than" and "max"/"maximum" (ISSUES.md #580).
 """
 # "Fouling out" is six personal fouls - an NBA rule, not something a 3B
 # knows. The model got the shape right (a count) and emitted stat "fouls
@@ -4959,6 +4990,22 @@ narrowing and no date defaulted past.
 .. versionadded:: 6.0.0
 """
 
+MEANING_COMPARISON_AFTER: frozenset[str] = frozenset({"fewer", "less", "under", "below", "lower", "worse"})
+"""The words after "or" that keep a line at or under its number ("10 point
+games or fewer"): unread, a line read beside them would be answered at or
+over its number, the opposite count (``unread_comparison``, ISSUES.md
+#580). Not the words of a floor ("or more", "or better"): unread, the line
+beside them is read at or over its number, as they say.
+
+.. versionadded:: 7.0.0
+"""
+MEANING_COMPARISON_LEADS: frozenset[str] = frozenset({"maximum", "max"})
+"""The words before a number (or its "of") that keep a line at or under it
+("maximum 5 points", "max of 2"; ``unread_comparison``) - not "minimum",
+whose line read at or over its number is what it says.
+
+.. versionadded:: 7.0.0
+"""
 MEANING_SLASHED_DAY = re.compile(r"\d{1,2}/\d{1,2}(?:/\d{2,4})?")
 """A day written with slashes ("1/26", "1/26/20"), matched whole against one
 unread word.

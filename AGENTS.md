@@ -946,7 +946,19 @@ by its `PointShape` key. The populations record the typed Reading
     ranking of players' seasons a line is the SEASON figure (`Line.per`,
     the `season_line` cell, `season_line.ranking_statement`), counted by
     `reading.PLAYERS_COUNTED`. `threshold_named` is what the grammar's
-    rules ask first (a count with no line is a ranking).
+    rules ask first (a count with no line is a ranking). A line's
+    comparison is read wherever the words put it - before the number
+    ("under 14", "10 or fewer", "at most", "a maximum of", "no fewer
+    than") or after its stat ("10 points or fewer", "20 points or more",
+    `lexicon.OR_FEWER_AFTER`, `OR_MORE_AFTER`) - into one `Line`: a ceiling
+    is a line the relation narrows by (`lexicon.BELOW`), which every reader
+    of a player's games honors and says ("with at most 10 points"), and the
+    pair inside it sets no line on the games. A line a shape is KEYED on is
+    read at or over its number by every reader but the team's record
+    (`lines.keyed_at_least`, which refuses one facing any other way as
+    `keyed_line_compared`; a run under a ceiling on its own stat is refused
+    the same, `point._streak_ceiling_refused`), and a ceiling word no line
+    read is `unread_comparison`, refused by name (ISSUES.md #410, #580).
     `read_period_line` runs before the grammar and BLANKS its words to
     spaces, so later claims keep their offsets. Lines are read from the
     WHOLE question, a companion's phrase included, and built from the
@@ -1229,7 +1241,7 @@ ollama, and it narrows a relation only through the shared steps.
   point reader refuses (a ranking by a stat nothing ranks, a shape over a
   line missing its stat, its number or its subject, a matchup without two
   players, ...), the Reading carries a `reading.Cause` - a kind from the
-  closed `CAUSES` (68 kinds) and plain facts - and the planner says it
+  closed `CAUSES` (70 kinds) and plain facts - and the planner says it
   (`compose.plan.refusal_result`): the reader builds no sentence, and a new
   cause is an entry in `CAUSES` and a phrase in the sayer. It is raised as
   `reading.PointRefused`, a kind of `Unsupported`, so a shared helper the
@@ -1257,7 +1269,8 @@ ollama, and it narrows a relation only through the shared steps.
   quarter's stat nothing rebuilds, ...) only where the answer side
   declined, so a question the compiler answers is answered; and
   `Reading.defaulted` - a word carrying a meaning the reading defaulted
-  past: `unread_number`, `unread_stat`, `unread_window`, `unread_date`, by
+  past: `unread_number`, `unread_stat`, `unread_window`, `unread_date`,
+  `unread_comparison`, by
   the lexicon's `MEANING_*` classes, read in the parser's last step
   (`parse._reading_from_route_defaulted`), claiming its words - only where
   the planning produced a query, so a question that would be answered

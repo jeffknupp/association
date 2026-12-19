@@ -63,7 +63,7 @@ from association.nba.season import current_season
 from association.query.conditions import _PLAYER_GAME_TABLES, _TEAM_LINE, _longest_runs_sql, box_source, presence_games_sql
 from association.query.coverage import floor_refusal
 from association.query.entities import Entity, name_missing, resolved_team
-from association.query.lines import threshold_of
+from association.query.lines import threshold_line
 from association.query.measure import won
 from association.query.player_games import BOTH_SEASON_TYPES, ordered_cut
 from association.query.player_relation import ResolvedSpan, span_of, whole_span
@@ -1075,7 +1075,7 @@ def run_team(con: duckdb.DuckDBPyConnection, q: TeamQuery) -> TeamResult:
         # The with/without split is compose.presence's reader; reaching here
         # means a narrowing its words do not state, which no sum answers.
         raise Unsupported("a with/without split narrowed beyond its own words has no reader")
-    if threshold_of(q) is not None:
+    if threshold_line(q) is not None:
         raise Unsupported("a threshold names a record above and below a line, not a total - this module has no reader for one")
     if q.shape in ("rows", "grouped"):
         # The team's games listed, or split, are compose.logs' and

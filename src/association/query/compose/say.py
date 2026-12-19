@@ -859,6 +859,10 @@ def _cause_sentence(kind: str, facts: Mapping[str, Any]) -> str | None:
         "threshold_needs_stat": lambda: f"{reaching.format(facts['threshold'])} needs the stat they reach it in, and none was read.",
         "threshold_counts_every_game": lambda: f"A threshold of {facts['threshold']} counts every game - there is no line there to keep games past.",
         "line_names_no_stat": lambda: f"{facts['phrase']!r} names no box-score stat a game can be kept {facts['side']}.",
+        "keyed_line_compared": lambda: (
+            f"{facts['phrase']!r} keeps the games {facts['side']} its number, and this answer reads a line only at or over one - "
+            "ask for the games themselves with that line, which are kept past it as worded."
+        ),
         "season_line_unread": lambda: (
             f"{facts['words']!r} is a line on a player's season average or career total, and nothing here keeps players past one yet - "
             "a ranking orders every qualified player. Ask for the leaders by that stat, and read down to the line."
@@ -5398,6 +5402,13 @@ def _say_unread_window(facts: Mapping[str, Any]) -> str:
     return f'{words} asks for a stretch of games this reading did not count - say how many ("{first} 5 games") or which one ("{first} game").'
 
 
+def _say_unread_comparison(facts: Mapping[str, Any]) -> str:
+    """A word that keeps a line at or under its number ("or fewer",
+    "maximum") where no line was read facing it."""
+    words = _unread_words(facts)
+    return f'{words} keeps a line at or under its number, and this reading did not read it with the line - say it before the number ("10 or fewer points", "at most 10 points").'
+
+
 def _say_unread_date(facts: Mapping[str, Any]) -> str:
     """A month or a slashed day where no calendar narrowing was read."""
     words = _unread_words(facts)
@@ -5468,6 +5479,7 @@ _WORDS_PHRASES: dict[str, Callable[[Mapping[str, Any]], str]] = {
     "unread_stat": _say_unread_stat,
     "unread_window": _say_unread_window,
     "unread_date": _say_unread_date,
+    "unread_comparison": _say_unread_comparison,
     "opponent_not_read": lambda facts: (
         f"'{facts['words']}' after the versus word names no team or player on record, so the games against it cannot be picked out - spell the team or the player as the warehouse has them."
     ),
