@@ -1014,6 +1014,10 @@ def suggestion(text: str, candidates: Sequence[str], kind: str = "player") -> st
     return f"No {kind} found matching {text!r} - did you mean {joined}?"
 
 
+#: The words an epithet opens with and a name never does ("The Answer").
+_EPITHET_LEADS = frozenset({"the", "a", "an"})
+
+
 def _say_name_unmatched(facts: Mapping[str, Any]) -> str:
     """A name nothing matched and nothing is near: the plain refusal, and
     for a player's name of two or more words the one cause the warehouse
@@ -1021,10 +1025,14 @@ def _say_name_unmatched(facts: Mapping[str, Any]) -> str:
     about two men who retired before ESPN's box scores begin, and "no
     player matching" read as a spelling problem. A one-word name (initials,
     a nickname, a stray word) says nothing of the kind, and a near spelling
-    is asked about instead of refused."""
+    is asked about instead of refused. Nor does an epithet led by an article
+    ("The Answer", "The Glove"), which is no name a box score could hold:
+    said there, the hedge was a false cause, the two men on record
+    (ISSUES.md #598)."""
     kind = facts.get("kind", "player")
     said = suggestion(facts["asked"], (), kind)
-    if kind == "player" and len([w for w in str(facts["asked"]).split() if w.strip("'.-")]) >= 2:
+    words = [w for w in str(facts["asked"]).split() if w.strip("'.-")]
+    if kind == "player" and len(words) >= 2 and words[0].casefold() not in _EPITHET_LEADS:
         said += " ESPN's box scores, which the warehouse's players come from, start with 1993-94, so a player whose career ended before then may not be on record."
     return said
 

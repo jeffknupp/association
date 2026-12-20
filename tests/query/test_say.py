@@ -501,6 +501,8 @@ def test_a_refusal_is_said_from_its_facts_beside_the_pages_values() -> None:
         "No player found matching 'wilt chamberlain'. ESPN's box scores, which the warehouse's players come from, start with 1993-94, so a player whose career ended before then may not be on record."
     )
     assert refusal_phrase("name_unmatched", {"asked": "mpj"}) == "No player found matching 'mpj'."
+    # #598: nor an epithet an article leads, which no box score holds - its man is on record.
+    assert refusal_phrase("name_unmatched", {"asked": "The Glove"}) == "No player found matching 'The Glove'."
     assert refusal_phrase("name_unmatched", {"asked": "Las Vegas Aces", "kind": "team"}) == "No team found matching 'Las Vegas Aces'."
 
 
