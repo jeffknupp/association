@@ -199,14 +199,14 @@ before that commit needs re-checking against the current warehouse.
 - **Source:** ours.
 - **GitHub:** #573
 
-### A first name that is an ordinary word is dropped before a versus word: "curry vs jordan poole" answers Poole alone
-- **Found:** 2026-12-19, lane `p7-close-p1s`, probed through the agent on its tip `097b6835`, frozen warehouse (the lane's report; not re-run by the lead).
-- **Evidence:** "curry vs jordan poole" with the names given: "curry" is a dictionary word standing before "vs", so the subject reading leaves it out and Jordan Poole's line answers alone.
+### An ordinary-word player name after a versus word is unread: "jordan poole vs harden" answers Poole alone
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** the before-side was fixed by `27d9fcd1` (`subject._versus_sides_open`); the after-side is written and switched off (`after=False` in `subject._question_players_beside_versus`), because reading it lets "vs lively" alone reach Lively in "Nikola Jokic game log vs Dereck lively", which raises the feed's held `claimed_unread` companion count from 42 to 43.
 - **User sees:** one player's line where two were named.
-- **Next step:** a word before a versus word that is one active player's surname is in a name's place, as the word after it now is (`subject._players_shared_in_placed`).
+- **Next step:** Jeff's call (asked 2026-12-20): raise the held count by the one named overcount and turn the after-side on.
 - **Priority:** P1 - fluent, about half the question.
 - **Source:** ours.
-- **GitHub:** #595
+- **GitHub:** #604
 
 ## P2: misleading or incomplete
 
@@ -2114,32 +2114,41 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #577
 
-### A one-season "most <stat>" ranks per game where the asker likely means the total: "nba most steals player 2023 2024" leads with Marcus Smart's 2.1 in 20 games
-- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`), against the sample's key FS243.
-- **Evidence:** after #507 the wording reads 2023-24 and ranks steals per game (Smart 2.1, Fox 2.0, Gilgeous-Alexander 2.0, minimum 20 games); the key's one-season reading is the total (Gilgeous-Alexander and Fox, 150 each). FS243 was graded correct on the two-season total before the ruling. "nba most steals 2023-24" answered per game before the lane too; "nba most blocks 2023 2024" the same (Wembanyama 3.6).
-- **User sees:** a per-game leader where a total was asked; the unit is said.
-- **Next step:** ruled by Jeff 2026-12-20 (`ROADMAP.md`, "Three rulings after the close"): "most <stat>" over one season ranks by the season's total. Lane `p8-rulings`.
-- **Priority:** P2 - visible unit, graded wrong against the key.
+### Two hyphenated seasons joined by "and" read the first alone: "most steals in 2022-23 and 2023-24" reads 2023
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** the span drops the second hyphenated season.
+- **User sees:** one season's ranking where two were named; the season is said.
+- **Next step:** read the pair as a range, as two bare years apart are read.
+- **Priority:** P2 - a narrower answer, visible.
 - **Source:** ours.
-- **GitHub:** #596
+- **GitHub:** #605
 
-### A one-season shot chart's sentence names no season: "Kawhi shot chart 2018 2019" says only "560/1129 made"
-- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
-- **Evidence:** "Rendered shot chart for Kawhi Leonard (560/1129 made, 49.6%)" - the two-season reading before it said "from 2018 through 2019"; the chart's subtitle names the season, the sentence does not. Also "fred vanvleet shot chart 2018 2019 playoffs".
-- **User sees:** a figure with its span only on the chart.
-- **Next step:** the shot chart's sayer states a single season as it states a range.
-- **Priority:** P2 - the default is not visible in the sentence.
+### A franchise's "history" without "in" reads the current season: "Most reb by a hawk player history"
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** yardstick F125 and "History of most rebounds by a Hawks player" read 2026 (Jalen Johnson, 740 total rebounds); `CAREER_WORDS` gained "(nba|league) history" in `5e57d9ab`, not a bare "history" beside a team.
+- **User sees:** the current season's leader where the franchise's all-time one was asked; the season is said.
+- **Next step:** "history" beside a team's player ranking reads every season on record.
+- **Priority:** P2 - graded partial against the key.
 - **Source:** ours.
-- **GitHub:** #597
+- **GitHub:** #606
 
-### A player on record under a later legal name is refused with the pre-1994 hedge: "ron artest vs carmelo anthony"
-- **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
-- **Evidence:** Ron Artest has no row; he is on record as Metta World Peace (2000-2017). The refusal: "No player found matching 'Ron Artest'. ESPN's box scores ... start with 1993-94, so a player whose career ended before then may not be on record" (`compose/say._say_name_unmatched`) - a false cause for him. "dave cowens win% per season" carries the same hedge truly.
-- **User sees:** a refusal naming the wrong reason.
-- **Next step:** ruled by Jeff 2026-12-20: a former legal name is an alias, in a table of its own, said in the answer. Lane `p8-rulings`; the hedge is still to be said only for a name marked pre-1994.
-- **Priority:** P2 - a refusal with a false cause.
+### Two teams joined by "and" in a ranking read one: "which player has the most blocks on the bulls and magic this season"
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** feed sample FS190: the Bulls' ranking answers, "magic" unread.
+- **User sees:** one team's leaders where two teams were named.
+- **Next step:** refuse by the unread team, or rank over both.
+- **Priority:** P2 - incomplete, graded partial.
 - **Source:** ours.
-- **GitHub:** #598
+- **GitHub:** #607
+
+### "which position has scored most points vs boston" is misread
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** the lane's report; the reading not recorded by the lead.
+- **User sees:** an answer to another question.
+- **Next step:** read it through the agent on master and record the reading here.
+- **Priority:** P2 - unmeasured by the lead.
+- **Source:** ours.
+- **GitHub:** #608
 
 ## P3: refusal or gap
 
@@ -3296,6 +3305,42 @@ those were found.
 - **Priority:** P3 - refusal, wrong order of causes.
 - **Source:** ours.
 - **GitHub:** #602
+
+### An ordinal before "most" is unread: "second most steals"
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** "second" stands in `Reading.unread` and the leader answers.
+- **User sees:** the leader where the runner-up was asked; the list holds him.
+- **Next step:** read the ordinal as the ranking's rank, or refuse by it.
+- **Priority:** P3 - the answer is in the list.
+- **Source:** ours.
+- **GitHub:** #609
+
+### "Most fouls" and "most minutes" over one season stay per game: no season total stands on the season line
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** Jeff's ruling (2026-12-20) ranks "most <stat>" over one season by total; the catalog holds no season-total metric for fouls or minutes, so "most total fouls 2023-24" answers per game. Also per game today, for Jeff to rule: "who leads the league in steals", "steals leaders", "top scorers", "who scored the most".
+- **User sees:** a per-game ranking, the unit said.
+- **Next step:** a total metric for each on the season line; Jeff's call on the wordings without "most <stat>".
+- **Priority:** P3 - visible unit.
+- **Source:** ours.
+- **GitHub:** #610
+
+### A companion's claim stops at its longest name word: "vs Dereck lively" leaves "lively" unclaimed
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** `subject._read_to`; also "Egor demin ... with Michael Porter jr" leaves "porter". The fix (claim to the last name word) moved 2 readings and no answer and raises the held companion count by 1.
+- **User sees:** nothing; a ledger overcount.
+- **Next step:** with the after-versus fix above, under the same raise.
+- **Priority:** P3 - bookkeeping.
+- **Source:** ours.
+- **GitHub:** #611
+
+### The pre-1994 hedge is still said for a misread word shaped as a name: "Plot Curry"
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** corpus; `267b27ca` dropped the hedge where an article leads the name ("The Answer", "The Glove") and `859bc714` reads Ron Artest; a bare misread name keeps "a player whose career ended before then may not be on record".
+- **User sees:** a refusal with a false cause.
+- **Next step:** say the hedge only for a name in `NAMES_NOT_ON_RECORD` marked pre-1994.
+- **Priority:** P3 - a refusal, wrong reason.
+- **Source:** ours.
+- **GitHub:** #612
 
 ## P4: tooling, docs, low impact
 
@@ -4660,3 +4705,12 @@ those were found.
 - **Priority:** P4 - cosmetic.
 - **Source:** ours.
 - **GitHub:** #603
+
+### ESPN's display name "Nene " carries a trailing space, printed in answers
+- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
+- **Evidence:** 1 row of the frozen `players` (`DATA.md`); answers print "Nene  averaged".
+- **User sees:** a double space.
+- **Next step:** strip display names at load.
+- **Priority:** P4 - cosmetic.
+- **Source:** ours.
+- **GitHub:** #613

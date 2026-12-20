@@ -1837,6 +1837,14 @@ measured. Count foul-outs from the box score.
 
 ## Labeling and conventions
 
+### One player's display name ends in a space: "Nene "
+
+- **What ESPN does** (found 2026-12-20, lane `p8-rulings`, the frozen
+  warehouse): the `players` row for Nene (once Nene Hilario) holds
+  `display_name` "Nene " with a trailing space, the only such row.
+- **What we do:** nothing at load; `entities.FORMER_NAMES` names the row as
+  it stands, and an answer prints the space (`ISSUES.md`).
+
 These mislead rather than being wrong. Each is a convention ESPN applies
 consistently, which is exactly what makes it dangerous: the data looks healthy.
 
