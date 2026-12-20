@@ -5135,7 +5135,11 @@ def say_shot_chart(result: Result) -> Answer:
     said = [note(each.kind, note_phrase(each, about=name), **each.facts) for each in result.notes if each.kind != "floor"]
     floor = "".join(note(each.kind, note_phrase(each, about=name), **each.facts) for each in result.notes if each.kind == "floor")
     if chart.path is not None:
-        context = result.narrowing.phrase
+        # One season with nothing narrowing it is named as the narrowing
+        # names its own ("in the 2019 postseason in the Finals"): unsaid,
+        # "Kawhi shot chart 2018 2019" named no season (ISSUES.md #597).
+        # A career says its span in its own note.
+        context = result.narrowing.phrase or (f"in the {_span_phrase(result.span)}" if result.span.season is not None and not result.span.career else "")
         who = f"{name} ({context})" if context else name
         message = f"Rendered shot chart for {who} ({chart.made}/{chart.attempted} made, {chart.made / chart.attempted:.1%}) to {chart.path}"
         message += "".join(decision_phrase(each) for each in result.decisions if each.kind == "also_matched")
