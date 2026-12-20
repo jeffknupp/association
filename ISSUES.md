@@ -2118,7 +2118,7 @@ those were found.
 - **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`), against the sample's key FS243.
 - **Evidence:** after #507 the wording reads 2023-24 and ranks steals per game (Smart 2.1, Fox 2.0, Gilgeous-Alexander 2.0, minimum 20 games); the key's one-season reading is the total (Gilgeous-Alexander and Fox, 150 each). FS243 was graded correct on the two-season total before the ruling. "nba most steals 2023-24" answered per game before the lane too; "nba most blocks 2023 2024" the same (Wembanyama 3.6).
 - **User sees:** a per-game leader where a total was asked; the unit is said.
-- **Next step:** Jeff's call (asked 2026-12-19): whether "most <stat>" over one season ranks by total.
+- **Next step:** ruled by Jeff 2026-12-20 (`ROADMAP.md`, "Three rulings after the close"): "most <stat>" over one season ranks by the season's total. Lane `p8-rulings`.
 - **Priority:** P2 - visible unit, graded wrong against the key.
 - **Source:** ours.
 - **GitHub:** #596
@@ -2136,7 +2136,7 @@ those were found.
 - **Found:** 2026-12-19, lane `p7-close-p1s`, measured by the lead on the feed (re-proof of `097b6835`).
 - **Evidence:** Ron Artest has no row; he is on record as Metta World Peace (2000-2017). The refusal: "No player found matching 'Ron Artest'. ESPN's box scores ... start with 1993-94, so a player whose career ended before then may not be on record" (`compose/say._say_name_unmatched`) - a false cause for him. "dave cowens win% per season" carries the same hedge truly.
 - **User sees:** a refusal naming the wrong reason.
-- **Next step:** Jeff's call: a former legal name as an alias (neither an abbreviation nor an epithet); meanwhile the hedge is said only for a name in `NAMES_NOT_ON_RECORD` marked pre-1994.
+- **Next step:** ruled by Jeff 2026-12-20: a former legal name is an alias, in a table of its own, said in the answer. Lane `p8-rulings`; the hedge is still to be said only for a name marked pre-1994.
 - **Priority:** P2 - a refusal with a false cause.
 - **Source:** ours.
 - **GitHub:** #598
