@@ -2027,6 +2027,26 @@ def test_a_given_name_in_a_names_place_is_a_name_kept_as_typed(con: duckdb.DuckD
     assert "jordan" not in _read(con, "kobe stats for jordan fans", [], "").who.players
 
 
+@pytest.mark.parametrize(
+    ("question", "typed"),
+    [("ron artest vs carmelo anthony", "ron artest"), ("lakers record without ron artest in 2010", "ron artest"), ("Ron Artest's stats in 2004", "Ron Artest")],
+)
+def test_a_former_legal_name_is_the_player_on_record_under_the_later_one(con: duckdb.DuckDBPyConnection, question: str, typed: str) -> None:
+    """#598 (Jeff's ruling, 2026-12-20): a former legal name is an alias of
+    the player on record under the later one (``entities.FORMER_NAMES``),
+    read in any position a name is read and recorded as the parser's
+    ``player`` decision, which the answer says - where "ron artest vs
+    carmelo anthony" was refused as a player who may have retired before
+    the box scores begin."""
+    from association.query.compose.say import say_former_name
+
+    con.executemany("INSERT INTO players VALUES (?, ?)", [("25", "Metta World Peace"), ("1975", "Carmelo Anthony"), ("2400", "Ron Harper")])
+    reading = _read(con, question)
+    assert "Metta World Peace" in {*reading.who.players, *(c.player for c in reading.companions)}
+    assert Decision("parser", "player", typed, "Metta World Peace", "a former legal name of the player on record under the later one") in reading.decisions
+    assert say_former_name(typed, "Metta World Peace") == f"('{typed}' was read as Metta World Peace, the name he is on record under.)"
+
+
 def test_a_name_not_on_record_beside_one_who_is_is_kept_and_never_half_read(con: duckdb.DuckDBPyConnection) -> None:
     """A full name the warehouse holds no row of is read whole
     (``lexicon.NAMES_NOT_ON_RECORD``: "larry bird vs hakeem stats" answered

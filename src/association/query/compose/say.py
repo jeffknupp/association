@@ -551,6 +551,10 @@ def decision_phrase(each: Decided, **said_with: Any) -> str:
         # A single game's high whose words name no stat, read by points (the
         # feed sample's FS362): said, with the wording that names another.
         text = f'(No stat was named, so this reads {each.chose} - name one, "career high in rebounds", to ask about another.)'
+    elif each.kind == "name_reading" and each.why == "former_name":
+        # A former legal name read as the player on record under the later
+        # one (ISSUES.md #598): the name printed is not the name typed.
+        text = f"('{each.before}' was read as {each.chose}, the name he is on record under.)"
     elif each.kind == "season_fallback":
         text = f"No games this season, so these are his most recent {said_with['games']}{said_with['at']}, from the {said_with['season_label']}."
     elif each.kind == "also_matched":
@@ -587,6 +591,16 @@ def say_stat_default(read_as: str) -> str:
     .. versionadded:: 7.0.0
     """
     return decision_phrase(Decided(kind="stat_default", field="measure", chose=read_as, why="no stat named"))
+
+
+def say_former_name(typed: str, read_as: str) -> str:
+    """A former legal name the parser read as the player on record under the
+    later one (its ``player`` decision: "ron artest" as Metta World Peace),
+    said as the ``name_reading`` decision.
+
+    .. versionadded:: 7.0.0
+    """
+    return decision_phrase(Decided(kind="name_reading", field="player", chose=read_as, before=typed, why="former_name"))
 
 
 def say_spelling_read(typed: str, read_as: str) -> str:

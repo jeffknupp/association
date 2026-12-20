@@ -31,7 +31,7 @@ from association.query.result import Refusal
 
 from .answer import Answer, AnsweredBy, Timing
 from .compose.plan import PlannedQuery, Verdict, cells_unhonored, plan_point, planned_shape, refusal_result
-from .compose.say import nothing_answers, say, say_career_implied, say_left_out, say_season_default, say_spelling_read, say_stat_default
+from .compose.say import nothing_answers, say, say_career_implied, say_former_name, say_left_out, say_season_default, say_spelling_read, say_stat_default
 from .connection import connect_read_only, latest_season_on_record
 from .entities import collect_name_readings, misread_players, names_of
 from .history import DEFAULT_HISTORY_DIR, RunHistory, echo_to_stderr
@@ -134,6 +134,20 @@ def _stat_default(reading: Reading, composed: Answer) -> Answer:
     for each in reading.decisions:
         if each.stage == "parser" and each.field == "measure":
             composed = _noted(composed, say_stat_default(str(each.after)))
+    return composed
+
+
+def _former_name(reading: Reading, composed: Answer) -> Answer:
+    """``composed`` with each former legal name the parser read as the
+    player on record under the later one (its ``player`` decision) said as
+    the reading it is: the name the answer prints is not the name typed
+    (ISSUES.md #598). Not beside a refusal or a question back, which read
+    no player."""
+    if _read_nothing(composed):
+        return composed
+    for each in reading.decisions:
+        if each.stage == "parser" and each.field == "player" and isinstance(each.before, str):
+            composed = _noted(composed, say_former_name(each.before, str(each.after)))
     return composed
 
 
@@ -584,6 +598,7 @@ class Agent:
             composed = _noted(composed, note)
         composed = self._unmatched_fingerprint(reading, composed)
         composed = _spelling_read(reading, composed)
+        composed = _former_name(reading, composed)
         composed = _stat_default(reading, composed)
         composed = self._offered(reading, composed, history)
         composed = _career_implied(reading, composed)

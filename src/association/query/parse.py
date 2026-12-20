@@ -31,7 +31,7 @@ from association.query import lexicon, measure, names
 from association.query.calendar import HOLIDAYS
 from association.query.cuts import CutsContext, CutsRead, own_alignment, read_cuts
 from association.query.decisions import Decision
-from association.query.entities import _edit_budget, _words, find_players, find_teams, former_franchise, suggest_players, team_abbreviations
+from association.query.entities import FORMER_NAMES, _edit_budget, _words, find_players, find_teams, former_franchise, suggest_players, team_abbreviations
 from association.query.grammar import Asked, absent, settle
 from association.query.line import LinesNamed, LinesRead, lines_named, read_lines, read_period_line
 from association.query.measure import BOOLEAN_KEYS, MeasureContext, key_of, named, read_measure
@@ -1313,7 +1313,7 @@ def _reading(
         **applied.scope.filters(),
         asked=applied.asked,
         subject=subject,
-        decisions=(*_subject_decisions(subject), *decisions, *applied.decisions),
+        decisions=(*_subject_decisions(subject), *decisions, *applied.decisions, *_reading_former_names(asked, applied.scope)),
         misread=tuple(applied.dropped),
         claims=claimed_once(found),
     )
@@ -2338,6 +2338,26 @@ def _reading_from_route_left_out(players: names.PlayerIndex, question: str, read
     scope = reading
     held = list(scope.who.players)
     return compared_but_unmatched(players, question, held)
+
+
+# A former legal name, as typed, wherever it stands (entities.FORMER_NAMES).
+_FORMER_NAMES_RE = lexicon.whole_phrases(tuple(FORMER_NAMES), possessive=True)
+
+
+def _reading_former_names(question: str, scope: Filtered) -> tuple[Decision, ...]:
+    """Each former legal name the question typed that the subject reading
+    read as the player on record under the later one (``entities.FORMER_NAMES``,
+    Jeff's ruling, ISSUES.md #598), as the parser's ``player`` decision -
+    typed, read as - which the answer says, since the name it prints is not
+    the name typed ("'ron artest' was read as Metta World Peace")."""
+    read = {*scope.who.players, *(companion.player for companion in scope.companions)}
+    found: list[Decision] = []
+    for match in _FORMER_NAMES_RE.finditer(question):
+        typed = match.group(1)
+        player = FORMER_NAMES[typed.casefold()]
+        if player in read and not any(each.before == typed for each in found):
+            found.append(Decision("parser", "player", typed, player.strip(), "a former legal name of the player on record under the later one"))
+    return tuple(found)
 
 
 def _subject_decisions(subject: Subject) -> tuple[Decision, ...]:

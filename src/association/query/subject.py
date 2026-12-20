@@ -41,7 +41,7 @@ from association.query.decisions import Decision
 from association.query.entities import (
     _ERA_ALIASES,
     _TEAM_NICKNAMES,
-    PLAYER_NICKNAMES,
+    PLAYER_ALIASES,
     Entity,
     _edit_budget,
     _exact_name_span,
@@ -491,7 +491,7 @@ def _by_nickname(name: str, question: str) -> bool:
     """The question uses a curated nickname for the player ("steph curry",
     where "curry" alone is a dictionary word - a food)."""
     q = f" {question.lower()} "
-    return any(f" {key} " in q for key, who in PLAYER_NICKNAMES.items() if who == name)
+    return any(f" {key} " in q for key, who in PLAYER_ALIASES.items() if who == name)
 
 
 def _question_players(index: names.NameIndex, question: str, routed: list[str], teams_here: set[str]) -> list[str]:
@@ -1436,7 +1436,7 @@ def _versus_word_names_something(players: names.PlayerIndex, teams: names.TeamIn
     if word in lexicon.VERSUS_PLACEHOLDERS:
         # "vs team": a slot left unfilled, which names nobody to narrow by.
         return False
-    if len(word) < 4 or word in _dictionary() or word in lexicon.NOT_A_SUBJECT or word in PLAYER_NICKNAMES or is_team_name(word):
+    if len(word) < 4 or word in _dictionary() or word in lexicon.NOT_A_SUBJECT or word in PLAYER_ALIASES or is_team_name(word):
         return True
     if any(question_supports(name, word) for name in (*reading.who.players, *(c.player for c in reading.companions))):
         return True
@@ -2680,7 +2680,7 @@ def team_named_in_text(question: str, candidate: str | None) -> str | None:
 
 # Built once, by the lexicon's reader of whole phrases (longest first, "a.i."
 # before "ai"), over the curated table.
-_NICKNAME_RE = lexicon.whole_phrases(tuple(PLAYER_NICKNAMES), possessive=True)
+_NICKNAME_RE = lexicon.whole_phrases(tuple(PLAYER_ALIASES), possessive=True)
 
 
 def nicknames_in(question: str) -> list[str]:
@@ -2700,7 +2700,7 @@ def nicknames_in(question: str) -> list[str]:
     """
     seen: list[str] = []
     for match in _NICKNAME_RE.finditer(question):
-        name = PLAYER_NICKNAMES[match.group(1).casefold()]
+        name = PLAYER_ALIASES[match.group(1).casefold()]
         if name not in seen:
             seen.append(name)
     return seen
@@ -2742,7 +2742,7 @@ def players_named_in(players: names.PlayerIndex, question: str) -> list[str]:
             if index + size > len(words):
                 continue
             span = words[index : index + size]
-            nickname = PLAYER_NICKNAMES.get(" ".join(span).casefold()) or lexicon.NAMES_NOT_ON_RECORD.get(" ".join(span).casefold())
+            nickname = PLAYER_ALIASES.get(" ".join(span).casefold()) or lexicon.NAMES_NOT_ON_RECORD.get(" ".join(span).casefold())
             if nickname is not None:
                 # A full name the warehouse holds no row of is read whole, as
                 # typed (lexicon.NAMES_NOT_ON_RECORD): one word of it alone
@@ -2809,7 +2809,7 @@ def _players_named_in_punctuated(question: str) -> tuple[list[tuple[int, str]], 
     for match in _NICKNAME_RE.finditer(question):
         key = match.group(1).casefold()
         if not key.replace(" ", "").isalpha():
-            found.append((match.start(), PLAYER_NICKNAMES[key]))
+            found.append((match.start(), PLAYER_ALIASES[key]))
             held.append((match.start(), match.end()))
     words: list[str] = []
     places: list[int] = []
@@ -2854,7 +2854,7 @@ def _players_named_in_possessive(span: list[str]) -> str | None:
     question holds, read as the subject: "Lebrons record when AD plays"
     would answer Anthony Davis's splits."""
     word = span[0].casefold()
-    return PLAYER_NICKNAMES.get(word[:-1]) if len(word) >= 3 and word.endswith("s") and word not in PLAYER_NICKNAMES else None
+    return PLAYER_ALIASES.get(word[:-1]) if len(word) >= 3 and word.endswith("s") and word not in PLAYER_ALIASES else None
 
 
 def _players_named_in_near(players: names.PlayerIndex, words: list[str]) -> list[str] | None:
@@ -2974,7 +2974,7 @@ def question_derived_player(players: names.PlayerIndex, question: str, name: str
 
     .. versionadded:: 6.0.0
     """
-    nickname = PLAYER_NICKNAMES.get(name.strip().casefold())
+    nickname = PLAYER_ALIASES.get(name.strip().casefold())
     if nickname is not None and nickname in nicknames_in(question):
         # The nickname table goes first: a key the model copied ("shaq",
         # "melo", "russ") is the player it names, never whoever holds it as
@@ -3412,7 +3412,7 @@ def _subject_claims_player(question: str, tokens: list[tuple[str, int, int]], pl
     initials = _initials(player)
     held = [keep or (bool(initials) and text == initials) for keep, (text, _, _) in zip(held, tokens, strict=True)]
     claims = [Claim(start, end, "player") for start, end in _subject_claims_runs(tokens, held)]
-    claims += [Claim(m.start(), m.end(), "player") for m in _NICKNAME_RE.finditer(question) if PLAYER_NICKNAMES[m.group(1).casefold()] == player]
+    claims += [Claim(m.start(), m.end(), "player") for m in _NICKNAME_RE.finditer(question) if PLAYER_ALIASES[m.group(1).casefold()] == player]
     return claims
 
 

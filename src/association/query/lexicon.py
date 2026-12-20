@@ -4534,10 +4534,6 @@ NAMES_NOT_ON_RECORD: dict[str, str] = {
     "maurice stokes": "Maurice Stokes",
     "dave cowens": "Dave Cowens",
     "billy cunningham": "Billy Cunningham",
-    # On record under his later name, Metta World Peace: a former name is
-    # no abbreviation or short form (the nickname table's rule), so it is
-    # refused by the name as typed rather than read as somebody else.
-    "ron artest": "Ron Artest",
 }
 """Full names of players the warehouse holds no row of whose one word
 would read a namesake on record, by spelling: the name each is read as.
