@@ -5382,6 +5382,15 @@ TOTAL_WORD = re.compile(r"\btotal\b", re.IGNORECASE)
 
 .. versionadded:: 6.0.0
 """
+MOST_LEADS = re.compile(r"\bmost\s+(?=\S)", re.IGNORECASE)
+""""Most" with the word after it, which a players' ranking reads as the
+season's total where it leads the stat itself ("most steals 2023-24": the
+150 of Gilgeous-Alexander and Fox, not a per-game title; Jeff's ruling,
+2026-12-20, ISSUES.md #596) - read by ``measure.read_measure`` only where
+the match ends where a stat's own word starts.
+
+.. versionadded:: 7.0.0
+"""
 VERSUS_OR_AGAINST_WORD = re.compile(r"\b(vs\.?|versus|against)\b", re.IGNORECASE)
 """A versus word, whole - wherever it stands (:data:`VERSUS_OR_AGAINST`
 needs one before what follows it).

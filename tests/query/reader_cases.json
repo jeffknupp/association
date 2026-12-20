@@ -19913,7 +19913,7 @@
    "measure": {
     "key": "points",
     "as_typed": "points",
-    "how": null,
+    "how": "total",
     "unit": null,
     "whose": "own",
     "side": null,
@@ -19940,9 +19940,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "most"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -46110,7 +46108,7 @@
    "measure": {
     "key": "points",
     "as_typed": "points",
-    "how": null,
+    "how": "total",
     "unit": null,
     "whose": "own",
     "side": null,
@@ -46138,7 +46136,6 @@
    },
    "minimum": null,
    "unread": [
-    "most",
     "played"
    ],
    "subject": {
@@ -83495,7 +83492,7 @@
    "measure": {
     "key": "steals",
     "as_typed": "steals",
-    "how": null,
+    "how": "total",
     "unit": null,
     "whose": "own",
     "side": null,
@@ -83522,9 +83519,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "most"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -107112,7 +107107,7 @@
    "measure": {
     "key": "blocks",
     "as_typed": "blocks",
-    "how": null,
+    "how": "total",
     "unit": null,
     "whose": "own",
     "side": null,
@@ -107139,9 +107134,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "most"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -107260,7 +107253,7 @@
    "measure": {
     "key": "steals",
     "as_typed": "steals",
-    "how": null,
+    "how": "total",
     "unit": null,
     "whose": "own",
     "side": null,
@@ -107287,9 +107280,7 @@
     "by": null
    },
    "minimum": null,
-   "unread": [
-    "most"
-   ],
+   "unread": [],
    "subject": {
     "kind": "everyone",
     "players": [],
@@ -107408,7 +107399,7 @@
    "measure": {
     "key": "steals",
     "as_typed": "steals",
-    "how": null,
+    "how": "total",
     "unit": null,
     "whose": "own",
     "side": null,
@@ -107436,7 +107427,6 @@
    },
    "minimum": null,
    "unread": [
-    "most",
     "player"
    ],
    "subject": {
@@ -107520,6 +107510,276 @@
       "until": null
      },
      "question": "nba most steals player 2023 2024 including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "most_of_a_stat_ranks_the_season_total",
+  "why": "#596 (Jeff's ruling, 2026-12-20): \"most <stat>\" over one season ranks by the season's total, with \"most\" the measure's claim; \"per game\" or \"average\" keeps the rate.",
+  "question": "who has the most points this season",
+  "names": [],
+  "stat": "points",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "points",
+    "as_typed": "points",
+    "how": "total",
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2026,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2026,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "points",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2026,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "who has the most points this season including the playoffs"
+    }
+   ]
+  }
+ },
+ {
+  "name": "most_of_a_stat_ranks_the_season_total#2",
+  "why": "#596: the rate the words name stands.",
+  "question": "most steals per game 2023-24",
+  "names": [],
+  "stat": "steals",
+  "expected": {
+   "asked": {
+    "relation": "player_seasons",
+    "shape": "ranking",
+    "by": "player"
+   },
+   "who": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null
+   },
+   "cuts": {
+    "opponent": null,
+    "tenure": null,
+    "venue": null,
+    "date": null,
+    "situation": null,
+    "round": null,
+    "game_n": null,
+    "season_n": null
+   },
+   "companions": [],
+   "lines": [],
+   "measure": {
+    "key": "steals",
+    "as_typed": "steals",
+    "how": "per_game",
+    "unit": null,
+    "whose": "own",
+    "side": null,
+    "shot_value": null,
+    "category": null,
+    "won": null,
+    "beside": []
+   },
+   "span": {
+    "season": 2024,
+    "season_type": 2,
+    "both": false,
+    "career": false,
+    "since": null,
+    "until": null
+   },
+   "split": null,
+   "period": null,
+   "window": {
+    "order": null,
+    "count": null,
+    "of": "games",
+    "rank": null,
+    "by": null
+   },
+   "minimum": null,
+   "unread": [
+    "most"
+   ],
+   "subject": {
+    "kind": "everyone",
+    "players": [],
+    "teams": [],
+    "position": null,
+    "opponent": null,
+    "own_team": null,
+    "companions": [],
+    "invented": [],
+    "named_season": 2024,
+    "asked": {
+     "relation": "player_seasons",
+     "shape": "ranking",
+     "by": "player"
+    },
+    "conditions": [],
+    "filler": []
+   },
+   "misread": [],
+   "decisions": [
+    {
+     "stage": "subject",
+     "field": "kind",
+     "before": null,
+     "after": "everyone",
+     "reason": ""
+    }
+   ],
+   "point": {
+    "relation": "everyone",
+    "on": "player_seasons",
+    "shape": "ranking",
+    "by": "player",
+    "measures": [
+     {
+      "key": "steals",
+      "as_typed": null,
+      "how": null,
+      "unit": null,
+      "whose": "own",
+      "side": null,
+      "shot_value": null,
+      "category": null,
+      "won": null,
+      "beside": []
+     }
+    ],
+    "group": "player",
+    "predicates": [],
+    "order": "measure",
+    "direction": "desc",
+    "limit": 10,
+    "minimum_games": 20,
+    "available": null,
+    "subject_span": null
+   },
+   "point_verdict": "read",
+   "alternatives": [
+    {
+     "kind": "season_type",
+     "span": {
+      "season": 2024,
+      "season_type": 2,
+      "both": true,
+      "career": false,
+      "since": null,
+      "until": null
+     },
+     "question": "most steals per game 2023-24 including the playoffs"
     }
    ]
   }

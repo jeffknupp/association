@@ -1469,13 +1469,14 @@ def test_a_word_the_reading_read_or_that_restates_the_shape_is_no_defaulted_word
 
 
 @pytest.mark.parametrize(
-    ("question", "how"), [("most total points by a center this season", "total"), ("most points by a center this season", None), ("Lyngby bk total corners last 5 games average", "total")]
+    ("question", "how"), [("most total points by a center this season", "total"), ("most points by a center this season", "total"), ("Lyngby bk total corners last 5 games average", "total")]
 )
 def test_a_total_asked_on_the_game_level_ranking_is_the_measures_own(con: duckdb.DuckDBPyConnection, question: str, how: str | None) -> None:
     """ "total" on the league's game-level ranking is how the measure is
     asked (``Measure.how``): the point reader writes it on its point's
     measure, which the planner derives the ranking's sum from (D5) - a
-    measure of no key where the words name none the catalog holds."""
+    measure of no key where the words name none the catalog holds; and
+    "most" leading the stat over one season asks the same (#596)."""
     reading = _read(con, question)
     assert reading.has_point and reading.read_as == PointShape("player_games", "ranking", "player")
     assert reading.measure is not None and reading.measure.how == how
@@ -1767,6 +1768,41 @@ def test_a_total_asked_of_the_season_ranking_ranks_the_total(con: duckdb.DuckDBP
     assert isinstance(planned, Query) and planned.source == source
     if source == "games":
         assert planned.aggregate.value == "total"
+
+
+@pytest.mark.parametrize(
+    ("question", "how", "source"),
+    [
+        ("nba most steals player 2023 2024", "total", "seasons"),
+        ("who has the most points this season", "total", "seasons"),
+        ("most steals vs boston this season", "total", "games"),
+        # Over a range or a career the bare name already ranks by its total: "most" decides nothing.
+        ("most steals since 2020", None, "games"),
+        ("most career steals", None, "seasons"),
+        # The form the words name stands; a make ranks by its count already; fouls have no season total.
+        ("most steals per game 2023-24", "per_game", "seasons"),
+        ("who averaged the most rebounds in 2024", "per_game", "seasons"),
+        ("most threes 2023-24", None, "seasons"),
+        ("most fouls 2023-24", None, "seasons"),
+        ("who leads the league in steals 2023-24", None, "seasons"),
+    ],
+)
+def test_most_of_a_stat_over_one_season_ranks_the_total(con: duckdb.DuckDBPyConnection, question: str, how: str | None, source: str) -> None:
+    """#596 (Jeff's ruling, 2026-12-20): "most <stat>" over one season ranks
+    the season's total, where it ranked the per-game title (Marcus Smart's
+    2.1 steals a game over the 150 of Gilgeous-Alexander and Fox), "most"
+    the measure's claim; and a total ranked over the games takes no default
+    minimum of games, which cut a total's ranking where the bare stat's
+    took none."""
+    from association.query.compose.core import Query
+
+    reading = _read(con, question)
+    assert reading.measure is not None and reading.measure.how == how
+    assert ("most" in reading.unread) == (how != "total" and "most" in question)
+    planned = plan_point(reading)
+    assert isinstance(planned, Query) and planned.source == source
+    if planned.aggregate.value == "total":
+        assert planned.minimum_games is None
 
 
 @pytest.mark.parametrize("question", ["list nba players most wins in a career", "most career wins", "most playoff wins by player nba 2020s"])

@@ -32,6 +32,7 @@ from association.query.entities import BOX_SCORES, SHOT_AVAILABILITY
 from association.query.line import LineCandidate, LineCandidates, LinesRead
 from association.query.lines import keyed_at_least, measure_filters, relation_lines, threshold_count_line, threshold_line, threshold_of
 from association.query.measure import (
+    CATALOG,
     GAMES_STATS,
     MADE_TO_ATTEMPTED,
     NETPOINTS_PER_100,
@@ -2828,6 +2829,35 @@ def _measure_how(asked: PointShape | None, words: MeasureWords, key: str | None,
             claims.append(Claim(found.start(), found.end(), "measure"))
         return "per_game"
     return None
+
+
+def most_under(asked: PointShape | None, words: MeasureWords, read: MeasureRead, span: Span) -> MeasureRead:
+    """The measure with "most" read where it leads the stat's own word on
+    a players' ranking over ONE season: the season's total ("nba most steals
+    2023 2024" is the 150 of Gilgeous-Alexander and Fox, where the record
+    books' per-game title ranked Marcus Smart's 2.1 a game first; Jeff's
+    ruling, 2026-12-20, ISSUES.md #596), claimed by the measure. Read after
+    the span, which it reads: over a career or a range of seasons a bare
+    box-score name already ranks by its total (:func:`~association.query.measure.metric_name`,
+    ``compose.plan._ranked_as_the_season_line``), so "most" decides nothing
+    there and stays unread. Not where the words name a form ("per game",
+    "average", "total", a per-game key such as "ppg"), nor of a stat whose
+    bare name already ranks by its count (a make) or that has no season
+    total (a percentage, a rating, fouls, minutes).
+
+    .. versionadded:: 7.0.0
+    """
+    measure = read.measure
+    if _ranked_as(asked) != PLAYER_RANKING or measure is None or words.most is None or measure.how is not None or measure.unit is not None:
+        return read
+    if span.career or span.since is not None or span.until is not None or words.ranked_per_game is not None:
+        return read
+    stat, found = words.most
+    catalog_key, _, _, keyed_how, _ = key_of(measure.as_typed)
+    spec = CATALOG.get(measure.key) if measure.whose == "own" and stat == measure.key and keyed_how is None and catalog_key in (None, measure.key) else None
+    if spec is None or spec.total_metric is None or spec.metric == spec.total_metric:
+        return read
+    return MeasureRead(replace(measure, how="total"), (*read.claims, Claim(found.start(), found.end(), "measure")))
 
 
 def _measure_whose(asked: PointShape | None, words: MeasureWords, key: str | None, whose: MeasureWhose, claims: tuple[Claim, ...]) -> tuple[MeasureWhose, tuple[Claim, ...]]:

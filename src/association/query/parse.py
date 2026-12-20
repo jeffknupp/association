@@ -37,7 +37,7 @@ from association.query.line import LinesNamed, LinesRead, lines_named, read_line
 from association.query.measure import BOOLEAN_KEYS, MeasureContext, key_of, named, read_measure
 from association.query.measures import PERIOD_COLUMNS, PERIOD_RATE_STATS, TEAM_PERIOD_COLUMNS
 from association.query.period import periods_together, read_period, respelled
-from association.query.point import cuts_under, lines_under, measure_under, minimum_under, period_under, read_point, span_under, window_under
+from association.query.point import cuts_under, lines_under, measure_under, minimum_under, most_under, period_under, read_point, span_under, window_under
 from association.query.reading import (
     GAME_HIGHS,
     NETPOINTS_FINGERPRINT,
@@ -1109,7 +1109,8 @@ def _tagged(
     reached = _reached_spans(settled, companions, phrases)
     read = lines_under(asked, read_lines(question), beside_line=beside_line, reached=reached)
     measure_context = _tagged_measure_context(settled, question, read)
-    measure = measure_under(asked, read_measure(question), measure_context)
+    measure_words = read_measure(question)
+    measure = measure_under(asked, measure_words, measure_context)
     period = period_under(asked, read_period(question))
     cuts_context = CutsContext(opponent=settled.opponent, without=absent(companions), inactive=inactive)
     cuts = cuts_under(asked, read_cuts(question, cuts_context), split=split.split)
@@ -1123,6 +1124,8 @@ def _tagged(
     franchise_games = bool(settled.subject.teams) and settled.subject.player is None and measure.measure is not None and measure.measure.key == "games_played"
     implied = _SpanImplied.of(companions, cuts, kept.minimum, inactive=inactive, teams=settled.subject.teams, yes_no_stat=window_context.boolean_stat, franchise_games=franchise_games)
     span = span_under(asked, read_span(question, _tagged_span_context(settled, question, window=window.window, cuts=cuts, implied=implied)))
+    # "Most" reads the season's total over one season alone, so after the span (#596).
+    measure = most_under(asked, measure_words, measure, span.span)
     scope = Reading(
         who=settled.subject, split=split.split, lines=(*lines, *read.lines), measure=measure.measure, period=period.period, cuts=cuts.cuts, window=window.window, span=span.span, minimum=kept.minimum
     )
