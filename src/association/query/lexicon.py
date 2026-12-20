@@ -972,11 +972,12 @@ BOTH_SEASON_TYPES_WORDS = re.compile(
 # high - CAREER_HIGH is blanked out before these are read where a season is
 # named beside it.
 CAREER_WORDS = re.compile(
-    r"\b(?:career|all[- ]?time|ever|(?:in|of)\s+(?:the\s+)?(?:[\w.'-]+\s+){0,2}history|of\s+all\s+time|franchise\s+(?:history|records?|leaders?|best|high))\b",
+    r"\b(?:career|all[- ]?time|ever|(?:in|of)\s+(?:the\s+)?(?:[\w.'-]+\s+){0,2}history|(?:nba|league)\s+history|of\s+all\s+time|franchise\s+(?:history|records?|leaders?|best|high))\b",
     re.IGNORECASE,
 )
-"""Every season on record, named: "career", "all-time", "in NBA history" -
-and a franchise's ("in cavs history", "in knicks franchise history",
+"""Every season on record, named: "career", "all-time", "in NBA history"
+("most points nba history" too, with no "in", which read the current
+season) - and a franchise's ("in cavs history", "in knicks franchise history",
 "franchise leader", ISSUES.md #167).
 
 .. versionadded:: 6.0.0
@@ -4533,10 +4534,6 @@ NAMES_NOT_ON_RECORD: dict[str, str] = {
     "maurice stokes": "Maurice Stokes",
     "dave cowens": "Dave Cowens",
     "billy cunningham": "Billy Cunningham",
-    # On record under his later name, Metta World Peace: a former name is
-    # no abbreviation or short form (the nickname table's rule), so it is
-    # refused by the name as typed rather than read as somebody else.
-    "ron artest": "Ron Artest",
 }
 """Full names of players the warehouse holds no row of whose one word
 would read a namesake on record, by spelling: the name each is read as.
@@ -5381,6 +5378,15 @@ TOTAL_WORD = re.compile(r"\btotal\b", re.IGNORECASE)
 """A total asked where a ranking would average: "total points".
 
 .. versionadded:: 6.0.0
+"""
+MOST_LEADS = re.compile(r"\bmost\s+(?=\S)", re.IGNORECASE)
+""""Most" with the word after it, which a players' ranking reads as the
+season's total where it leads the stat itself ("most steals 2023-24": the
+150 of Gilgeous-Alexander and Fox, not a per-game title; Jeff's ruling,
+2026-12-20, ISSUES.md #596) - read by ``measure.read_measure`` only where
+the match ends where a stat's own word starts.
+
+.. versionadded:: 7.0.0
 """
 VERSUS_OR_AGAINST_WORD = re.compile(r"\b(vs\.?|versus|against)\b", re.IGNORECASE)
 """A versus word, whole - wherever it stands (:data:`VERSUS_OR_AGAINST`

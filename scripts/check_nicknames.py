@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Warehouse check for entities.PLAYER_NICKNAMES.
+"""Warehouse check for entities.PLAYER_NICKNAMES and entities.FORMER_NAMES.
 
 The table is hand-curated and its correctness is a claim about the warehouse,
 not about the code: every value has to name exactly one player, and no key may
@@ -13,6 +13,11 @@ Run it after editing the table. A failure is one of three things: a value that
 no longer matches a player (an ESPN spelling change, or a player the current
 warehouse does not reach back far enough to hold), a value that became
 ambiguous, or a key that collides with a real player's name.
+
+The former legal names (``FORMER_NAMES``, Jeff's ruling of 2026-12-20) are
+checked the same way and more strictly: the later name on exactly one row,
+and the former name, spelled with its hyphens as spaces, on none - a former
+name that is another player's name on record is no alias of anybody.
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ import sys
 import duckdb
 
 from association.cli.paths import default_db_path
-from association.query.entities import PLAYER_NICKNAMES, _initials, active_of, players_of
+from association.query.entities import FORMER_NAMES, PLAYER_NICKNAMES, _initials, active_of, players_of
 from association.query.names import loaded as names_loaded
 
 # Keys that ARE another player's real name token, kept on purpose: one player
@@ -72,6 +77,26 @@ def initials_shared(nicknames: dict[str, str], active: list[str]) -> dict[str, l
     return shared
 
 
+def former_name_faults(former: dict[str, str], names: list[str]) -> list[str]:
+    """What is wrong with each entry of ``former`` (a former legal name to
+    the name on record) against the warehouse's ``names``: a later name on
+    no row or on several, or a former name some row holds - by its words,
+    a hyphen read as a space, case ignored."""
+
+    def spelled(name: str) -> str:
+        return " ".join(re.split(r"[\s-]+", name.strip().casefold()))
+
+    held = [spelled(name) for name in names]
+    faults: list[str] = []
+    for key, target in sorted(former.items()):
+        hits = [n for n in names if n.casefold() == target.casefold()]
+        if len(hits) != 1:
+            faults.append(f"{key!r} -> {target!r}: the later name matches {len(hits)} players {hits[:3]}")
+        if spelled(key) in held:
+            faults.append(f"{key!r} -> {target!r}: the former name is a player's name on record")
+    return faults
+
+
 def main() -> int:
     """Check every nickname against the warehouse. Returns a process exit code."""
     parser = argparse.ArgumentParser()
@@ -111,7 +136,18 @@ def main() -> int:
         failures += 1
 
     print(f"\n{len(PLAYER_NICKNAMES) - failures}/{len(PLAYER_NICKNAMES)} nicknames check out against {args.db_path}")
-    return 1 if failures else 0
+    former = _main_former_names(names, args.db_path)
+    return 1 if failures or former else 0
+
+
+def _main_former_names(names: list[str], db_path: str) -> int:
+    """Check every former legal name against the warehouse's ``names``,
+    printing each fault and the count; how many faults there were."""
+    former = former_name_faults(FORMER_NAMES, names)
+    for fault in former:
+        print(f"FAIL  {fault}")
+    print(f"{len(FORMER_NAMES) - len({fault.split(' -> ')[0] for fault in former})}/{len(FORMER_NAMES)} former names check out against {db_path}")
+    return len(former)
 
 
 if __name__ == "__main__":

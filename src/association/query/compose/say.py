@@ -551,6 +551,10 @@ def decision_phrase(each: Decided, **said_with: Any) -> str:
         # A single game's high whose words name no stat, read by points (the
         # feed sample's FS362): said, with the wording that names another.
         text = f'(No stat was named, so this reads {each.chose} - name one, "career high in rebounds", to ask about another.)'
+    elif each.kind == "name_reading" and each.why == "former_name":
+        # A former legal name read as the player on record under the later
+        # one (ISSUES.md #598): the name printed is not the name typed.
+        text = f"('{each.before}' was read as {each.chose}, the name he is on record under.)"
     elif each.kind == "season_fallback":
         text = f"No games this season, so these are his most recent {said_with['games']}{said_with['at']}, from the {said_with['season_label']}."
     elif each.kind == "also_matched":
@@ -587,6 +591,16 @@ def say_stat_default(read_as: str) -> str:
     .. versionadded:: 7.0.0
     """
     return decision_phrase(Decided(kind="stat_default", field="measure", chose=read_as, why="no stat named"))
+
+
+def say_former_name(typed: str, read_as: str) -> str:
+    """A former legal name the parser read as the player on record under the
+    later one (its ``player`` decision: "ron artest" as Metta World Peace),
+    said as the ``name_reading`` decision.
+
+    .. versionadded:: 7.0.0
+    """
+    return decision_phrase(Decided(kind="name_reading", field="player", chose=read_as, before=typed, why="former_name"))
 
 
 def say_spelling_read(typed: str, read_as: str) -> str:
@@ -1000,6 +1014,10 @@ def suggestion(text: str, candidates: Sequence[str], kind: str = "player") -> st
     return f"No {kind} found matching {text!r} - did you mean {joined}?"
 
 
+#: The words an epithet opens with and a name never does ("The Answer").
+_EPITHET_LEADS = frozenset({"the", "a", "an"})
+
+
 def _say_name_unmatched(facts: Mapping[str, Any]) -> str:
     """A name nothing matched and nothing is near: the plain refusal, and
     for a player's name of two or more words the one cause the warehouse
@@ -1007,10 +1025,14 @@ def _say_name_unmatched(facts: Mapping[str, Any]) -> str:
     about two men who retired before ESPN's box scores begin, and "no
     player matching" read as a spelling problem. A one-word name (initials,
     a nickname, a stray word) says nothing of the kind, and a near spelling
-    is asked about instead of refused."""
+    is asked about instead of refused. Nor does an epithet led by an article
+    ("The Answer", "The Glove"), which is no name a box score could hold:
+    said there, the hedge was a false cause, the two men on record
+    (ISSUES.md #598)."""
     kind = facts.get("kind", "player")
     said = suggestion(facts["asked"], (), kind)
-    if kind == "player" and len([w for w in str(facts["asked"]).split() if w.strip("'.-")]) >= 2:
+    words = [w for w in str(facts["asked"]).split() if w.strip("'.-")]
+    if kind == "player" and len(words) >= 2 and words[0].casefold() not in _EPITHET_LEADS:
         said += " ESPN's box scores, which the warehouse's players come from, start with 1993-94, so a player whose career ended before then may not be on record."
     return said
 
@@ -5113,7 +5135,11 @@ def say_shot_chart(result: Result) -> Answer:
     said = [note(each.kind, note_phrase(each, about=name), **each.facts) for each in result.notes if each.kind != "floor"]
     floor = "".join(note(each.kind, note_phrase(each, about=name), **each.facts) for each in result.notes if each.kind == "floor")
     if chart.path is not None:
-        context = result.narrowing.phrase
+        # One season with nothing narrowing it is named as the narrowing
+        # names its own ("in the 2019 postseason in the Finals"): unsaid,
+        # "Kawhi shot chart 2018 2019" named no season (ISSUES.md #597).
+        # A career says its span in its own note.
+        context = result.narrowing.phrase or (f"in the {_span_phrase(result.span)}" if result.span.season is not None and not result.span.career else "")
         who = f"{name} ({context})" if context else name
         message = f"Rendered shot chart for {who} ({chart.made}/{chart.attempted} made, {chart.made / chart.attempted:.1%}) to {chart.path}"
         message += "".join(decision_phrase(each) for each in result.decisions if each.kind == "also_matched")

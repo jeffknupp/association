@@ -711,7 +711,16 @@ epithet is a key ("we're not going to support them"): one the model copies
 verbatim is refused by it or asked about where the reading can tell, and
 may be read wrongly where it cannot ("bubba chuck" holds Bubba Wells's
 given name; "half man half amazing" a period word) - a known gap, never a
-reason for a key. A model's span is a player's only where each of its
+reason for a key. **A former legal name is the third class** (Jeff,
+2026-12-20; `entities.FORMER_NAMES`): "ron artest" is Metta World Peace,
+the later name on exactly one row and the former on none (checked by
+`scripts/check_nicknames.py`, which fails a former name that is another
+player's name on record). It is read wherever a nickname is read (the two
+tables together are `entities.PLAYER_ALIASES`) and, since the name printed
+is not the name typed, said in the answer: the parser records a `player`
+decision (`parse._reading_former_names`), said as the `name_reading`
+decision ("'ron artest' was read as Metta World Peace, the name he is on
+record under."). A model's span is a player's only where each of its
 words starts a word of his name (`find_players(..., whole=True)` in
 `parse.classify_span`): "ant man" is inside "Domantas".
 

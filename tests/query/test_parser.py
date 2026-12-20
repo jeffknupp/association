@@ -1469,13 +1469,14 @@ def test_a_word_the_reading_read_or_that_restates_the_shape_is_no_defaulted_word
 
 
 @pytest.mark.parametrize(
-    ("question", "how"), [("most total points by a center this season", "total"), ("most points by a center this season", None), ("Lyngby bk total corners last 5 games average", "total")]
+    ("question", "how"), [("most total points by a center this season", "total"), ("most points by a center this season", "total"), ("Lyngby bk total corners last 5 games average", "total")]
 )
 def test_a_total_asked_on_the_game_level_ranking_is_the_measures_own(con: duckdb.DuckDBPyConnection, question: str, how: str | None) -> None:
     """ "total" on the league's game-level ranking is how the measure is
     asked (``Measure.how``): the point reader writes it on its point's
     measure, which the planner derives the ranking's sum from (D5) - a
-    measure of no key where the words name none the catalog holds."""
+    measure of no key where the words name none the catalog holds; and
+    "most" leading the stat over one season asks the same (#596)."""
     reading = _read(con, question)
     assert reading.has_point and reading.read_as == PointShape("player_games", "ranking", "player")
     assert reading.measure is not None and reading.measure.how == how
@@ -1769,6 +1770,41 @@ def test_a_total_asked_of_the_season_ranking_ranks_the_total(con: duckdb.DuckDBP
         assert planned.aggregate.value == "total"
 
 
+@pytest.mark.parametrize(
+    ("question", "how", "source"),
+    [
+        ("nba most steals player 2023 2024", "total", "seasons"),
+        ("who has the most points this season", "total", "seasons"),
+        ("most steals vs boston this season", "total", "games"),
+        # Over a range or a career the bare name already ranks by its total: "most" decides nothing.
+        ("most steals since 2020", None, "games"),
+        ("most career steals", None, "seasons"),
+        # The form the words name stands; a make ranks by its count already; fouls have no season total.
+        ("most steals per game 2023-24", "per_game", "seasons"),
+        ("who averaged the most rebounds in 2024", "per_game", "seasons"),
+        ("most threes 2023-24", None, "seasons"),
+        ("most fouls 2023-24", None, "seasons"),
+        ("who leads the league in steals 2023-24", None, "seasons"),
+    ],
+)
+def test_most_of_a_stat_over_one_season_ranks_the_total(con: duckdb.DuckDBPyConnection, question: str, how: str | None, source: str) -> None:
+    """#596 (Jeff's ruling, 2026-12-20): "most <stat>" over one season ranks
+    the season's total, where it ranked the per-game title (Marcus Smart's
+    2.1 steals a game over the 150 of Gilgeous-Alexander and Fox), "most"
+    the measure's claim; and a total ranked over the games takes no default
+    minimum of games, which cut a total's ranking where the bare stat's
+    took none."""
+    from association.query.compose.core import Query
+
+    reading = _read(con, question)
+    assert reading.measure is not None and reading.measure.how == how
+    assert ("most" in reading.unread) == (how != "total" and "most" in question)
+    planned = plan_point(reading)
+    assert isinstance(planned, Query) and planned.source == source
+    if planned.aggregate.value == "total":
+        assert planned.minimum_games is None
+
+
 @pytest.mark.parametrize("question", ["list nba players most wins in a career", "most career wins", "most playoff wins by player nba 2020s"])
 def test_a_players_wins_rank_the_players_by_the_games_they_won(con: duckdb.DuckDBPyConnection, question: str) -> None:
     """#440: "most wins" ranks the players by the games their team won with
@@ -1989,6 +2025,44 @@ def test_a_given_name_in_a_names_place_is_a_name_kept_as_typed(con: duckdb.DuckD
     assert _read(con, "michael jordan vs kobe", [], "").who.players == ("Michael Jordan", "Kobe Bryant")
     assert _read(con, "jordan clarkson stats", [], "").who.players == ("Jordan Clarkson",)
     assert "jordan" not in _read(con, "kobe stats for jordan fans", [], "").who.players
+
+
+def test_an_ordinary_word_beside_a_versus_word_is_a_name(con: duckdb.DuckDBPyConnection) -> None:
+    """#595: a word on a side of a versus word that names nobody, where the
+    other side names a player, stands where only a name stands - an
+    ordinary word too: "curry vs jordan poole" answered Poole alone,
+    "curry" being a food. A surname
+    two or more players share is kept as typed (resolution asks which); one
+    player's is his ("harden"), on the side before the versus word. Not beside a team ("curry vs the suns"),
+    nor an ordinary word anywhere else."""
+    con.execute("INSERT INTO players VALUES ('30', 'Stephen Curry'), ('31', 'Seth Curry'), ('32', 'Jordan Poole'), ('33', 'James Harden'), ('34', 'Travis Best')")
+    assert _read(con, "curry vs jordan poole", [], "").who.players == ("curry", "Jordan Poole")
+    assert _read(con, "jordan poole vs curry", [], "").who.players == ("Jordan Poole", "curry")
+    assert _read(con, "harden vs jordan poole", [], "").who.players == ("James Harden", "Jordan Poole")
+    # The whole side of the versus word, not only the word beside it.
+    assert _read(con, "curry stats vs jordan poole", [], "").who.players == ("curry", "Jordan Poole")
+    assert _read(con, "harden career vs jordan poole", [], "").who.players == ("James Harden", "Jordan Poole")
+    assert "Travis Best" not in _read(con, "jordan poole best game vs boston", [], "").who.players
+
+
+@pytest.mark.parametrize(
+    ("question", "typed"),
+    [("ron artest vs carmelo anthony", "ron artest"), ("lakers record without ron artest in 2010", "ron artest"), ("Ron Artest's stats in 2004", "Ron Artest")],
+)
+def test_a_former_legal_name_is_the_player_on_record_under_the_later_one(con: duckdb.DuckDBPyConnection, question: str, typed: str) -> None:
+    """#598 (Jeff's ruling, 2026-12-20): a former legal name is an alias of
+    the player on record under the later one (``entities.FORMER_NAMES``),
+    read in any position a name is read and recorded as the parser's
+    ``player`` decision, which the answer says - where "ron artest vs
+    carmelo anthony" was refused as a player who may have retired before
+    the box scores begin."""
+    from association.query.compose.say import say_former_name
+
+    con.executemany("INSERT INTO players VALUES (?, ?)", [("25", "Metta World Peace"), ("1975", "Carmelo Anthony"), ("2400", "Ron Harper")])
+    reading = _read(con, question)
+    assert "Metta World Peace" in {*reading.who.players, *(c.player for c in reading.companions)}
+    assert Decision("parser", "player", typed, "Metta World Peace", "a former legal name of the player on record under the later one") in reading.decisions
+    assert say_former_name(typed, "Metta World Peace") == f"('{typed}' was read as Metta World Peace, the name he is on record under.)"
 
 
 def test_a_name_not_on_record_beside_one_who_is_is_kept_and_never_half_read(con: duckdb.DuckDBPyConnection) -> None:

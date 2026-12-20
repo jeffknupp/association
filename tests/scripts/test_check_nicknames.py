@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from types import ModuleType
 
-from association.query.entities import PLAYER_NICKNAMES, _initials
+from association.query.entities import FORMER_NAMES, PLAYER_NICKNAMES, _initials
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,3 +47,20 @@ def test_no_key_of_three_letters_is_two_players_initials_on_record() -> None:
             assert key in check.DELIBERATE_INITIALS, key
             continue
         assert [name for name in roster if _initials(name) == key] == [target], key
+
+
+def test_a_former_name_on_record_or_a_later_name_off_it_fails_the_check() -> None:
+    """A former legal name is an alias only where the later name is one row
+    and the former name none (#598): "chris jackson" held by a player on
+    record would be his, never Mahmoud Abdul-Rauf's."""
+    names = ["Metta World Peace", "Chris Jackson", "Mahmoud Abdul-Rauf", "Nene "]
+    assert check.former_name_faults({"ron artest": "Metta World Peace", "nene hilario": "Nene "}, names) == []
+    assert len(check.former_name_faults({"chris jackson": "Mahmoud Abdul-Rauf"}, names)) == 1
+    assert len(check.former_name_faults({"ron artest": "Ron Artest"}, names)) == 1
+
+
+def test_every_former_name_checks_out_on_the_roster() -> None:
+    """The nearest the offline suite can hold: the roster the tests read
+    names from holds every later name once and no former name."""
+    roster = [name for _id, name in json.loads((ROOT / "tests" / "names" / "players.json").read_text()) if name]
+    assert check.former_name_faults(FORMER_NAMES, roster) == []

@@ -478,6 +478,11 @@ def _ranked_as_the_season_line(q: Query) -> Query:
     were asked (the feed sample's FS026; decision D17's measurement)."""
     if not (q.skeleton == "grouped" and q.group == "player" and q.subject == "everyone" and q.source == "games"):
         return q
+    if q.aggregate == Aggregate.TOTAL:
+        # A total the words asked ("most steals", "total points") needs no
+        # qualifier either: the default minimum of games cut a total's
+        # ranking where the bare stat's did not (ISSUES.md #596).
+        return replace(q, minimum_games=q.minimum_games if q.minimum is not None else None)
     measure = q.measure
     if q.aggregate != Aggregate.PER_GAME or measure is None or measure.how is not None or not q.measures or stat_measure(measure) != q.measures[0]:
         return q

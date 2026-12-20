@@ -1721,12 +1721,31 @@ class Alternative:
             # (One game of his, the latest: a log of that game, where the
             # words asked his line or a quarter's figure over the career.)
             return False
-        kept = ("who", "cuts", "companions", "lines", "measure", "split", "period", "minimum")
+        kept = ("who", "cuts", "companions", "lines", "split", "period", "minimum")
         if any(getattr(read, name) != getattr(asked, name) for name in kept) or read.span != self.span:
+            return False
+        if read.measure != asked.measure and not _reached_by_most(asked, read):
             return False
         if self.kind == "latest":
             return read.window.count == 1 and read.window.order == "recent"
         return read.window == asked.window
+
+
+def _reached_by_most(asked: Filtered, read: Filtered) -> bool:
+    """Whether ``read``'s measure is ``asked``'s but for the season total
+    "most" reads over ONE season alone (``point.most_under``, ISSUES.md
+    #596): "nba most steals 2023 2024" ranks the season's total
+    (``Measure.how`` "total") and its alternative "... 2023 and 2024" the
+    same measure bare over a range, which ranks by the total already - one
+    measure, read in the form each span takes it. Only that pair: the
+    total on the one season, the bare name over a career or a range."""
+    one, over = (asked, read) if asked.measure is not None and asked.measure.how == "total" else (read, asked)
+    if one.measure is None or over.measure is None or one.measure.how != "total" or over.measure.how is not None:
+        return False
+    if replace(one.measure, how=None) != over.measure:
+        return False
+    spans_seasons = over.span.career or over.span.since is not None or over.span.until is not None
+    return spans_seasons and not (one.span.career or one.span.since is not None or one.span.until is not None)
 
 
 @dataclass(frozen=True)

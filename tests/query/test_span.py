@@ -144,6 +144,9 @@ def test_a_range_of_calendar_days_is_the_seasons_its_days_fall_in() -> None:
         "most points in a game in knicks franchise history",
         "knicks franchise leader in points",
         "most points in nba history",
+        # ... and the league's with no "in": it read the current season.
+        "most points nba history",
+        "most blocks as a guard nba history",
     ],
 )
 def test_a_franchises_history_is_a_career(question: str) -> None:

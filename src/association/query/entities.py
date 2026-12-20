@@ -318,6 +318,43 @@ PLAYER_NICKNAMES = {
 }
 
 
+# A former LEGAL name of a player on record under the later one - the third
+# class beside the nickname table's abbreviations and short forms and the
+# epithets nothing supports (Jeff's ruling, 2026-12-20, ISSUES.md #598): "ron
+# artest" is Metta World Peace, and a question naming him by the name he
+# played most of his career under was refused as a player who may have
+# retired before the box scores begin, a false cause. Each entry is a real
+# legal name change, the later name on exactly one row of `players` and the
+# former name on none, and no former name here is another player's name on
+# record (`scripts/check_nicknames.py` checks both against the warehouse). Read
+# in every position a name is read, as the nickname table is
+# (:data:`PLAYER_ALIASES`), and SAID in the answer (the ``name_reading``
+# decision, ``why="former_name"``), since the name printed is not the name
+# typed. A later legal name the record does not hold yet ("metta
+# sandiford-artest") is no former name, and stays out.
+FORMER_NAMES = {
+    "ron artest": "Metta World Peace",
+    "chris jackson": "Mahmoud Abdul-Rauf",
+    "brian williams": "Bison Dele",
+    "enes kanter": "Enes Freedom",
+    "nene hilario": "Nene ",  # ESPN spells his row with a trailing space (ISSUES.md, the NetPoints name map)
+    "olivier saint jean": "Tariq Abdul-Wahad",
+    "olivier saint-jean": "Tariq Abdul-Wahad",
+}
+"""A player's former legal name, as typed, to the name he is on record under.
+
+.. versionadded:: 7.0.0
+"""
+
+PLAYER_ALIASES = {**PLAYER_NICKNAMES, **FORMER_NAMES}
+"""Every key a player is read by in place of his name, in every position a
+name is read: the nickname table (:data:`PLAYER_NICKNAMES`) and the former
+legal names (:data:`FORMER_NAMES`).
+
+.. versionadded:: 7.0.0
+"""
+
+
 # The letters NFKD leaves whole, having no decomposition - a dotless i, a
 # stroked o, d or l, an eszett, the ligatures - which the ASCII encode then
 # dropped: Omer Asik typed with his dotless i folded to "Ask", a stroked D
@@ -1259,7 +1296,7 @@ def find_players(players: names.PlayerIndex, text: str, limit: int | None = MAX_
     # Matched against the WHOLE query, never as a substring, so "book" resolves
     # to Devin Booker while "notebook" is untouched - and "Ant" stops matching
     # every player with "ant" in their name (Durant, Anthony, Antetokounmpo).
-    text = PLAYER_NICKNAMES.get(text.strip().casefold(), _fold(text))
+    text = PLAYER_ALIASES.get(text.strip().casefold(), _fold(text))
     tokens = [t for t in text.split() if t]
     if not tokens:
         return []

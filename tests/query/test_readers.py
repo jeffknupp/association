@@ -1836,6 +1836,8 @@ def test_shot_chart_writes_a_file_and_reports_its_path(sc_ctx: AnswerContext) ->
     result = shot_chart(sc_ctx, Reading(who=Who(kind="player", players=("Stephen Curry",)), span=Span(season=current_season())))
     assert "Rendered shot chart for Stephen Curry" in (result.text or "")
     assert list((sc_ctx.out_dir).glob("*.html"))
+    # #597: one season names its season, as a narrowing names its own.
+    assert f"Rendered shot chart for Stephen Curry (in the {current_season()} regular season) (1/2 made" in (result.text or "")
 
 
 def test_shot_chart_reads_a_nickname_token_by_token(sc_ctx: AnswerContext) -> None:
