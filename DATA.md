@@ -819,6 +819,14 @@ the table's 1988 floor and are easy to get wrong from the response alone.
   (see "The athlete gamelog ... counts All-Star games", below). It is false on
   all 30 rows of the warehouse's `teams` table and nothing on the query side
   reads it.
+- **All-Star games are on the scoreboard, and their box scores are the
+  rosters** (probed 2026-12-20): the scoreboard serves each as a
+  regular-season event whose competition type is `ALLSTAR` (id 4) - 2003
+  (`230209031`), 2010 (`300214032`), three games of the 2025 tournament
+  (`401752955` to `401752957`); none on the dates of the 1998 and 2001 games.
+  The 2010 summary's box score lists twelve players a side with the starters
+  flagged. The warehouse holds no such game. A box score lists who PLAYED:
+  a player selected and injured is not in it.
 - **ESPN publishes honors, through two collections the pull does not read**
   (probed 2026-12-19, Phase 8 step 0). The core API's
   `seasons/{year}/awards` lists a season's awards and
@@ -983,15 +991,43 @@ the useful half of this entry is what is wrong with it.
   one more.
 - **What it holds that we do not:** a `clutch` category (offense, defense,
   total) beside the 22 in `nba.netpoints.FINGERPRINT_CATEGORIES`; and `dob`,
-  `height` and `draftYear` per player. Whether the bucket's season file now
-  carries `clutch` too is not checked.
+  `height` and `draftYear` per player. **The bucket's season file carries
+  `clutch` too** (`net-pts/fingerprint-files/nbafingerprint_2025.json`, read
+  2026-12-20: the same 81 fields, 23 categories), so the category is missing
+  from the warehouse by the parser's list, not by the source.
 - **`average_position` is already held**: a decimal position 1.0-5.0 per
   player-season, in `net_points_player_fingerprint` (every row, 2019-2026)
   and `net_points_player_components`; no reader uses it.
-- **Other NBA views the site routes to**, their requests not yet read:
-  `nba-net-pts` (and `-100`, `-Day`, `-WAR`), `nba-player-gamelog`,
-  `nba-daily-summary`, `nba-teams`, `nba-team-4FA` (and `-game`),
-  `nba-lineups`, `nba-box`, `nba-award-leaders`, `nba-award-calendar`.
+- **The other NBA views, by the request each makes** (the page scripts read
+  2026-12-20; files in the bucket `nfl-player-metrics`, under `net-pts/`,
+  unless a path under `espnanalytics.com/api/` is given):
+  - `nba-net-ptsWAR`: `nba_net_ptsWAR_data.json`, wins above replacement
+    (`tWAR`, `oWAR`, `dWAR`) per player, team, season and season type, 7,365
+    rows, seasons 2018-2026 by starting year. Its season types are "Regular
+    Season", "Playoffs", "PlayIn" and "IST Championship". Not fetched.
+  - `nba-wpa_net`: `nba_wpa_data.json`, win probability added (`overall`,
+    `offense`, `defense`), the same rows and keys. Not fetched.
+  - `nba-team-4FA` and `-game`: `nba-tmseas4FA_data.json`, each TEAM GAME's
+    net points by eight factors (fast break, twos, threes, free throws,
+    putbacks, rebounds, turnovers, miscellaneous) for offense, defense and
+    total, 18,668 team-games, 2019-2026, keyed by NBA.com's game id with the
+    date, both abbreviations and the score. Not fetched.
+  - `nba-lineups`: despite its name, no five-man lineups.
+    `nba-plyrmeanseas4FA_data.json` is each PLAYER-season's mean by the same
+    eight factors (3,858 player-seasons, 2019-2024 only), with a decimal
+    `position`. Not fetched.
+  - `nba-teams`: `api/team-data?league=nba&season=`, which the pull reads.
+  - `nba-net-pts`, `-100`, `-Day`: the two flat files the pull reads.
+  - `nba-player-gamelog`: `api/kleya/nba_game_log` and
+    `api/kleya/nbaplayerlist` (752 players, id and name); `nba-box` and
+    `nba-daily-summary` read the per-game bucket the pull reads.
+  - `nba-award-leaders`: `api/kleya/nba_award_leaderboard`, which refuses a
+    request without a game-code range, an action type, a season and a
+    playoff flag (their values not worked out), beside the WAR file.
+  - `api/nba-salaries`: the CURRENT season's contracts alone (949 players and
+    assets by team, the cap and apron thresholds; "2026-27", regenerated the
+    day it was read), with no past season. The draft and trade simulators
+    read it.
 
 ### What was looked for on 2026-12-19 and not found
 
