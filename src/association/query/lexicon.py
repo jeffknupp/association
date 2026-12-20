@@ -972,11 +972,12 @@ BOTH_SEASON_TYPES_WORDS = re.compile(
 # high - CAREER_HIGH is blanked out before these are read where a season is
 # named beside it.
 CAREER_WORDS = re.compile(
-    r"\b(?:career|all[- ]?time|ever|(?:in|of)\s+(?:the\s+)?(?:[\w.'-]+\s+){0,2}history|of\s+all\s+time|franchise\s+(?:history|records?|leaders?|best|high))\b",
+    r"\b(?:career|all[- ]?time|ever|(?:in|of)\s+(?:the\s+)?(?:[\w.'-]+\s+){0,2}history|(?:nba|league)\s+history|of\s+all\s+time|franchise\s+(?:history|records?|leaders?|best|high))\b",
     re.IGNORECASE,
 )
-"""Every season on record, named: "career", "all-time", "in NBA history" -
-and a franchise's ("in cavs history", "in knicks franchise history",
+"""Every season on record, named: "career", "all-time", "in NBA history"
+("most points nba history" too, with no "in", which read the current
+season) - and a franchise's ("in cavs history", "in knicks franchise history",
 "franchise leader", ISSUES.md #167).
 
 .. versionadded:: 6.0.0
