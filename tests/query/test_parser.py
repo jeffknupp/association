@@ -2027,6 +2027,24 @@ def test_a_given_name_in_a_names_place_is_a_name_kept_as_typed(con: duckdb.DuckD
     assert "jordan" not in _read(con, "kobe stats for jordan fans", [], "").who.players
 
 
+def test_an_ordinary_word_beside_a_versus_word_is_a_name(con: duckdb.DuckDBPyConnection) -> None:
+    """#595: a word on a side of a versus word that names nobody, where the
+    other side names a player, stands where only a name stands - an
+    ordinary word too: "curry vs jordan poole" answered Poole alone,
+    "curry" being a food. A surname
+    two or more players share is kept as typed (resolution asks which); one
+    player's is his ("harden"), on the side before the versus word. Not beside a team ("curry vs the suns"),
+    nor an ordinary word anywhere else."""
+    con.execute("INSERT INTO players VALUES ('30', 'Stephen Curry'), ('31', 'Seth Curry'), ('32', 'Jordan Poole'), ('33', 'James Harden'), ('34', 'Travis Best')")
+    assert _read(con, "curry vs jordan poole", [], "").who.players == ("curry", "Jordan Poole")
+    assert _read(con, "jordan poole vs curry", [], "").who.players == ("Jordan Poole", "curry")
+    assert _read(con, "harden vs jordan poole", [], "").who.players == ("James Harden", "Jordan Poole")
+    # The whole side of the versus word, not only the word beside it.
+    assert _read(con, "curry stats vs jordan poole", [], "").who.players == ("curry", "Jordan Poole")
+    assert _read(con, "harden career vs jordan poole", [], "").who.players == ("James Harden", "Jordan Poole")
+    assert "Travis Best" not in _read(con, "jordan poole best game vs boston", [], "").who.players
+
+
 @pytest.mark.parametrize(
     ("question", "typed"),
     [("ron artest vs carmelo anthony", "ron artest"), ("lakers record without ron artest in 2010", "ron artest"), ("Ron Artest's stats in 2004", "Ron Artest")],

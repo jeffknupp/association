@@ -505,7 +505,9 @@ def _question_players(index: names.NameIndex, question: str, routed: list[str], 
     q_words = [w.casefold() for w in _words(question)]
     dictionary = _dictionary()
     kept: list[str] = []
-    for name in dict.fromkeys(players_named_in(index.players, question)):
+    named = list(dict.fromkeys(players_named_in(index.players, question)))
+    beside = _question_players_beside_versus(question, named, q_words)
+    for name in named:
         matched = [w for w in (x.casefold() for x in _words(name)) if w in q_words]
         if not matched:
             kept.append(name)  # a nickname key the question used: "kat", "sga"
@@ -517,10 +519,27 @@ def _question_players(index: names.NameIndex, question: str, routed: list[str], 
             and not any(question_supports(name, p) for p in routed)
             and not _by_nickname(name, question)
             and not _question_players_in_full(index.players, name, q_words)
+            and not set(matched) <= beside
         ):
             continue
         kept.append(name)
     return kept
+
+
+def _question_players_beside_versus(question: str, named: list[str], q_words: list[str]) -> frozenset[str]:
+    """The words of the side before a versus word that holds no player read
+    where the side after holds one by a word that is no ordinary word
+    (:func:`_versus_sides_open`): there an ordinary word that is one
+    player's name is his ("harden vs jordan poole", "harden career vs
+    jordan poole"; ISSUES.md #595) - read as nobody, the answer was Poole's
+    line alone. Not after the versus word, where "vs lively" on a log would
+    read Dereck Lively II without the given name the ledger counts as read
+    (held, a finding for the lead); and nowhere else: an ordinary word that
+    is somebody's whole name stays an ordinary word ("best" is Travis
+    Best's, "jordan poole best game vs boston")."""
+    dictionary = _dictionary()
+    read = {w for name in named for w in (x.casefold() for x in _words(name)) if w in q_words and w not in dictionary}
+    return _versus_sides_open(question, read, after=False) if read else frozenset()
 
 
 def _question_players_shared(index: names.NameIndex, question: str) -> tuple[list[str], tuple[Claim, ...]]:
@@ -582,7 +601,8 @@ def players_shared_in(index: names.NameIndex, question: str, unread: frozenset[s
     whole |= {w.casefold() for w in words if w.casefold() not in unread}
     found = _question_players_shared_runs(index.players, words, whole)
     whole |= {w.casefold() for name in found for w in _words(name)}
-    placed = _players_shared_in_placed(question, read=bool(taken or found))
+    read_words = {w.casefold() for name in (*taken, *found) for w in _words(name)}
+    placed = _players_shared_in_placed(question, read=bool(taken or found), read_words=read_words)
     for at in range(len(words)):
         name = _players_shared_in_at(index, words, at, whole, placed)
         if name is not None:
@@ -612,7 +632,10 @@ def _players_shared_in_at(index: names.NameIndex, words: list[str], at: int, who
     # name, never a name alone ("lebron and oscar robertson" is no Oscar
     # Tshiebwe).
     given = word.casefold() in placed and not (at + 1 < len(words) and _players_shared_in_name_word(index, words[at + 1].casefold()))
-    sharing = _question_players_shared_by(index, word.casefold(), whole, given=given)
+    # Where only a name stands, an ordinary word that is a surname two or
+    # more players share is a name too ("curry vs jordan poole": ISSUES.md
+    # #595), as a given name is there.
+    sharing = _question_players_shared_by(index, word.casefold(), whole, given=given, ordinary=word.casefold() in placed)
     if not sharing or (at and _question_players_shared_other_name(index, words[at - 1].casefold(), sharing)):
         return None
     return word
@@ -663,16 +686,19 @@ def _players_shared_in_name_word(index: names.NameIndex, folded: str) -> bool:
     return bool(_exact_name_span(index.players, [folded], limit=1))
 
 
-def _players_shared_in_placed(question: str, *, read: bool) -> frozenset[str]:
+def _players_shared_in_placed(question: str, *, read: bool, read_words: set[str]) -> frozenset[str]:
     """The words, folded and possessive off, standing where only a name
     stands (ISSUES.md #588): right after a versus word ("kobe vs jordan"),
     or after "and", "&", a comma or a slash beside a player already read
     (``read``: "kobe and jordan"). There a word that is also some player's
     given name is a name all the same, kept as typed so resolution asks
     which or reads the one who played - dropped, the answer was Kobe's line
-    alone. Nowhere else: a given name standing alone ("nba jamison career
-    high", "kent state") read as somebody was measured and reverted (34
-    feed answers moved, some to a doubtful default).
+    alone; and on a side of a versus word that holds no player read where
+    the other side holds one (``read_words``, the folded words of the names
+    read: "curry stats vs jordan poole", ISSUES.md #595). Nowhere else: a
+    given name standing alone ("nba jamison career high", "kent state")
+    read as somebody was measured and reverted (34 feed answers moved, some
+    to a doubtful default).
     :func:`players_shared_in`'s step."""
     found = lexicon.tokens(question)
     placed: set[str] = set()
@@ -681,7 +707,38 @@ def _players_shared_in_placed(question: str, *, read: bool) -> frozenset[str]:
         after_and = read and (before.word in ("and", "&") or before.text.endswith((",", "/")))
         if (after_versus or after_and) and token.word:
             placed.add(token.word.removesuffix("'s").removesuffix("\u2019s"))
-    return frozenset(placed)
+    return frozenset(placed | _players_shared_in_placed_before(question, read_words))
+
+
+def _players_shared_in_placed_before(question: str, read: set[str]) -> frozenset[str]:
+    """The words, folded and possessive off, of a side of a versus word that
+    holds no player read where the other side holds one (``read``, the
+    folded words of the names read; :func:`_versus_sides_open`): "curry vs
+    jordan poole" and "curry stats vs jordan poole" hold a name's place
+    before the "vs" as "kobe vs jordan" does after it (ISSUES.md #595) -
+    read as nobody, the answer was Jordan Poole's line alone."""
+    return _versus_sides_open(question, read)
+
+
+def _versus_sides_open(question: str, read: set[str], *, after: bool = True) -> frozenset[str]:
+    """The words, folded and possessive off, of each side of a versus word
+    (the words from the edge or the versus word before it, to the edge or
+    the versus word after it) that holds no word of ``read`` where the
+    other side holds one: where one side names a player, the other is the
+    one he is set against, and a word there is a name's place (ISSUES.md
+    #595). Nothing where neither side holds a player read ("record vs
+    boston", "curry vs the suns") or both do; with ``after`` false, only a
+    side before a versus word."""
+    found = lexicon.tokens(question)
+    at = [i for i, token in enumerate(found) if "versus" in token.kinds]
+    edges = [-1, *at, len(found)]
+    sides = [frozenset(t.word.removesuffix("'s").removesuffix("\u2019s") for t in found[a + 1 : b] if t.word) for a, b in itertools.pairwise(edges)]
+    open_words: set[str] = set()
+    for before, beyond in itertools.pairwise(sides):
+        for side, other in ((before, beyond), (beyond, before))[: 2 if after else 1]:
+            if other & read and not side & read:
+                open_words |= side
+    return frozenset(open_words)
 
 
 def _question_players_placed(words: list[tuple[str, int, int]], named: list[str], shared: list[str]) -> list[str]:
@@ -745,12 +802,13 @@ def _question_players_shared_in_order(players: names.PlayerIndex, folded: list[s
     ]
 
 
-def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[str], *, given: bool = False) -> list[Entity]:
+def _question_players_shared_by(index: names.NameIndex, folded: str, whole: set[str], *, given: bool = False, ordinary: bool = False) -> list[Entity]:
     """The players whose surname ``folded`` is, where two or more are and it
     is a word :func:`_question_players_shared` reads - or none. Where the
     word stands in a name's place (``given``, :func:`_players_shared_in_placed`),
-    a given name too: "jordan" after "vs" is a name, whoever's."""
-    if len(folded) < 4 or folded in whole or folded in _dictionary() or folded in lexicon.NOT_A_SUBJECT or lexicon.TEAM_SINGULARS.get(folded):
+    a given name too: "jordan" after "vs" is a name, whoever's; and an
+    ordinary word too (``ordinary``): "curry" beside "vs" is a name."""
+    if len(folded) < 4 or folded in whole or (folded in _dictionary() and not ordinary) or folded in lexicon.NOT_A_SUBJECT or lexicon.TEAM_SINGULARS.get(folded):
         return []
     if is_team_name(folded) or team_named_in(index.teams, folded) is not None:
         return []
