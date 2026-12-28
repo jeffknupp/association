@@ -199,15 +199,6 @@ before that commit needs re-checking against the current warehouse.
 - **Source:** ours.
 - **GitHub:** #573
 
-### An ordinary-word player name after a versus word is unread: "jordan poole vs harden" answers Poole alone
-- **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
-- **Evidence:** the before-side was fixed by `27d9fcd1` (`subject._versus_sides_open`); the after-side is written and switched off (`after=False` in `subject._question_players_beside_versus`), because reading it lets "vs lively" alone reach Lively in "Nikola Jokic game log vs Dereck lively", which raises the feed's held `claimed_unread` companion count from 42 to 43.
-- **User sees:** one player's line where two were named.
-- **Next step:** Jeff's call (asked 2026-12-20): raise the held count by the one named overcount and turn the after-side on.
-- **Priority:** P1 - fluent, about half the question.
-- **Source:** ours.
-- **GitHub:** #604
-
 ## P2: misleading or incomplete
 
 ### "tyrese maxi last 5 games vs pistons" answers Maxi Kleber

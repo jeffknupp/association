@@ -2033,12 +2033,13 @@ def test_an_ordinary_word_beside_a_versus_word_is_a_name(con: duckdb.DuckDBPyCon
     ordinary word too: "curry vs jordan poole" answered Poole alone,
     "curry" being a food. A surname
     two or more players share is kept as typed (resolution asks which); one
-    player's is his ("harden"), on the side before the versus word. Not beside a team ("curry vs the suns"),
+    player's is his ("harden"), on either side of the versus word. Not beside a team ("curry vs the suns"),
     nor an ordinary word anywhere else."""
     con.execute("INSERT INTO players VALUES ('30', 'Stephen Curry'), ('31', 'Seth Curry'), ('32', 'Jordan Poole'), ('33', 'James Harden'), ('34', 'Travis Best')")
     assert _read(con, "curry vs jordan poole", [], "").who.players == ("curry", "Jordan Poole")
     assert _read(con, "jordan poole vs curry", [], "").who.players == ("Jordan Poole", "curry")
     assert _read(con, "harden vs jordan poole", [], "").who.players == ("James Harden", "Jordan Poole")
+    assert _read(con, "jordan poole vs harden", [], "").who.players == ("Jordan Poole", "James Harden")
     # The whole side of the versus word, not only the word beside it.
     assert _read(con, "curry stats vs jordan poole", [], "").who.players == ("curry", "Jordan Poole")
     assert _read(con, "harden career vs jordan poole", [], "").who.players == ("James Harden", "Jordan Poole")

@@ -527,19 +527,19 @@ def _question_players(index: names.NameIndex, question: str, routed: list[str], 
 
 
 def _question_players_beside_versus(question: str, named: list[str], q_words: list[str]) -> frozenset[str]:
-    """The words of the side before a versus word that holds no player read
-    where the side after holds one by a word that is no ordinary word
+    """The words of a side of a versus word that holds no player read where
+    the other side holds one by a word that is no ordinary word
     (:func:`_versus_sides_open`): there an ordinary word that is one
-    player's name is his ("harden vs jordan poole", "harden career vs
-    jordan poole"; ISSUES.md #595) - read as nobody, the answer was Poole's
-    line alone. Not after the versus word, where "vs lively" on a log would
-    read Dereck Lively II without the given name the ledger counts as read
-    (held, a finding for the lead); and nowhere else: an ordinary word that
-    is somebody's whole name stays an ordinary word ("best" is Travis
-    Best's, "jordan poole best game vs boston")."""
+    player's name is his ("harden vs jordan poole", "jordan poole vs
+    harden"; ISSUES.md #595, #604) - read as nobody, the answer was Poole's
+    line alone. So "vs lively" reads Dereck Lively II with or without his
+    given name, which the ledger then counts as claimed and not needed
+    (one held, by Jeff's say-so, 2026-12-28). Nowhere else: an ordinary
+    word that is somebody's whole name stays an ordinary word ("best" is
+    Travis Best's, "jordan poole best game vs boston")."""
     dictionary = _dictionary()
     read = {w for name in named for w in (x.casefold() for x in _words(name)) if w in q_words and w not in dictionary}
-    return _versus_sides_open(question, read, after=False) if read else frozenset()
+    return _versus_sides_open(question, read) if read else frozenset()
 
 
 def _question_players_shared(index: names.NameIndex, question: str) -> tuple[list[str], tuple[Claim, ...]]:
@@ -720,22 +720,21 @@ def _players_shared_in_placed_before(question: str, read: set[str]) -> frozenset
     return _versus_sides_open(question, read)
 
 
-def _versus_sides_open(question: str, read: set[str], *, after: bool = True) -> frozenset[str]:
+def _versus_sides_open(question: str, read: set[str]) -> frozenset[str]:
     """The words, folded and possessive off, of each side of a versus word
     (the words from the edge or the versus word before it, to the edge or
     the versus word after it) that holds no word of ``read`` where the
     other side holds one: where one side names a player, the other is the
     one he is set against, and a word there is a name's place (ISSUES.md
     #595). Nothing where neither side holds a player read ("record vs
-    boston", "curry vs the suns") or both do; with ``after`` false, only a
-    side before a versus word."""
+    boston", "curry vs the suns") or both do."""
     found = lexicon.tokens(question)
     at = [i for i, token in enumerate(found) if "versus" in token.kinds]
     edges = [-1, *at, len(found)]
     sides = [frozenset(t.word.removesuffix("'s").removesuffix("\u2019s") for t in found[a + 1 : b] if t.word) for a, b in itertools.pairwise(edges)]
     open_words: set[str] = set()
     for before, beyond in itertools.pairwise(sides):
-        for side, other in ((before, beyond), (beyond, before))[: 2 if after else 1]:
+        for side, other in ((before, beyond), (beyond, before)):
             if other & read and not side & read:
                 open_words |= side
     return frozenset(open_words)
