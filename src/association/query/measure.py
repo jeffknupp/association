@@ -103,7 +103,7 @@ MeasureKey = Literal[
     "points", "rebounds", "assists", "steals", "blocks", "turnovers", "fouls", "minutes",
     "fieldGoalsMade", "fieldGoalsAttempted", "fieldGoalPct", "threePointFieldGoalsMade", "threePointFieldGoalsAttempted", "threePointFieldGoalPct",
     "twoPointFieldGoalPct", "freeThrowsMade", "freeThrowsAttempted", "freeThrowPct", "offensiveRebounds", "defensiveRebounds",
-    "ts_pct", "efg_pct", "usage_pct", "game_score", "plusMinus", "double_double", "triple_double", "fouled_out", "pra", "pr", "pa", "ra", "netpoints",
+    "ts_pct", "efg_pct", "usage_pct", "option", "game_score", "plusMinus", "double_double", "triple_double", "fouled_out", "pra", "pr", "pa", "ra", "netpoints",
     "wins", "losses", "record", "games_played", "shot_distance", "point_differential", "pace", "offensive_rating", "defensive_rating", "net_rating",
     "points_in_paint", "fast_break_points",
 ]  # fmt: skip
@@ -163,6 +163,10 @@ CATALOG: dict[str, MeasureSpec] = {
     "ts_pct": MeasureSpec(label="true shooting percentage", measure="ts_pct", column="ts_pct", metric="ts_pct", career_metric="ts_pct", team="true_shooting_pct"),
     "efg_pct": MeasureSpec(label="effective field goal percentage", measure="efg_pct", column="efg_pct", metric="efg_pct", career_metric="efg_pct", team="effective_fg_pct"),
     "usage_pct": MeasureSpec(label="usage rate", measure="usage_pct", column="usage_pct", metric="usage_pct", career_metric="usage_pct"),
+    # A team's "second option": its players by usage rate, under a floor of
+    # minutes the ranking applies and the answer states. Ranked alone: no
+    # other relation reads it, so a shape beside it is refused.
+    "option": MeasureSpec(label="usage rate", metric="option_usage", career_metric="option_usage"),
     # Game score ranks only by its per-game name (`avg_game_score`), the one
     # the stages wrote under a ranking; the bare key names a player's line.
     "game_score": MeasureSpec(label="game score", measure="game_score", column="game_score", per_game_metric="avg_game_score"),
@@ -698,6 +702,10 @@ class MeasureWords:
     #: most", :data:`~association.query.lexicon.MOST_VERBS`), with the verb's
     #: claim: a players' ranking's measure where no word names one.
     verb: tuple[str, Claim] | None = None
+    #: A player named by his place among a team's options ("second option",
+    #: :func:`~association.query.lexicon.option_named`): the characters that
+    #: say what he is, whose place the window reads.
+    option: Claim | None = None
 
 
 def stats_named(question: str) -> tuple[tuple[str, Claim], ...]:
@@ -788,6 +796,7 @@ def read_measure(question: str) -> MeasureWords:
     advanced = next(((metric, found) for metric, pattern in lexicon.ADVANCED_STAT_WORDS if (found := pattern.search(question)) is not None), None)
     stats = stats_named(question)
     verb = _read_measure_verb(question)
+    option = lexicon.option_named(question)
     return MeasureWords(
         worded=named(question),
         fouled=lexicon.FOULED_OUT.search(question) is not None,
@@ -825,6 +834,7 @@ def read_measure(question: str) -> MeasureWords:
         summed=sum_named(question),
         most=_read_measure_most(question, stats, verb),
         verb=verb,
+        option=Claim(*option.option_at, "measure") if option is not None else None,
     )
 
 

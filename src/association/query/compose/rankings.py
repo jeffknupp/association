@@ -34,7 +34,8 @@ from association.query.measure import keyed
 from association.query.measures import resolve_metric
 from association.query.metrics import EXTRA_FIELD_COLUMNS, LEADERBOARD_METRICS, qualifies_by
 from association.query.notes import Note
-from association.query.reading import MAX_LIMIT, Aggregate, Filtered, ShapeDeclined, Unsupported, _clamp_limit
+from association.query.player_relation import empty_box_scores
+from association.query.reading import MAX_LIMIT, Aggregate, Filtered, Unsupported, _clamp_limit
 from association.query.result import Decided, GameRankingFacts, Grouped, Narrowing, Part, RankingFacts, Refusal, Result, Scalar, Span, Unanswered
 from association.query.season_line import MIN_SAMPLE_LABELS, CareerLeaderboardResult, LeaderboardError, LeaderboardResult, rank_season_line, rank_seasons_counted
 
@@ -44,6 +45,13 @@ DEFAULT_LEADERBOARD_LIMIT = 10
 """How many leaders a ranking shows when the question names no count.
 
 .. versionadded:: 5.0.0
+"""
+
+OPTIONS_SHOWN = 5
+"""How many of a team's players an answer about one of its options shows,
+so the one asked for stands beside the ones around him.
+
+.. versionadded:: 7.0.0
 """
 
 
@@ -254,7 +262,7 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
     :class:`~association.query.result.Refusal` back is the ranking's own
     refusal (a shot-distance ranking); a
     ``Unsupported`` the relation's decline (an unknown field, an
-    ambiguous team, a career list with columns or a franchise's).
+    ambiguous team, a career list with columns).
 
     .. versionadded:: 5.0.0
 
@@ -279,13 +287,14 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
     assert metric is not None
     _leaderboard_refuse_a_player(scope)
     fields = _leaderboard_fields(scope, metric)
-    if career:
-        _leaderboard_career_refusals(scope, fields)
+    if career and fields:
+        raise Unsupported("a career ranking cannot add per-game columns")
     # The season lines its players are kept past (ISSUES.md #390): every
     # player over them is the answer, so the list runs to the cap where no
     # count was asked, and how many there were is said beside it.
     lines = tuple(line for line in scope.lines if line.per != "game")
-    limit = _clamp_limit(scope.window.count, default=MAX_LIMIT if lines else DEFAULT_LEADERBOARD_LIMIT)
+    place = scope.window.place
+    limit = _clamp_limit(scope.window.count, default=MAX_LIMIT if lines else DEFAULT_LEADERBOARD_LIMIT) if place is None else max(place, OPTIONS_SHOWN)
     try:
         ranking = rank_season_line(
             con,
@@ -315,6 +324,7 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
         stated_minimum=stated,
         lines=tuple((str(line.measure), line.op, line.value, line.per) for line in lines),
         pool=found.pool,
+        place=place,
         ascending=q.direction == "asc",
     )
     if isinstance(found, CareerLeaderboardResult):
@@ -327,6 +337,10 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
         span = Span(season=found.season, season_type=found.season_type, source="seasons")
         notes = (Note("definition", {"term": "most_recent_team"}),) if ranking.traded else ()
         facts = replace(facts, team=found.team_name)
+        unseen = _leaderboard_unseen(con, found)
+        if isinstance(unseen, Refusal):
+            return unseen
+        notes = (*notes, *unseen)
         if scope.span.season is None:
             # The season was the reader's choice (the latest on record), not
             # the question's: recorded as the decision it is, said by the
@@ -334,6 +348,22 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
             # a season named reaches the alternative).
             decisions = (*decisions, Decided(kind="season_default", field="season", chose=found.season, why="latest_on_record", facts={"season_type": found.season_type or 2}))
     return Result(subject="every player", relation="everyone", span=span, parts=(Part(body=ranking.body),), notes=notes, decisions=decisions, facts=facts)
+
+
+def _leaderboard_unseen(con: duckdb.DuckDBPyConnection, found: LeaderboardResult) -> tuple[Note, ...] | Refusal:
+    """The team's games a ranking computed from its box scores could not see
+    (``LeaderboardMetric.by_team``): said beside the ranking, and the refusal
+    where nobody is left to rank - Chicago and New Orleans from 2013 to 2018,
+    whose every box score is empty (``DATA.md``), never "no players
+    qualified"."""
+    if found.team_id is None or not LEADERBOARD_METRICS[found.metric].by_team:
+        return ()
+    games, first, last = empty_box_scores(con, found.season, found.season_type or 2, None, team_id=found.team_id)
+    if not games:
+        return ()
+    if not found.rows:
+        return Refusal(kind="team_box_scores_empty", facts={"team": found.team_name, "games": games, "season": found.season, "season_type": found.season_type or 2, "label": found.label})
+    return (Note("games_unseen", {"why": "empty_box_score", "games": games, "first": first, "last": last, "whose": None}),)
 
 
 def _leaderboard_minimum(q: Query, found: LeaderboardResult | CareerLeaderboardResult) -> tuple[tuple[Decided, ...], tuple[int, str] | None]:
@@ -346,19 +376,9 @@ def _leaderboard_minimum(q: Query, found: LeaderboardResult | CareerLeaderboardR
     unit = MIN_SAMPLE_LABELS.get(found.min_sample_column or "", found.min_sample_column or "")
     if q.minimum is not None:
         return (), (minimum, unit)
-    return (Decided(kind="minimum", field="minimum", chose=minimum, facts={"of": unit, "column": found.min_sample_column}),), None
-
-
-def _leaderboard_career_refusals(scope: Filtered, fields: list[str]) -> None:
-    """What a career ranking declines: columns beside the metric, and a
-    franchise's list - which sums the per-team rows by team, and where a
-    franchise moved, which years are the franchise's is a question of its
-    own. Declined, rather than answered with the
-    league's list under the team's name."""
-    if fields:
-        raise Unsupported("a career ranking cannot add per-game columns")
-    if scope.who.team is not None:
-        raise ShapeDeclined("franchise_career_ranking", {}, "franchise career leaderboards are not supported")
+    minutes = found.min_minutes_applied if isinstance(found, LeaderboardResult) else None
+    beside = {"minutes_per_game": minutes} if minutes is not None else {}
+    return (Decided(kind="minimum", field="minimum", chose=minimum, facts={"of": unit, "column": found.min_sample_column, **beside}),), None
 
 
 def game_ranking_reads(q: Query) -> bool:

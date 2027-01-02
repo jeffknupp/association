@@ -2186,6 +2186,14 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #618
 
+### `player_season_advanced_stats.games_played` counts games a player sat out
+- **Found:** 2027-01-02, lane `p8-option` (its report on tip `3273a081`, frozen warehouse; not re-run by the lead).
+- **Evidence:** the view counts `COUNT(points)`, and a player who did not play is stored with 0 points and NULL minutes, mostly 2006-2018: 2009 has 10,474 such rows and 63 players pushed over 20 games, 2006 has 6,493 and 41; Shaquille O'Neal's 2006 reads 81 games against 59 played. A ranking under a team's name reads that team's games with minutes and is unaffected.
+- **User sees:** a league-wide usage or true-shooting ranking of those seasons includes players under its stated "minimum 20 games".
+- **Next step:** count only games with minutes in `fetch/advanced_stats.py`, `association data load --tables` the views, re-measure. Fixed in neither code nor warehouse.
+- **Priority:** P2 - a stated minimum the ranking does not keep.
+- **Source:** ours.
+
 ## P3: refusal or gap
 
 ### A count under a ceiling with no "N stat" pair reads as his line: "how many games did stephen curry have 10 or fewer points" answers a 2026 average
@@ -3377,6 +3385,14 @@ those were found.
 - **Priority:** P3 - a refusal, wrong reason.
 - **Source:** ours.
 - **GitHub:** #612
+
+### "who has the most steals on the nuggets all time" is refused as a team's season line
+- **Found:** 2027-01-02, lane `p8-option` (its report on tip `3273a081`, frozen warehouse; not re-run by the lead).
+- **Evidence:** asked as `team_seasons/scalar/line` and refused `cannot_honor`; "which player has the most steals on the nuggets of all time" gets the right cause, `franchise_career_ranking`. Beside #615.
+- **User sees:** a refusal naming the wrong kind of question.
+- **Next step:** route "who has the most X on TEAM" to the team's players where a career is asked.
+- **Priority:** P3 - a refusal by the wrong cause.
+- **Source:** ours.
 
 ## P4: tooling, docs, low impact
 

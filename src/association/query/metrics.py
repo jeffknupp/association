@@ -141,8 +141,21 @@ class LeaderboardMetric:
     already reads the actual games column, and a postseason floor is already
     its own scaled-to-ten-games constant rather than a fraction of this one.
 
+    ``by_team`` says the figure under a team filter is the player's over his
+    games FOR that team, recomputed from them, where the season's row holds
+    one figure across every team he played for: a traded player's usage is
+    each team's own (``season_line.ranking_statement``).
+
+    ``min_minutes_per_game`` and ``postseason_min_minutes_per_game`` are a
+    second qualifier beside the first, the minutes a game a player needs to
+    be ranked - read over a team's games alone, so on a ``by_team`` metric.
+
     .. versionchanged:: 2.1.0
        Added ``ratio``, ``postseason_min_sample`` and ``career``.
+
+    .. versionchanged:: 7.0.0
+       Added ``by_team``, ``min_minutes_per_game`` and
+       ``postseason_min_minutes_per_game``.
 
     .. versionchanged:: 2.2.0
        Every per-game average now carries the games qualifiers, so a ranking
@@ -169,6 +182,9 @@ class LeaderboardMetric:
     postseason_min_sample: int | None = None
     career: CareerAggregate | None = None
     scales_with_schedule: bool = False
+    by_team: bool = False
+    min_minutes_per_game: int | None = None
+    postseason_min_minutes_per_game: int | None = None
 
 
 # The career-average qualifier: 400 games is the long-standing record-book
@@ -221,6 +237,35 @@ LEADERBOARD_METRICS: dict[str, LeaderboardMetric] = {
         extra_columns=("games_played",),
         min_sample_column="games_played",
         default_min_sample=20,
+        # The per-game floor a postseason takes: its longest run is 28 games,
+        # and at the season's 20 a whole bracket but the finalists is cut.
+        postseason_min_sample=PER_GAME_MIN_POSTSEASON_GAMES,
+        by_team=True,
+        requires="warehouse rebuilt with `association data load` after player_box_stats was fetched",
+    ),
+    # A team's options: its players by usage rate (Jeff's ruling, 2027-01-02),
+    # under a floor of minutes as well as games, since a rate ranks a reserve
+    # who shoots whenever he is on the floor above a starter. Measured over the
+    # 117 team-seasons of 1996, 2006, 2016 and 2026 with box scores, as the
+    # teams whose top three hold a player outside the team's top eight in
+    # minutes a game, and the teams that lose one of their top two scorers:
+    # 20 games alone 47 and 0; 20 games and 20 minutes 6 and 0; and 24 minutes
+    # 0 and 0; and 26 minutes 0 and 3; 30 games and 24 minutes 0 and 9; the
+    # team's top eight in total minutes 11 and 13 (Giannis Antetokounmpo's 36
+    # games of 2026 among the 13). Over all 963 team-seasons since 1994, 10
+    # and 5 at 24 minutes. The postseason's two games keep a swept team's
+    # options; 20 minutes drops no top-two scorer there, 24 drops 6 of 519.
+    "option_usage": LeaderboardMetric(
+        table="player_season_advanced_stats",
+        column="usage_pct",
+        label="usage rate",
+        extra_columns=("games_played",),
+        min_sample_column="games_played",
+        default_min_sample=20,
+        postseason_min_sample=2,
+        by_team=True,
+        min_minutes_per_game=24,
+        postseason_min_minutes_per_game=20,
         requires="warehouse rebuilt with `association data load` after player_box_stats was fetched",
     ),
     # Hollinger's single-game composite, already computed per game and averaged

@@ -2597,6 +2597,7 @@ _CAUSE_EXAMPLES: dict[str, dict[str, Any]] = {
     "subject_not_read": {"opponent": "Houston Rockets"},
     "own_best_season": {"words": "best season", "player": "Michael Jordan"},
     "roster_not_read": {"team": "Chicago Bulls", "group": "forwards"},
+    "option_unread": {"words": "second option", "team": None},
     "measures_combined": {"shape": PLAYER_RANKING, "words": "fgm + opp fgm"},
 }
 

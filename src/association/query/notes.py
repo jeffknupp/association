@@ -112,7 +112,7 @@ FACTS: dict[str, frozenset[str]] = {
     "season_default": frozenset({"season_type", "asks"}),
     "career_implied": frozenset({"season", "asks"}),
     "season_fallback": frozenset({"games", "season_type"}),
-    "minimum": frozenset({"of", "column"}),
+    "minimum": frozenset({"of", "column", "minutes_per_game"}),
     "cut": frozenset({"total"}),
     "spelling_read": frozenset(),
     "stat_default": frozenset(),

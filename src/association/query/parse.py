@@ -176,6 +176,11 @@ PARENT_GRAMMAR: tuple[tuple[frozenset[str], lexicon.GrammarRow, PointShape], ...
     (frozenset({"team"}), lexicon.TEAM_DOUBLES_ROW, PLAYER_RANKING),
     # A team's players ranked by games played (ISSUES.md #408).
     (frozenset({"team"}), lexicon.TEAM_GAMES_PLAYED_ROW, PLAYER_RANKING),
+    # A team's Nth option, its Nth player by usage rate (Jeff's ruling,
+    # 2027-01-02). After every other row of a team's: an option asked with a
+    # record, a window of games or a teammate's absence is another question,
+    # which ``_refused_option`` refuses by name.
+    (frozenset({"team"}), lexicon.TEAM_OPTION_ROW, PLAYER_RANKING),
     (frozenset({"team"}), lexicon.ANY_WORDS_ROW, TEAM_LINE),
     (frozenset({"player"}), lexicon.NETPOINTS_ROW, NETPOINTS_RATINGS),
     # A player's own record is the W-L of HIS games, which player_splits
@@ -1644,7 +1649,9 @@ def with_point(question: str, reading: Reading) -> Reading:
 # after the parser reads the question for them.
 
 
-def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamIndex, question: str, reading: Reading, tokens: tuple[lexicon.Token, ...]) -> Cause | None:
+def _reading_from_route_refused(  # complexity: a flat list of refusals in the order they are said, one rule each
+    players: names.PlayerIndex, teams: names.TeamIndex, question: str, reading: Reading, tokens: tuple[lexicon.Token, ...]
+) -> Cause | None:
     """The refusal the words come to that no point answers past, said
     before any reader runs - the Reading's
     :attr:`~association.query.reading.Reading.refused`:
@@ -1681,6 +1688,9 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
       :data:`~association.query.lexicon.PLAY_TYPE_POINTS`): "toronto
       raptors points off turnovers" answered the Raptors' turnovers (ISSUES.md
       #456).
+    - a player named by his place among a team's options where nothing reads
+      the place (``option_unread``, :func:`_refused_option`): "highest
+      scoring 2nd options in the nba this year" names no team.
     - a coach named by "under" and his name, with no "coach" said
       (``no_coach_table``, with the ``words``;
       :data:`~association.query.lexicon.COACH_UNDER`): "Name the top 10
@@ -1710,7 +1720,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
       cause is said where the answer side declines, as before.
 
     A fact no table holds first (an age asked beside a title is the age),
-    then the championship, then points by play nothing reads, then a coach named by "under", then the window's ends, then a window per season, then a
+    then the championship, then an option nothing places, then points by play nothing reads, then a coach named by "under", then the window's ends, then a window per season, then a
     career's own seasons, then quarters together, then a ranking's own conference."""
     fact = _refused_fact_not_read(question)
     if fact is not None:
@@ -1722,7 +1732,7 @@ def _reading_from_route_refused(players: names.PlayerIndex, teams: names.TeamInd
     if championship and not lexicon.TITLE_ODDS.search(question):
         lexicon.claim(lexicon.CHAMPIONSHIP, championship)
         return Cause(kind="championship", facts={"shape": reading.asked})
-    fact = _refused_play_type_points(question, reading)
+    fact = _refused_option(question, reading) or _refused_play_type_points(question, reading)
     if fact is not None:
         return fact
     coach = _refused_coach_under(teams, question)
@@ -1861,6 +1871,27 @@ def _refused_fact_not_read(question: str) -> Cause | None:
             lexicon.claim(pattern, match, named=True)
             return Cause(kind="fact_not_read", facts={"fact": fact, "words": match.group(0)})
     return None
+
+
+def _refused_option(question: str, reading: Reading) -> Cause | None:
+    """A player named by his place among a team's options ("second option",
+    :data:`~association.query.lexicon.OPTION`) where nothing reads the place:
+    the ``option_unread`` cause, with the words and the team they name. Read
+    only as one team's players ranked over one season (the measure
+    ``option`` and its :attr:`~association.query.reading.Window.place`) -
+    never with no team named ("highest scoring 2nd options in the nba"),
+    beside a player ("is maxey the second option"), another stat ("how many
+    points does the sixers' second option average"), a quarter, a record or
+    more seasons than one, each answered past the place otherwise."""
+    match = lexicon.OPTION.search(question)
+    if match is None:
+        return None
+    who, measure = reading.who, reading.measure
+    alone = not who.players and len(who.teams) == 1 and who.kind in ("team", "team_players")
+    if alone and not reading.cells() and reading.asked == PLAYER_RANKING and measure is not None and measure.key == "option" and reading.window.place is not None:
+        return None
+    lexicon.claim(lexicon.OPTION, match, named=True)
+    return Cause(kind="option_unread", facts={"words": match.group(0), "team": who.teams[0] if len(who.teams) == 1 else None})
 
 
 def _refused_play_type_points(question: str, reading: Reading) -> Cause | None:

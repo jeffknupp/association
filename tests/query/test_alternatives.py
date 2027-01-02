@@ -217,6 +217,19 @@ def test_a_career_the_shapes_reader_does_not_state_is_not_offered(tmp_path: Path
     assert answer.alternatives == ()
 
 
+def test_a_teams_players_over_their_careers_are_not_offered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A franchise's career list is declined, and by the planner: declined by
+    the reader, its button was offered beside every ranking of a team's
+    players and refused when it was asked."""
+    agent = _agent(tmp_path, monkeypatch, ["nuggets"], "steals")
+    answer = agent.ask("which player has the most steals on the nuggets")
+    assert agent.reading is not None and "which player has the most steals on the nuggets of all time" in [each.question for each in agent.reading.alternatives]
+    assert answer.alternatives == ()
+    (tmp_path / "league").mkdir()
+    league = _agent(tmp_path / "league", monkeypatch, [], "steals").ask("which player has the most steals")
+    assert "which player has the most steals of all time" in [each.question for each in league.alternatives]
+
+
 def test_the_cli_prints_each_alternative_beneath_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     """The CLI's form of the page's buttons: one "Also:" line each."""
     alternative = Alternative(kind="span", span=Span(season_type=2, career=True), question="stephen curry ppg over his career")
