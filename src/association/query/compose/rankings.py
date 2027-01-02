@@ -35,7 +35,7 @@ from association.query.measures import resolve_metric
 from association.query.metrics import EXTRA_FIELD_COLUMNS, LEADERBOARD_METRICS, qualifies_by
 from association.query.notes import Note
 from association.query.player_relation import empty_box_scores
-from association.query.reading import MAX_LIMIT, Aggregate, Filtered, ShapeDeclined, Unsupported, _clamp_limit
+from association.query.reading import MAX_LIMIT, Aggregate, Filtered, Unsupported, _clamp_limit
 from association.query.result import Decided, GameRankingFacts, Grouped, Narrowing, Part, RankingFacts, Refusal, Result, Scalar, Span, Unanswered
 from association.query.season_line import MIN_SAMPLE_LABELS, CareerLeaderboardResult, LeaderboardError, LeaderboardResult, rank_season_line, rank_seasons_counted
 
@@ -262,7 +262,7 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
     :class:`~association.query.result.Refusal` back is the ranking's own
     refusal (a shot-distance ranking); a
     ``Unsupported`` the relation's decline (an unknown field, an
-    ambiguous team, a career list with columns or a franchise's).
+    ambiguous team, a career list with columns).
 
     .. versionadded:: 5.0.0
 
@@ -287,8 +287,8 @@ def read_leaderboard(con: duckdb.DuckDBPyConnection, q: Query) -> Result | Unans
     assert metric is not None
     _leaderboard_refuse_a_player(scope)
     fields = _leaderboard_fields(scope, metric)
-    if career:
-        _leaderboard_career_refusals(scope, fields)
+    if career and fields:
+        raise Unsupported("a career ranking cannot add per-game columns")
     # The season lines its players are kept past (ISSUES.md #390): every
     # player over them is the answer, so the list runs to the cap where no
     # count was asked, and how many there were is said beside it.
@@ -379,18 +379,6 @@ def _leaderboard_minimum(q: Query, found: LeaderboardResult | CareerLeaderboardR
     minutes = found.min_minutes_applied if isinstance(found, LeaderboardResult) else None
     beside = {"minutes_per_game": minutes} if minutes is not None else {}
     return (Decided(kind="minimum", field="minimum", chose=minimum, facts={"of": unit, "column": found.min_sample_column, **beside}),), None
-
-
-def _leaderboard_career_refusals(scope: Filtered, fields: list[str]) -> None:
-    """What a career ranking declines: columns beside the metric, and a
-    franchise's list - which sums the per-team rows by team, and where a
-    franchise moved, which years are the franchise's is a question of its
-    own. Declined, rather than answered with the
-    league's list under the team's name."""
-    if fields:
-        raise Unsupported("a career ranking cannot add per-game columns")
-    if scope.who.team is not None:
-        raise ShapeDeclined("franchise_career_ranking", {}, "franchise career leaderboards are not supported")
 
 
 def game_ranking_reads(q: Query) -> bool:

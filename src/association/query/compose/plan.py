@@ -22,6 +22,7 @@ from association.query.player_relation import RELATION_SCOPING, RELATION_SCOPING
 from association.query.point import TEAM_SEASON_POINTS, team_season_point
 from association.query.reading import (
     CELL_ORDER,
+    PLAYER_RANKING,
     PLAYERS_COUNTED,
     Aggregate,
     Cause,
@@ -343,6 +344,18 @@ def cells_declined(point: Reading, key: PointShape) -> ShapeDeclined | None:
     return None
 
 
+def _franchise_career_declined(point: Reading, key: PointShape) -> ShapeDeclined | None:
+    """The refusal of a team's players ranked over their careers. A
+    franchise's list sums the per-team rows by team, and where a franchise
+    moved, which years are its own is a question of its own: declined, never
+    answered with the league's list under the team's name - and by the
+    planner, not the reader, so "of all time" is never offered beside a
+    team's ranking and refused when it is asked."""
+    if key != PLAYER_RANKING or not point.span.career or point.who.team is None:
+        return None
+    return ShapeDeclined("franchise_career_ranking", {}, "franchise career leaderboards are not supported")
+
+
 def _cells_taken(key: PointShape, team: bool) -> frozenset[str]:
     """What the shape ``key`` takes beyond its relation's table (``ShapeCells.taken``)
     - for a team's point no reader takes, the unit the team compiler's own
@@ -413,7 +426,7 @@ def _plan(reading: Reading) -> Query | TeamQuery | TeamSeasonQuery | NetPointsQu
        ``_shape_declines``, until then.
     """
     key = point_shape(reading)
-    declined = cells_declined(reading, key)
+    declined = cells_declined(reading, key) or _franchise_career_declined(reading, key)
     if declined is not None:
         raise declined
     if reading.relation == "netpoints":
