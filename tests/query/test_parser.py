@@ -1805,6 +1805,65 @@ def test_most_of_a_stat_over_one_season_ranks_the_total(con: duckdb.DuckDBPyConn
         assert planned.minimum_games is None
 
 
+@pytest.mark.parametrize(
+    ("question", "stat", "key", "how"),
+    [
+        # The stat named by the verb, whatever the model filed.
+        ("who scored the most this season", "points", "points", "total"),
+        ("who scored the most this season", "", "points", "total"),
+        ("who scored the most in 2023-24", "points", "points", "total"),
+        ("who scored most this season", "points", "points", "total"),
+        ("who has grabbed the most", "", "rebounds", "total"),
+        ("who has dished out the most this season", "", "assists", "total"),
+        ("who stole the most this season", "", "steals", "total"),
+        ("who blocked the most this season", "", "blocks", "total"),
+        ("who turned it over the most this season", "", "turnovers", "total"),
+        # The stat's own word elsewhere, after the span or before "most".
+        ("who had the most this season in assists", "assists", "assists", "total"),
+        ("who had the most in rebounds this season", "rebounds", "rebounds", "total"),
+        ("in assists, who had the most this season", "assists", "assists", "total"),
+        ("steals in 2024, who got the most?", "steals", "steals", "total"),
+        # Only words of scope between "most" and the stat.
+        ("most nba playoff points", "points", "points", "total"),
+        ("most 2023-24 steals", "steals", "steals", "total"),
+        # A superlative of another word counts no stat.
+        ("most consistent scorer this season", "points", "points", None),
+        ("most recent scoring leader", "points", "points", None),
+        # A form the words name, a range, a career, no season total: as they read.
+        ("who scored the most per game this season", "points", "points", "per_game"),
+        ("who averaged the most this season in assists", "assists", "assists", "per_game"),
+        ("who scored the most since 2020", "points", "points", None),
+        ("who scored the most all time", "points", "points", None),
+        ("who had the most this season in threes", "threePointFieldGoalsMade", "threePointFieldGoalsMade", None),
+        ("who had the most this season in fouls", "fouls", "fouls", None),
+        # Another stat named beside the verb, or a place on the floor, is not the verb's.
+        ("who scored the most on free throws this season", "freeThrowsMade", "freeThrowsMade", None),
+        ("who scored the most from three this season", "threePointFieldGoalsMade", "threePointFieldGoalsMade", None),
+        # No stat named but by the model; the per-game titles.
+        ("who had the most this season", "points", "points", None),
+        ("top scorers this season", "points", "points", None),
+        ("who leads the league in scoring", "points", "points", None),
+    ],
+)
+def test_most_with_no_stat_after_it_ranks_the_total_of_the_stat_named_elsewhere(con: duckdb.DuckDBPyConnection, question: str, stat: str, key: str, how: str | None) -> None:
+    """Jeff's ruling, 2027-01-02 (``ROADMAP.md``, "The total ranking's other
+    wordings"): "who scored the most" ranks one season by its total, as
+    "most points" does (#596), the stat read from the verb or from its word
+    wherever it stands, and "most" claimed by the measure."""
+    reading = _read(con, question, stat=stat)
+    assert reading.asked == PLAYER_RANKING
+    assert reading.measure is not None and (reading.measure.key, reading.measure.how) == (key, how)
+    assert ("most" in reading.unread) == (how != "total" and "most" in question)
+
+
+def test_a_verb_names_the_most_of_a_players_ranking_alone(con: duckdb.DuckDBPyConnection) -> None:
+    """One game's figure is no season's total ("who scored the most in a
+    game"), and a team ranking reads no stat from the verb."""
+    assert _read(con, "who scored the most in a game this season", stat="points").asked == GAME_HIGHS
+    team = _read(con, "which team scored the most this season")
+    assert team.asked == TEAM_RANKING and team.measure is None
+
+
 @pytest.mark.parametrize("question", ["list nba players most wins in a career", "most career wins", "most playoff wins by player nba 2020s"])
 def test_a_players_wins_rank_the_players_by_the_games_they_won(con: duckdb.DuckDBPyConnection, question: str) -> None:
     """#440: "most wins" ranks the players by the games their team won with

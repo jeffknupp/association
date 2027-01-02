@@ -5379,12 +5379,58 @@ TOTAL_WORD = re.compile(r"\btotal\b", re.IGNORECASE)
 
 .. versionadded:: 6.0.0
 """
-MOST_LEADS = re.compile(r"\bmost\s+(?=\S)", re.IGNORECASE)
-""""Most" with the word after it, which a players' ranking reads as the
-season's total where it leads the stat itself ("most steals 2023-24": the
+#: The words that say which games or which season, and nothing about the
+#: figure, that may stand between "most" and what it counts ("most nba
+#: playoff points", "most 2023-24 steals"). Not a bare "2000", which is a
+#: figure ("most 2000 point seasons"), nor an adjective ("most consistent
+#: scorer", "most recent"): that is no quantity.
+_MOST_SCOPE = r"(?:(?:nba|playoffs?|postseason|regular[\s-]season|home|away|road|(?!2000\b(?!-))(?:19|20)\d\d(?:-\d\d(?:\d\d)?)?(?:\s+season)?)\b\s*)*"
+MOST_LEADS = re.compile(r"\b(?P<most>most)\s+" + _MOST_SCOPE + r"(?=\S)", re.IGNORECASE)
+""""Most" up to the word it counts, which a players' ranking reads as the
+season's total where that is the stat itself ("most steals 2023-24": the
 150 of Gilgeous-Alexander and Fox, not a per-game title; Jeff's ruling,
 2026-12-20, ISSUES.md #596) - read by ``measure.read_measure`` only where
-the match ends where a stat's own word starts.
+the match ends where a stat's own word starts. Only words of scope may
+stand between ("most nba playoff points"); its claim is the named group.
+
+.. versionadded:: 7.0.0
+"""
+# The closed list of what may follow a "most" that counts a stat named
+# elsewhere: the question's end, or a word that starts its span or its
+# scope. A list and not "anything but a stat", because "most" also makes a
+# superlative of the word after it ("most improved scorer", "most recent
+# scoring leader", "most games by a scorer"), which counts no stat.
+_MOST_STANDS_ALONE = (
+    r"\s*"
+    + _MOST_SCOPE
+    + r"(?:$|[?.!,;:]|(?:this|in|during|for|on|at|vs|versus|against|by|since|off|as|among|with|without|while|when|overall|so\s+far|right\s+now|across)\b"
+    + r"|last\s+(?:season|year|month|week|night|\d+)\b|of\s+(?:any|all)\b|from\s+(?:the\s+bench\b|(?:19|20)\d\d))"
+)
+MOST_ALONE = re.compile(r"(?<!\bat )\b(?P<most>most)\b(?=" + _MOST_STANDS_ALONE + ")", re.IGNORECASE)
+""""Most" with no stat after it, which counts the one stat the question
+names elsewhere ("who had the most this season in assists", "who scored the
+most"): the season's total on a players' ranking, as "most <stat>" reads
+(:data:`MOST_LEADS`; Jeff's ruling, 2027-01-02, ``ROADMAP.md`` "The total
+ranking's other wordings").
+
+.. versionadded:: 7.0.0
+"""
+MOST_VERBS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(r"\b(?:" + verb + r")(?=\s+(?:the\s+)?most\b" + _MOST_STANDS_ALONE + r")(?!.*\bfrom\s+(?!the\s+bench\b|(?:19|20)\d\d))", re.IGNORECASE), key)
+    for verb, key in (
+        (r"scor(?:e|es|ed)", "points"),
+        (r"grab(?:s|bed)?|rebound(?:s|ed)?", "rebounds"),
+        (r"assist(?:s|ed)?|dish(?:es|ed)?(?:\s+out)?", "assists"),
+        (r"steals?|stole|stolen", "steals"),
+        (r"block(?:s|ed)?", "blocks"),
+        (r"turn(?:s|ed)?\s+(?:it|the\s+ball)\s+over", "turnovers"),
+    )
+)
+"""The stat a verb names where "the most" after it names none ("who scored
+the most", "who has grabbed the most"): read only where no word names a
+stat ("who scored the most on free throws" is free throws), so the measure
+does not turn on the model's key. Not beside "from" a place on the floor
+("scored the most from three"), which is another stat.
 
 .. versionadded:: 7.0.0
 """
