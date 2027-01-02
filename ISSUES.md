@@ -2193,6 +2193,7 @@ those were found.
 - **Next step:** say the unread games on the season line's advanced reads (the count is `player_box_stats_filled`'s rebuilt rows for the span); the rebuild measures no attempts, so the figure itself cannot include them.
 - **Priority:** P2 - a figure short by games the answer does not mention.
 - **Source:** ESPN's empty box scores (DATA.md, "Whole team-seasons of box scores are empty"); the missing caveat is ours.
+- **GitHub:** #621
 
 ## P3: refusal or gap
 
@@ -4732,6 +4733,7 @@ those were found.
 - **Next step:** floor the ranking on games started for the team (a share of its games, measured as the minutes floor was) and say it in the answer. Niche: not worth time now (Jeff).
 - **Priority:** P4 - a debatable answer to a rare question, its floor stated.
 - **Source:** ours.
+- **GitHub:** #622
 
 ### `check_web_ui.py`'s documented command fails on a playwright newer than the installed browser
 - **Found:** 2026-10-15, the p6-comments lane, checking the web page after `GET /api/health`'s `models` key was renamed.
