@@ -688,10 +688,16 @@ class MeasureWords:
     #: A sum of counting stats named (:func:`sum_named`): its key, its parts
     #: in the words' order and its characters.
     summed: tuple[str, tuple[str, ...], Claim] | None = None
-    #: "Most" leading a stat's own word (:data:`~association.query.lexicon.MOST_LEADS`):
-    #: the stat's catalog key and the match, the season total a players'
-    #: ranking reads (ISSUES.md #596).
+    #: "Most" counting a stat the words name - leading its own word
+    #: (:data:`~association.query.lexicon.MOST_LEADS`) or standing alone
+    #: beside it (:data:`~association.query.lexicon.MOST_ALONE`): the stat's
+    #: catalog key and the match, the season total a players' ranking reads
+    #: (ISSUES.md #596).
     most: tuple[str, re.Match[str]] | None = None
+    #: The stat a verb names before a "most" that names none ("who scored the
+    #: most", :data:`~association.query.lexicon.MOST_VERBS`), with the verb's
+    #: claim: a players' ranking's measure where no word names one.
+    verb: tuple[str, Claim] | None = None
 
 
 def stats_named(question: str) -> tuple[tuple[str, Claim], ...]:
@@ -781,6 +787,7 @@ def read_measure(question: str) -> MeasureWords:
     """
     advanced = next(((metric, found) for metric, pattern in lexicon.ADVANCED_STAT_WORDS if (found := pattern.search(question)) is not None), None)
     stats = stats_named(question)
+    verb = _read_measure_verb(question)
     return MeasureWords(
         worded=named(question),
         fouled=lexicon.FOULED_OUT.search(question) is not None,
@@ -816,23 +823,39 @@ def read_measure(question: str) -> MeasureWords:
         wins=lexicon.PLAYER_WINS.search(question),
         total=lexicon.TOTAL_WORD.search(question),
         summed=sum_named(question),
-        most=_read_measure_most(question, stats),
+        most=_read_measure_most(question, stats, verb),
+        verb=verb,
     )
 
 
-def _read_measure_most(question: str, stats: tuple[tuple[str, Claim], ...]) -> tuple[str, re.Match[str]] | None:
-    """ "Most" where it leads a stat the words name - its end the stat word's
-    start ("most steals", never "most recent", nor "the most points per
-    game" read any other way than its words) - with that stat's key. Not
-    where the words ask one game's ("most points in a game"): a game's
-    figure is no season's total."""
+def _read_measure_verb(question: str) -> tuple[str, Claim] | None:
+    """The stat a verb names before a "most" that names none ("who scored
+    the most", :data:`~association.query.lexicon.MOST_VERBS`), with the
+    verb's claim."""
+    for pattern, key in lexicon.MOST_VERBS:
+        found = pattern.search(question)
+        if found is not None:
+            return key, Claim(found.start(), found.end(), "measure")
+    return None
+
+
+def _read_measure_most(question: str, stats: tuple[tuple[str, Claim], ...], verb: tuple[str, Claim] | None) -> tuple[str, re.Match[str]] | None:
+    """ "Most" where it counts a stat the words name, with that stat's key:
+    where it leads the stat's word, its end the word's start ("most steals",
+    "most playoff points", never "most recent"), or where it stands alone
+    and the words name one stat and no other, by a word or a verb ("who had
+    the most this season in assists", "who scored the most"). Not where the
+    words ask one game's ("most points in a game"): a game's figure is no
+    season's total."""
     if lexicon.TOP_IN_A_GAME.search(question) is not None:
         return None
     starts = {claim.start: key for key, claim in stats}
     for found in lexicon.MOST_LEADS.finditer(question):
         if found.end() in starts:
             return starts[found.end()], found
-    return None
+    alone = lexicon.MOST_ALONE.search(question)
+    keys = {key for key, _ in (*stats, *((verb,) if verb is not None else ()))}
+    return (keys.pop(), alone) if alone is not None and len(keys) == 1 else None
 
 
 def _beside_words(question: str) -> tuple[tuple[str, ...], tuple[Claim, ...]]:
