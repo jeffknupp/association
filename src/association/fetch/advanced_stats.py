@@ -65,6 +65,9 @@ _GAME_SCORE_EXPR = """
         + pbs.steals + 0.7 * pbs.assists + 0.7 * pbs.blocks - 0.4 * pbs.fouls - pbs.turnovers
 """
 
+#: A box-score row that is a game he played: see the season view's comment.
+_PLAYED = "pbs.minutes IS NOT NULL"
+
 
 def build_views(con: duckdb.DuckDBPyConnection, loaded: set[str]) -> None:
     """Create the computed advanced-stat views (TS%, eFG%, usage, game score).
@@ -113,6 +116,13 @@ def build_views(con: duckdb.DuckDBPyConnection, loaded: set[str]) -> None:
     # query/metrics.py). They are summed here, from the same rows as the
     # percentages, rather than joined in from player_season_stats: those totals
     # are ESPN's, and a traded player there has a row per stint plus a combined one.
+    #
+    # A game counts where he played it (ISSUES.md #619): a row with minutes,
+    # the query side's own rule (query/conditions.py; no row flagged
+    # did_not_play carries minutes, checked in the warehouse). Through the 2006-2012 box scores a player who
+    # sat out is stored with did_not_play false, NULL minutes and every stat
+    # 0, so COUNT(points) counted the game (Shaquille O'Neal's 2005-06 read
+    # 81 games against 59 played) and AVG took its game score of 0.
     con.execute(f"""
         CREATE OR REPLACE VIEW player_season_advanced_stats AS
         WITH {TEAM_TOTALS_CTE}
@@ -120,13 +130,13 @@ def build_views(con: duckdb.DuckDBPyConnection, loaded: set[str]) -> None:
             pbs.season,
             pbs.season_type,
             pbs.athlete_id,
-            COUNT(pbs.points) AS games_played,
+            COUNT(*) FILTER (WHERE {_PLAYED}) AS games_played,
             CAST(SUM(pbs.fieldGoalsAttempted) AS BIGINT) AS field_goals_attempted,
             CAST(SUM(pbs.fieldGoalsAttempted) + 0.44 * SUM(pbs.freeThrowsAttempted) AS DOUBLE) AS true_shooting_attempts,
             CAST(SUM(pbs.points) / NULLIF(2.0 * (SUM(pbs.fieldGoalsAttempted) + 0.44 * SUM(pbs.freeThrowsAttempted)), 0) AS DOUBLE) AS ts_pct,
             CAST((SUM(pbs.fieldGoalsMade) + 0.5 * SUM(pbs.threePointFieldGoalsMade)) / NULLIF(SUM(pbs.fieldGoalsAttempted), 0) AS DOUBLE) AS efg_pct,
             {USAGE_OVER_GAMES_SQL} AS usage_pct,
-            CAST(AVG({_GAME_SCORE_EXPR}) AS DOUBLE) AS avg_game_score
+            CAST(AVG({_GAME_SCORE_EXPR}) FILTER (WHERE {_PLAYED}) AS DOUBLE) AS avg_game_score
         FROM player_box_stats pbs
         JOIN team_totals tt ON tt.event_id = pbs.event_id AND tt.team_id = pbs.team_id AND tt.season = pbs.season
         GROUP BY pbs.season, pbs.season_type, pbs.athlete_id

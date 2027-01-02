@@ -146,6 +146,32 @@ def test_season_view_aggregates_totals_not_average_of_ratios(tmp_path: Path) -> 
     assert ts_pct == pytest.approx(36 / (2 * (24 + 0.44 * 12)))
 
 
+def test_a_game_sat_out_is_no_game_played_and_no_game_score(tmp_path: Path) -> None:
+    """ISSUES.md #619: through the 2006-2012 box scores a player who sat out
+    is a row with ``did_not_play`` false, NULL minutes and every stat 0
+    (Shaquille O'Neal's 2005-06 read 81 games against 59 played). It is no
+    game played, and its game score of 0 is in no average; a flagged
+    did-not-play row likewise."""
+    data_dir = tmp_path / "parquet"
+    zeroed = {key: 0 for key in _PLAYER_A if key not in {"event_id", "season", "season_type", "team_id", "athlete_id", "minutes"}}
+    sat_out = {**_PLAYER_A, **zeroed, "event_id": "2", "minutes": None, "did_not_play": False}
+    flagged = {**_PLAYER_A, **zeroed, "event_id": "3", "minutes": None, "did_not_play": True}
+    teammates = [dict(_PLAYER_B, event_id=event, did_not_play=False) for event in ("1", "2", "3")]
+    rows = [dict(_PLAYER_A, did_not_play=False), sat_out, flagged, *teammates]
+    _write_player_box_stats(data_dir, rows)
+    db_path = tmp_path / "test.duckdb"
+
+    warehouse.build(data_dir, db_path)
+
+    con = duckdb.connect(str(db_path))
+    season = con.execute("SELECT games_played, avg_game_score FROM player_season_advanced_stats WHERE athlete_id = '10'").fetchone()
+    game = con.execute("SELECT game_score FROM player_advanced_stats WHERE athlete_id = '10' AND event_id = '1'").fetchone()
+    con.close()
+    assert season is not None and game is not None
+    assert season[0] == 1
+    assert season[1] == pytest.approx(game[0])
+
+
 def test_season_view_sums_the_attempts_its_shooting_percentages_qualify_on(tmp_path: Path) -> None:
     data_dir = tmp_path / "parquet"
     game_2 = dict(_PLAYER_A, event_id="2", points=6, fieldGoalsMade=2, fieldGoalsAttempted=4, freeThrowsMade=2, freeThrowsAttempted=2)

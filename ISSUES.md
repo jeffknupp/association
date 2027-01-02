@@ -2186,14 +2186,13 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #618
 
-### `player_season_advanced_stats.games_played` counts games a player sat out
-- **Found:** 2027-01-02, lane `p8-option` (its report on tip `3273a081`, frozen warehouse; not re-run by the lead).
-- **Evidence:** the view counts `COUNT(points)`, and a player who did not play is stored with 0 points and NULL minutes, mostly 2006-2018: 2009 has 10,474 such rows and 63 players pushed over 20 games, 2006 has 6,493 and 41; Shaquille O'Neal's 2006 reads 81 games against 59 played. A ranking under a team's name reads that team's games with minutes and is unaffected.
-- **User sees:** a league-wide usage or true-shooting ranking of those seasons includes players under its stated "minimum 20 games".
-- **Next step:** count only games with minutes in `fetch/advanced_stats.py`, `association data load --tables` the views, re-measure. Fixed in neither code nor warehouse.
-- **Priority:** P2 - a stated minimum the ranking does not keep.
-- **Source:** ours.
-- **GitHub:** #619
+### A career true shooting percentage leaves out the games with no box score and does not say so
+- **Found:** 2027-01-02, fixing #619 (frozen warehouse, SQL).
+- **Evidence:** `player_season_advanced_stats` reads `player_box_stats` raw, so a game ESPN served with no box score (about one in eight, 2013-2018) adds no attempts and, since #619's fix, no game: "What is Steph's career true shooting percentage?" says ".626 ... on 20,529 true-shooting attempts, in 1,036 games" where he played 1,069 (ESPN's season totals; 1,068 with the rebuilt lines), and Kevin Durant's says 1,174 of 1,201. The figure and its count agree with each other; the answer carries no `lines_rebuilt` note saying 32 games could not be read, as a game-level rate over the same years does.
+- **User sees:** a career or 2013-2018 season percentage over fewer games than he played, with the count printed and no caveat.
+- **Next step:** say the unread games on the season line's advanced reads (the count is `player_box_stats_filled`'s rebuilt rows for the span); the rebuild measures no attempts, so the figure itself cannot include them.
+- **Priority:** P2 - a figure short by games the answer does not mention.
+- **Source:** ESPN's empty box scores (DATA.md, "Whole team-seasons of box scores are empty"); the missing caveat is ours.
 
 ## P3: refusal or gap
 
