@@ -806,6 +806,10 @@ the table's 1988 floor and are easy to get wrong from the response alone.
 
 ### No award, All-Star or All-NBA selection anywhere, and `teams.is_all_star` is a franchise flag
 
+**Corrected 2026-12-19 and 2027-01-02.** "Anywhere" in this heading was true
+of the files the pull reads and false of ESPN: the awards are published
+(below). The heading is kept because `ISSUES.md` cites it.
+
 - **What ESPN does (as far as the pull reads):** no endpoint the pull reads
   serves an MVP, Rookie of the Year, Sixth Man, Defensive Player of the Year,
   All-NBA, All-Defensive or All-Star *selection* for a player-season, nor a
@@ -883,7 +887,8 @@ the useful half of this entry is what is wrong with it.
   what the endpoint serves; there is no second coach source here, and no
   parameter that asks for the season's actual staff.
 - **How we handle it:** nothing is fetched today, so no table holds a coach and
-  a coach question falls through. Deciding whether to fetch a column this
+  a coach question is refused by name (the `no_coach_table` cause, whose
+  sentence states the findings above; not re-probed since 2026-09-17). Deciding whether to fetch a column this
   unreliable is an open question, not an oversight - the cost of fetching it is
   that "Nick Nurse's coaching record" would be answered from a source that is
   wrong about Detroit for two decades and cannot see a mid-season change.
@@ -1035,11 +1040,62 @@ the useful half of this entry is what is wrong with it.
   own requests cannot be watched from here; the API hosts answer.
 - **Player efficiency rating:** not in
   `common/v3/.../statistics/byathlete` (three categories, none Hollinger's);
-  the Hollinger pages could not be read from this server. Not established
-  either way.
+  the Hollinger pages could not be read from this server. **Found
+  2027-01-02** in the core API's season statistics (the audit below).
 - **A jersey or a position by season:** not in the athlete record (above).
 - **Tracking figures** (defended shots, double teams): NBA.com's, not
   ESPN's (Dean Oliver, to Jeff).
+
+### The absence audit: what "not held" means, claim by claim (2027-01-02)
+
+Phase 8, step 1. Every place that says a fact is not held - the 17 kinds of
+`lexicon.ABSENT_FACTS`, the coach refusal and this file's own entries - set
+against what ESPN and ESPN Analytics serve, each with the date it was last
+checked. Four verdicts: **published, not read** (a fetch would hold it),
+**derivable** (the warehouse holds what it is computed from; nothing
+computes it), **not published** (neither source serves it) and **not a
+stored fact** (no source could). Every refusal sentence says "on file
+here", which is true of the warehouse in each case; the column "sentence"
+marks the one whose stated REASON is false.
+
+| kind | verdict | evidence | checked | sentence |
+| --- | --- | --- | --- | --- |
+| `draft` | published, not read | the athlete record's `draft` (year, round, selection, team); `seasons/{year}/draft/rounds`, every pick | 2026-12-19 | true |
+| `award` | published, not read; an All-Star SELECTION not published | `seasons/{year}/awards` and `/{id}` (20 awards in 2024, 5 in 1960), the athlete `bio`'s awards; All-Star games are scoreboard events (2003, 2010, 2025 seen; not 1998, 2001), whose box scores list who played | 2026-12-19, 2026-12-20 | true |
+| `birth`, `age` | published, not read | the athlete record's `dateOfBirth`; its `age` is today's, whatever season is asked | 2026-12-19 | true |
+| `death` | published, not read | the athlete record's `dateOfDeath` (Kobe Bryant, athlete 110: `2020-01-26T08:00Z`) | 2027-01-02 | true |
+| `height` | published, not read; today's value only | the athlete record's `height` in inches, `weight` | 2026-12-19 | true |
+| `jersey` | not published by season | the athlete record is point-in-time even under `seasons/{year}/athletes/{id}` (Jordan's 1995 record says 23) | 2026-12-19 | true |
+| `player efficiency rating` | published from 2002-03, not read | `seasons/{year}/types/2/athletes/{id}/statistics`, category `general`, stat `PER`: Luka Doncic 2024 28.164; Kobe Bryant 2003 27.071, 2004 23.666, 2006 28.107, 2010 21.945, and 0.0 for 2001 and 2002; Michael Jordan 1996 0.0. No PER column in `player_season_stats` or `player_season_advanced_stats` | 2027-01-02 | **false cause**: it says the rating "needs league pace and team factors the warehouse does not hold per season"; the rating is served ready-made and not fetched |
+| `betting line` | published for recent games, not read; not supported (Jeff, 2026-12-19) | `events/{id}/competitions/{id}/odds`: 11 providers on a 2018 game (`400975770`, "MEM -2.5", total 210.0), 2 on a 2025 play-in game (`401766458`, "ORL -6.5", 220.5), none on the 2010 and 2003 All-Star games. The first season with odds not found | 2027-01-02 | true |
+| `clutch` | derivable (the plays hold the clock); a different figure is published | ESPN Analytics' fingerprint carries a `clutch` NetPoints category the parser drops (above) - a model's credit, not a box score over the last minutes | 2026-12-20 | true |
+| `lead` | derivable | the plays carry the running score; `leadChanges` and `largestLead` columns exist in 2026 alone ("`pointsInPaint` is -1 before 2009 ...") | 2027-01-02, by this file | true |
+| `four-point play` | derivable | the plays hold each shot and the free throw after it | by this file | true |
+| `wins` | derivable | `standings` holds each opponent's wins; no cell narrows by them | by this file | true |
+| `a figure less one of its parts` | derivable | box-score arithmetic nothing computes | - | true |
+| `defended shots`, `double team` | not published | tracking is NBA.com's, not ESPN's (Dean Oliver, to Jeff); NBA.com is no source | 2026-12-19 | true |
+| `role` | not a stored fact | a team's "first option" is a judgment | - | true |
+| a coach (`no_coach_table`) | published, unreliable | "ESPN publishes coaches ...", above | 2026-09-17, not re-probed | true as of that date |
+
+This file's own claims, by the same four verdicts:
+
+| entry | verdict | checked |
+| --- | --- | --- |
+| birth dates | published, not read (corrected 2026-10-17) | 2026-12-19 |
+| awards, All-Star, All-NBA | published, not read, but for the All-Star selection | 2026-12-20 |
+| transactions | published as sentences from 2000, not read | 2026-12-19 |
+| injuries | today's only; no history published | 2026-12-19 |
+| play-in games | published as season type 5, not read | 2026-12-19 |
+| the 2000 and 2001 Finals; seasons before 1993-94 | not published; a recorded gap (Jeff, 2026-12-19) | as those entries say |
+| a position or jersey by season | not published | 2026-12-19 |
+| five-man lineups | not published by either source ("nba-lineups" is player means); derivable from the plays | 2026-12-20 |
+| salaries | the current season's only | 2026-12-20 |
+| WAR, WPA, four factors, `clutch` | published by ESPN Analytics, not read | 2026-12-20 |
+
+What the audit leaves for the code: the efficiency rating's sentence names
+a false cause; `ABSENT_FACTS`' docstring groups the kinds by "no table
+holds" without saying which the source publishes; and no test holds the
+kinds to this table.
 
 ## Wrong values
 
