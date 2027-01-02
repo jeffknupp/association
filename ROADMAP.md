@@ -1095,7 +1095,7 @@ drafted into rows when it opens:
    "joker", "book", "jojo", "penny"; removed "boogie", "flash", "birdman".
 
 **Phase 8, the expected steps (drafted 2026-12-19 by the lead, before the
-phase; Jeff's to accept).** The two sources are ESPN itself and ESPN
+phase; ACCEPTED by Jeff 2027-01-02).** The two sources are ESPN itself and ESPN
 Analytics (espnanalytics.com, its NBA tab) - nothing else (Jeff, the same
 day). The demand side is counted on the feed's 2,070 questions by the words
 that ask each class (the count is questions holding the word, not graded
@@ -1311,6 +1311,8 @@ Line counts are reported against 33,556 at each phase, not gated.
 **Three rulings after the close (Jeff, 2026-12-20).** (1) **The yardstick's F095 is rekeyed to ruling 3 above**: "knicks record by month 2024 2025" is the 2024-25 season alone (51-31 over seven months); the key held both seasons. Rekeyed in the research repository the same day. (2) **"Most <stat>" over one season ranks by the season's total** (#596): "nba most steals 2023 2024" leads with the 150 of Gilgeous-Alexander and Fox, not a per-game figure. A figure that is no total (a percentage, a rating) and a wording that names the rate ("per game", "ppg", "average") keep what they read. (3) **A former legal name is an alias of the player on record under the later one** (#598): "ron artest" is Metta World Peace. It is a third class beside the abbreviations and short forms the nickname table holds and the epithets it refuses: held in a table of its own, each entry a legal name change checked against the warehouse, read in every position a name is read, and said in the answer.
 
 **A held ledger count raised (Jeff, 2026-12-28).** An ordinary-word name after a versus word is read as the one before it is ("jordan poole vs harden", #604), which lets "vs lively" alone reach Dereck Lively II in the feed's "Nikola Jokic game log vs Dereck lively": "dereck" is then claimed and not needed, one named overcount, counted in two held figures of the feed (`claimed_unread` companion 42 -> 43, `unread_words` 2333 -> 2334). No answer of the corpus or the feed moved.
+
+**The total ranking's other wordings (Jeff, 2027-01-02).** "Most" with no stat word after it ("who scored the most", "who had the most") ranks one season by its total, as "most <stat>" does (#596). "Leads the league in", "leaders" and "top scorers" stay per game: the per-game title is what those words conventionally ask, and the yardstick's keys for them are per game. "Most fouls" and "most minutes" wait on a season-total metric in the catalog.
 
 **Ruling (Jeff, 2026-10-18): "vs <player>" on games is the games both played.** A log, a line or a count of a subject's games "vs <player>" - a matchup that enumerates games - holds only the games in which both played, never the subject's games against that player's team: a game either sat out is not a game "vs" him. It is what the reader already does (the pair relation's meetings); the yardstick's F142 ("jay huff game log vs Embiid": 4 games both played, the key's 6 against Embiid's team) is re-graded correct at `live_parser32` (161 -> 162 of 175), #502 is withdrawn, and the ruling is in the keyer's and grader's prompts so no key reads the team again.
 
