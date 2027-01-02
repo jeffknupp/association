@@ -199,6 +199,42 @@ before that commit needs re-checking against the current warehouse.
 - **Source:** ours.
 - **GitHub:** #573
 
+### "Blocked shots" ranks field goal attempts
+- **Found:** 2027-01-02, lane `p8-most-bare` (its report on tip `154f64c3`, frozen warehouse, recorded replies stubbed by hand; not re-run by the lead). Predates the lane.
+- **Evidence:** "most blocked shots this season", "who blocked the most shots this season" and "most shots blocked" answer Luka Doncic at 22.8 field goal attempts; "wembanyama blocked shots this season" answers 16.9 field goal attempts. `MEASURE_WORDS["shots"]` wins over the model's `blocks`. No recorded question holds the wording.
+- **User sees:** a fluent ranking or line of shot attempts where blocks were asked.
+- **Next step:** a `MEASURE_GRAMMAR` row reading "block" beside "shots" as blocks.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+- **GitHub:** #614
+
+### "Who" with a team is answered with the team's own figure: "who scored the most for the lakers"
+- **Found:** 2027-01-02, lane `p8-most-bare` (its report on tip `154f64c3`, frozen warehouse, recorded replies stubbed by hand; not re-run by the lead). Predates the lane.
+- **Evidence:** "who scored the most for the lakers this season", "who on the lakers had the most points", "which laker had the most points", "who leads the lakers in scoring" and "lakers leading scorer" each answer "The Los Angeles Lakers' points per game was 116.3". "Which player has the most steals on the bulls" is read, by the word "player".
+- **User sees:** the team's scoring average where its leading scorer was asked.
+- **Next step:** `lexicon.TEAM_PLAYERS_RANKED_ROW` reads "who ... most/leads" and "leading scorer", and a team's singular ("laker") as its players.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+- **GitHub:** #615
+
+### "Who scored the most in the paint this season" answers all points
+- **Found:** 2027-01-02, lane `p8-most-bare` (its report on tip `154f64c3`, frozen warehouse, recorded replies stubbed by hand; not re-run by the lead). Predates the lane.
+- **Evidence:** the answer is the season's points leader with "paint" unread (per game before lane `p8-most-bare`, the total after it).
+- **User sees:** a points ranking where points in the paint were asked.
+- **Next step:** `lexicon.PLAY_TYPE_POINTS` reads "scored ... in the paint", so the question is refused by name.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+- **GitHub:** #616
+
+### A stat named by its verb beside a line is not the measure: "who scored the most in a game with 10+ rebounds"
+- **Found:** 2027-01-02, lane `p8-most-bare` (its report on tip `154f64c3`, frozen warehouse, recorded replies stubbed by hand; not re-run by the lead). Predates the lane.
+- **Evidence:** answers Scottie Barnes, 25 - the most REBOUNDS in a game. The family of #592, with the stat named by a verb (`MeasureWords.verb`, new in `154f64c3`).
+- **User sees:** the line's stat ranked where the verb's was asked.
+- **Next step:** `_measure_key_beside_line` takes `MeasureWords.verb`.
+- **Priority:** P1 - a fluent wrong answer.
+- **Source:** ours.
+- **GitHub:** #617
+
 ## P2: misleading or incomplete
 
 ### "tyrese maxi last 5 games vs pistons" answers Maxi Kleber
@@ -2141,6 +2177,15 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #608
 
+### "Who scored the most this season with 10+ rebounds" is refused as a count of seasons
+- **Found:** 2027-01-02, lane `p8-most-bare` (its report on tip `154f64c3`, frozen warehouse, recorded replies stubbed by hand; not re-run by the lead). Predates the lane.
+- **Evidence:** the refusal says it "counts a player's seasons over a line"; no season is counted by the words.
+- **User sees:** a refusal naming a cause the question does not have.
+- **Next step:** the seasons-counted pattern requires "seasons", or a number of them.
+- **Priority:** P2 - a refusal by a false cause.
+- **Source:** ours.
+- **GitHub:** #618
+
 ## P3: refusal or gap
 
 ### A count under a ceiling with no "N stat" pair reads as his line: "how many games did stephen curry have 10 or fewer points" answers a 2026 average
@@ -3308,7 +3353,7 @@ those were found.
 
 ### "Most fouls" and "most minutes" over one season stay per game: no season total stands on the season line
 - **Found:** 2026-12-20, lane `p8-rulings` (its report on tip `dfb1a2db`, frozen warehouse; not re-run by the lead).
-- **Evidence:** Jeff's ruling (2026-12-20) ranks "most <stat>" over one season by total; the catalog holds no season-total metric for fouls or minutes, so "most total fouls 2023-24" answers per game. Also per game today, for Jeff to rule: "who leads the league in steals", "steals leaders", "top scorers", "who scored the most".
+- **Evidence:** Jeff's ruling (2026-12-20) ranks "most <stat>" over one season by total; the catalog holds no season-total metric for fouls or minutes, so "most total fouls 2023-24" answers per game. Ruled 2027-01-02 (`ROADMAP.md`): "leads the league in", "leaders" and "top scorers" stay per game; "most" with the stat named by a verb or elsewhere ranks by total (`1ce8e126`). Also per game for want of a season total: "who attempted the most threes", "most offensive rebounds".
 - **User sees:** a per-game ranking, the unit said.
 - **Next step:** a total metric for each on the season line; Jeff's call on the wordings without "most <stat>".
 - **Priority:** P3 - visible unit.
