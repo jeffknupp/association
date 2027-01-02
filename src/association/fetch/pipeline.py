@@ -26,7 +26,7 @@ from tqdm import tqdm
 
 from association.nba.season import current_season, today
 
-from . import endpoints, parse, storage
+from . import endpoints, parse, storage, transactions
 from .client import Fetched
 from .netpoints_client import NetPointsDailyClient
 
@@ -675,6 +675,27 @@ class Pipeline:
         self._add_glossary(glossary)
         self._write_rows(path, rows)
 
+    # ---------------- transactions ----------------
+    def fetch_transactions(self, seasons: list[int]) -> None:
+        """The transactions of every calendar year the seasons fall in, one request a year.
+
+        A year is a growing file with no version to ask by (no ``ETag``): each
+        pull reads it whole and writes it only where it changed, until
+        ``TRANSACTIONS_SETTLE_DAYS`` after it ends. It is marked complete by
+        the first read after that and never asked for again without ``force``.
+        """
+        for year in transactions.transaction_years(seasons, today()):
+            marker = self._p("_complete", "transactions", f"year={year}.marker")
+            if storage.is_complete(marker) and not self.force:
+                continue
+            served = transactions.fetch_transactions_year(self._live_client.get_json, year)
+            if served is None:
+                continue
+            if served:
+                self._write_rows_if_changed(self._p("transactions", f"year={year}", "transactions.parquet"), transactions.parse_transactions(served, year))
+            if transactions.transactions_settled(year, today()):
+                storage.mark_complete(marker)
+
     # ---------------- NetPoints (espnanalytics.com) ----------------
     def _net_points_wanted(self, seasons: list[int]) -> set[int]:
         """The requested seasons NetPoints could have data for at all."""
@@ -1236,6 +1257,7 @@ class Pipeline:
             return
 
         self.fetch_net_points(seasons)
+        self.fetch_transactions(seasons)
 
         for season in seasons:
             log.info("== season %s ==", season)

@@ -15,7 +15,7 @@ import duckdb
 from association.nba.franchises import season_name_sql
 
 from . import advanced_stats
-from .repairs import duplicate_athletes, game_repair, plays_complete, real_games, reconstructed_box, season_totals_repair, team_box_repair
+from .repairs import duplicate_athletes, game_repair, player_transactions, plays_complete, real_games, reconstructed_box, season_totals_repair, team_box_repair
 
 log: logging.Logger = logging.getLogger("association.fetch.warehouse")
 
@@ -36,6 +36,7 @@ TABLES = [
     "standings",
     "team_alignment",
     "team_power_index",
+    "transactions",
     "plays",
     "shot_chart",
     "win_probability",
@@ -212,6 +213,11 @@ def _repair_and_build_views(con: duckdb.DuckDBPyConnection) -> None:
     # so after it, and rebuilt on every load, so it is never a pull behind
     # the plays or the box scores it compares.
     plays_complete.build_table(con, _existing_tables(con))
+    # Reads ESPN's transaction sentences into a row per player, his name
+    # settled by who had a box score for the teams named: rebuilt on every
+    # load, since a signing's box scores arrive after it (see
+    # fetch/repairs/player_transactions.py).
+    player_transactions.build_table(con, _existing_tables(con))
 
 
 def _tune(con: duckdb.DuckDBPyConnection) -> None:

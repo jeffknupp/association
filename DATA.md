@@ -962,19 +962,44 @@ the useful half of this entry is what is wrong with it.
 
 ### Transactions are published as dated sentences, from 2000
 
-- **What ESPN does** (probed 2026-12-19, Phase 8 step 0):
+- **What ESPN does** (every year read 2027-01-02):
   `site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?season={year}`
-  serves a CALENDAR year's transactions, paged, each a date, a team and a
-  sentence ("Acquired G Kris Dunn and Fs Rui Hachimura and Derrick Jones Jr.
-  from the L.A. Clippers in exchange for ..."). Counts: 0 for 1990, 1996,
-  1997, 1998 and 1999; 103 in 2000 (its first entries seen are late
-  December), 646 in 2004, 310 in 2011, 481 in 2025, 457 so far in 2026. The
-  core API's `transactions` collection is empty.
+  serves a CALENDAR year's transactions, newest first, each a date, a team
+  (its franchise id) and a sentence ("Acquired G Kris Dunn and Fs Rui
+  Hachimura and Derrick Jones Jr. from the L.A. Clippers in exchange for
+  ..."). It pages at 25 and honors `limit=1000`, which holds any year whole
+  (2004, the largest, is 646). It answers with no `ETag`. The core API's
+  `transactions` collection is empty. Entries by year: 2000 103 (the first
+  is dated 2000-11-02), 2001 513, 517, 633, 646, 624 (2005), 488, 455, 443,
+  364, 441 (2010), 310, 444, 454, 477, 414 (2015), 372, 352, 248, 288, 82
+  (2020), 452, 312, 385, 537, 481 (2025), 462 (2026); none before 2000,
+  where the answer has no `transactions` key at all.
 - **What it is not:** structured. No athlete id, no "from" or "to" team as a
   field: the players and the other team are words in the sentence, positions
-  abbreviated before the names.
-- **How we handle it:** nothing reads it; a stint ends at the player's next
-  team's first game (ISSUES.md #510). Phase 8's transactions step.
+  abbreviated before the names. Early 2007's entries are in a form of their
+  own ("G Juan Dixon Traded for G Fred Jones", "J Tsakalidis"), filed under
+  the team the player came TO.
+- **What it is not, either: complete.** Of 1,686 in-season changes of team in
+  the box scores of 2001 to 2026, 1,189 (71%) have an entry putting the
+  player on his new team between his last game for the old one and his first
+  for the new. By season it runs from 9 in 10 (2001 to 2008) to 9 of 57 in
+  2018 and 20 of 63 in 2020. The trade of Domantas Sabonis to Sacramento (his
+  first game there 2022-02-09) has no entry, nor Jameer Nelson's to Denver in
+  January 2015: an absent entry is not evidence that a player stayed.
+- **Its faults:** names misspelled ("Hamed Haddadi", "Ryan Collins" for
+  Ryan Hollins) or given another way than the player's own record
+  ("Penny Hardaway", "Vasa Micic"), team names cut short ("from Pho"), 18
+  entries of 2003 served twice word for word, two sports' wire copy run on
+  into an entry, and a three-team trade that leaves out who came from whom.
+- **The date** is the day it happened or was announced, midnight Pacific
+  stored in UTC. Doncic's trade is dated 2025-02-02 (Eastern; the deal broke
+  late on February 1).
+- **How we handle it:** `transactions` holds the sentences verbatim;
+  `player_transactions`, built from it at every load, a row per player named
+  with his kind of move, his two teams where the sentence states them and his
+  athlete id where the box scores settle it (NULL where they do not).
+  Nothing in `query/` reads either yet, so a stint still ends at the player's
+  next team's first game (ISSUES.md #510).
 
 ### The injury report is today's, with no history
 
@@ -1096,7 +1121,7 @@ This file's own claims, by the same four verdicts:
 | --- | --- | --- |
 | birth dates | published, not read (corrected 2026-10-17) | 2026-12-19 |
 | awards, All-Star, All-NBA | published, not read, but for the All-Star selection | 2026-12-20 |
-| transactions | published as sentences from 2000, not read | 2026-12-19 |
+| transactions | published as sentences from 2000; read into `transactions` and `player_transactions` | 2027-01-02 |
 | injuries | today's only; no history published | 2026-12-19 |
 | play-in games | published as season type 5, not read | 2026-12-19 |
 | the 2000 and 2001 Finals; seasons before 1993-94 | not published; a recorded gap (Jeff, 2026-12-19) | as those entries say |
