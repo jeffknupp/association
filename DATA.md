@@ -1086,7 +1086,7 @@ marks the one whose stated REASON is false.
 | `wins` | derivable | `standings` holds each opponent's wins; no cell narrows by them | by this file | true |
 | `a figure less one of its parts` | derivable | box-score arithmetic nothing computes | - | true |
 | `defended shots`, `double team` | not published | tracking is NBA.com's, not ESPN's (Dean Oliver, to Jeff); NBA.com is no source | 2026-12-19 | true |
-| `role` | published as a tier for the current season, not read; a team's "first option" as such is not | ESPN Analytics' trade builder shows a badge per player, `ROSTER_TYPE` in `api/nba-salaries` (below): a tier, not an ordering of a team's scorers | 2027-01-02 | true of the warehouse; "nothing here says" would stop being true of the source's tier once fetched |
+| `role` | derivable; a tier is also published for the current season | a team's Nth option is its Nth player by usage rate (`player_season_advanced_stats.usage_pct`, 1994-2026; 2025-26: Embiid 34.3, Maxey 29.8; Jokic 30.2, Murray 28.0), under a minutes floor, since a rate ranks a low-minute reserve high (Valanciunas third for Denver at 26.1) - Jeff, 2027-01-02. ESPN Analytics' `ROSTER_TYPE` tier (`api/nba-salaries`, below) is a standing, not an ordering | 2027-01-02 | true of the code, not of the data: the figure is held and nothing reads it this way |
 | a coach (`no_coach_table`) | published, unreliable | "ESPN publishes coaches ...", above | 2026-09-17, not re-probed | true as of that date |
 
 This file's own claims, by the same four verdicts:
