@@ -1033,6 +1033,18 @@ the useful half of this entry is what is wrong with it.
     assets by team, the cap and apron thresholds; "2026-27", regenerated the
     day it was read), with no past season. The draft and trade simulators
     read it.
+    **Each player carries a role tier** (`ROSTER_TYPE`, the badge on the
+    trade builder's player card; Jeff, read 2027-01-02): 613 player rows
+    under `teams`, 549 with an id, keyed by `PERSON_ID`, which is ESPN's
+    athlete id (Doncic 3945274, Wembanyama 5104157). The tiers and their
+    counts that day: Franchise 8, All-NBA 10, All-Star 15, Top Starter 49,
+    Starter 77, Key Reserve 123, Rotation 190, Development 90, Draft Rights
+    11 (the page's script also names "End of Bench", held by nobody that
+    day). It is ESPN Analytics' judgment of a player's standing, not a
+    depth chart: Atlanta has 14 players at Starter or above, and Embiid is
+    "All-Star" where Maxey is "All-NBA". The file is regenerated daily (its
+    `ETag` is its `generatedAt`), holds the current season alone, and 64
+    rows carry no id. A history would have to be collected from now on.
 
 ### What was looked for on 2026-12-19 and not found
 
@@ -1074,7 +1086,7 @@ marks the one whose stated REASON is false.
 | `wins` | derivable | `standings` holds each opponent's wins; no cell narrows by them | by this file | true |
 | `a figure less one of its parts` | derivable | box-score arithmetic nothing computes | - | true |
 | `defended shots`, `double team` | not published | tracking is NBA.com's, not ESPN's (Dean Oliver, to Jeff); NBA.com is no source | 2026-12-19 | true |
-| `role` | not a stored fact | a team's "first option" is a judgment | - | true |
+| `role` | published as a tier for the current season, not read; a team's "first option" as such is not | ESPN Analytics' trade builder shows a badge per player, `ROSTER_TYPE` in `api/nba-salaries` (below): a tier, not an ordering of a team's scorers | 2027-01-02 | true of the warehouse; "nothing here says" would stop being true of the source's tier once fetched |
 | a coach (`no_coach_table`) | published, unreliable | "ESPN publishes coaches ...", above | 2026-09-17, not re-probed | true as of that date |
 
 This file's own claims, by the same four verdicts:
