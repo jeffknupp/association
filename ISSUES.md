@@ -2193,6 +2193,7 @@ those were found.
 - **Next step:** count only games with minutes in `fetch/advanced_stats.py`, `association data load --tables` the views, re-measure. Fixed in neither code nor warehouse.
 - **Priority:** P2 - a stated minimum the ranking does not keep.
 - **Source:** ours.
+- **GitHub:** #619
 
 ## P3: refusal or gap
 
@@ -3393,6 +3394,7 @@ those were found.
 - **Next step:** route "who has the most X on TEAM" to the team's players where a career is asked.
 - **Priority:** P3 - a refusal by the wrong cause.
 - **Source:** ours.
+- **GitHub:** #620
 
 ## P4: tooling, docs, low impact
 
