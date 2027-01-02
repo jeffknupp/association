@@ -5536,7 +5536,6 @@ ABSENT_FACTS: tuple[
             "jersey",
             "lead",
             "four-point play",
-            "role",
             "wins",
             "clutch",
             "defended shots",
@@ -5593,7 +5592,6 @@ ABSENT_FACTS: tuple[
     ("jersey", re.compile(r"\bjerseys?\b|\bwear(?:s|ing)?\s+(?:the\s+)?(?:number|no\.?|#)\s*\d+", re.IGNORECASE)),
     ("lead", re.compile(r"\b\d+\+?\s*-?\s*(?:points?|pts?)\s+leads?\b|\b(?:biggest|largest)\s+(?:\w+\s+)?leads?\b|\bblown\s+leads?\b", re.IGNORECASE)),
     ("four-point play", re.compile(r"\b(?:4|four)[- ]?(?:point|pt)\s+plays?\b|\band[- ]ones?\b", re.IGNORECASE)),
-    ("role", re.compile(r"\b(?:1st|2nd|3rd|first|second|third)\s+options?\b", re.IGNORECASE)),
     ("wins", re.compile(r"\b\d+[- ]?wins?\s+teams?\b", re.IGNORECASE)),
     # The last minutes of a game (ISSUES.md #388): the plays are on file and
     # nothing narrows a game to its final minutes, and read otherwise it is a
@@ -5642,7 +5640,7 @@ ABSENT_FACTS: tuple[
 position, an award or an All-Star selection, a birth date or an age, a height, a player
 efficiency rating, a double team), holds only as a dateless snapshot (a
 jersey number) or that nothing here reads from what it holds (a lead within
-a game, a four-point play, a player's role on his team, an opponent's win
+a game, a four-point play, an opponent's win
 total, the last minutes of a game, a defender's field-goal percentage) or that
 the games hold no line for (a betting line: the spread, a total's over/under) -
 each with the words that name it, in the order tried. The parser
@@ -5653,8 +5651,72 @@ reads the first into the ``fact_not_read`` cause before any point
 
 .. versionchanged:: 7.0.0
    An age asked outright, a player efficiency rating and a double team;
-   a figure less one of its parts ("most ppg without threes").
+   a figure less one of its parts ("most ppg without threes"). A role on a
+   team ("second option") is read (:data:`OPTION`) and no longer listed.
 """
+# A team's option by his place (Jeff's ruling, 2027-01-02: the team's Nth
+# player by usage rate): an ordinal before "option", a number ("number one
+# option", "#2 option"), or a word for the first or the second ("primary",
+# "main", "top", "go-to"; "secondary"), and the "go-to guy" himself. "Scoring"
+# or "offensive" may stand between: the option is the same man. "Top" and its
+# like only in the singular - "top options" asks for several, no place.
+_OPTION_ORDINAL = r"1st|2nd|3rd|4th|5th|first|second|third|fourth|fifth"  # codespell:ignore nd - an ordinal suffix
+OPTION = re.compile(
+    r"(?<![\w#])(?:"
+    rf"(?P<ordinal>{_OPTION_ORDINAL})[\s-]+(?P<options>(?:(?:scoring|offensive)\s+)?options?)"
+    r"|(?:(?:number|no\.?)\s*|#\s*)(?P<number>[1-5]|one|two|three|four|five)\s+(?P<numbered>(?:(?:scoring|offensive)\s+)?options?)"
+    r"|(?P<word>primary|main|top|go[\s-]?to|secondary)\s+(?P<worded>(?:(?:scoring|offensive)\s+)?option)"
+    r"|(?P<goto>go[\s-]?to)\s+(?P<guy>guy|player)"
+    r")\b",
+    re.IGNORECASE,
+)
+"""A player named by his place among his team's options.
+
+.. versionadded:: 7.0.0
+"""
+OPTIONS_JOINED = re.compile(rf"\b(?:{_OPTION_ORDINAL})\s*(?:,|/|&|and|or)\s*(?:the\s+)?(?:{_OPTION_ORDINAL})[\s-]+(?:(?:scoring|offensive)\s+)?options?\b", re.IGNORECASE)
+"""Two places named over one "option" ("first and second options").
+
+.. versionadded:: 7.0.0
+"""
+_OPTION_PLACES: dict[str, int] = {
+    **dict.fromkeys(("1st", "first", "1", "one"), 1),
+    **dict.fromkeys(("2nd", "second", "2", "two", "secondary"), 2),  # codespell:ignore nd - an ordinal suffix
+    **dict.fromkeys(("3rd", "third", "3", "three"), 3),
+    **dict.fromkeys(("4th", "fourth", "4", "four"), 4),
+    **dict.fromkeys(("5th", "fifth", "5", "five"), 5),
+}
+
+
+@dataclass(frozen=True)
+class OptionNamed:
+    """One of a team's options as the words name him: his ``place``, the
+    characters that say it (``place_at``) and the ones that say what he is
+    (``option_at``: "option", "scoring option", "guy").
+
+    .. versionadded:: 7.0.0
+    """
+
+    place: int
+    place_at: tuple[int, int]
+    option_at: tuple[int, int]
+
+
+def option_named(question: str) -> OptionNamed | None:
+    """The one option ``question`` names (:data:`OPTION`), or None - for none,
+    and for two ("first and second options"), which ask no one place.
+
+    .. versionadded:: 7.0.0
+    """
+    found = list(OPTION.finditer(question))
+    if len(found) != 1 or OPTIONS_JOINED.search(question) is not None:
+        return None
+    match = found[0]
+    group = next(name for name in ("options", "numbered", "worded", "guy") if match.group(name) is not None)
+    said = match.group("ordinal") or match.group("number") or match.group("word") or ""
+    return OptionNamed(place=_OPTION_PLACES.get(said.lower(), 1), place_at=(match.start(), match.start(group)), option_at=match.span(group))
+
+
 # Points scored one way - off turnovers, on second chances, on the fast
 # break, in the paint - each a figure of its own that its last word is not:
 # "toronto raptors points off turnovers" answered the Raptors' turnovers per
@@ -5782,6 +5844,12 @@ TEAM_DOUBLES_ROW = row(r"\b(triple|double)[ -]?doubles?\b")
 """A team's triple-doubles or double-doubles - its players'.
 
 .. versionadded:: 6.0.0
+"""
+TEAM_OPTION_ROW = Words(OPTION)
+"""A team's option by his place ("the sixers' second option",
+:data:`OPTION`): its players ranked.
+
+.. versionadded:: 7.0.0
 """
 TEAM_GAMES_PLAYED_ROW = row(r"(?=.*\b(most|least|fewest|top|leaders?)\b)(?=.*(\bgames?\s+played\b|\bgp\b))")
 """A team's players ranked by games played - "most games played for the

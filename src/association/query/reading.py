@@ -330,6 +330,13 @@ class Window:
     #: compiler's boolean-game ranking reads and the season-line ranking's
     #: reader steps aside for.
     by: str | None = None
+    #: Which place of a ranking of a team's players was asked for ("second
+    #: option": 2), the row the answer names beside the ones around it. No
+    #: cell: it narrows nothing, and the parser refuses a place no ranking
+    #: reads (``option_unread``).
+    #:
+    #: .. versionadded:: 7.0.0
+    place: int | None = None
 
     #: The window's two cells, the ones a relation's cell table declares
     #: (``player_relation.RELATION_SCOPING``, ``team_relation.TEAM_RELATION_SCOPING``)
@@ -347,6 +354,8 @@ class Window:
         # producer writing one has a bug to say out loud.
         if self.count is not None and self.count < 1:
             raise ScopeError(f"scope limit {self.count} is below 1")
+        if self.place is not None and self.place < 1:
+            raise ScopeError(f"a ranking's place {self.place} is below 1")
 
     @property
     def named(self) -> bool:
@@ -1476,6 +1485,9 @@ CAUSES: frozenset[str] = frozenset(
         # Two measures combined by an arithmetic
         # word, which no measure reads (ISSUES.md #424).
         "measures_combined",
+        # A player named by his place among a team's options where nothing
+        # reads the place.
+        "option_unread",
     }
 )
 """The closed set of causes a point reading refuses by (:class:`Cause.kind`),
@@ -1531,7 +1543,7 @@ missing thing, never only the slot"):
   games taken in each season, which nothing reads yet
   (``window_per_season``: ``window``, ``per``), a fact about a player or a
   game no table holds or nothing reads - a draft position, an award, a birth date, a
-  height, a jersey number, a lead, a four-point play, a role, an
+  height, a jersey number, a lead, a four-point play, an
   opponent's wins, the last minutes of a game, a defender's field-goal
   percentage (``fact_not_read``: ``fact``, ``words``, ISSUES.md
   #389), a count of a career's own
@@ -1590,7 +1602,10 @@ missing thing, never only the slot"):
   or ``teammate``); a career or a since-bounded span and
   a named season at once (``span_and_season``: ``season``, ``since``), a
   stat the season line has no column of (``no_season_column``: ``stat``),
-  a team's own career ranking (``franchise_career_ranking``); words that
+  a team's own career ranking (``franchise_career_ranking``); a player
+  named by his place among a team's options ("second option") where nothing
+  reads the place - no team named, a player, another stat or a narrower set
+  of games beside it (``option_unread``: ``words``, ``team``); words that
   ask for no shape a reader reads, and name nothing that nothing reads
   (``no_shape``: ``shape``, None);
   and the point reader's own (``point.py``: a quarter or half asked of a

@@ -24,6 +24,8 @@ import logging
 
 import duckdb
 
+from association.nba.usage import TEAM_TOTALS_CTE, USAGE_OVER_GAMES_SQL
+
 log: logging.Logger = logging.getLogger("association.fetch.advanced_stats")
 
 VIEWS = ["player_advanced_stats", "player_season_advanced_stats"]
@@ -56,25 +58,6 @@ _REQUIRED_COLUMNS = {
     "turnovers",
 }
 
-# Usage % needs each player's team's totals for the same game. Every team's
-# player-minutes always sum to exactly 5x game minutes (5 players on court at
-# all times), so team totals can be derived by aggregating player_box_stats
-# itself - no join to team_box_stats (or its differently-shaped column names)
-# needed.
-_TEAM_TOTALS_CTE = """
-    team_totals AS (
-        SELECT event_id, season, team_id,
-               SUM(minutes) AS team_minutes,
-               SUM(fieldGoalsAttempted) AS team_fga,
-               SUM(freeThrowsAttempted) AS team_fta,
-               SUM(turnovers) AS team_tov
-        FROM player_box_stats
-        -- season too: the phantom 1993 season shares its event ids with 1994
-        -- (see nba/coverage.py), and grouping on event_id alone summed both copies.
-        GROUP BY event_id, season, team_id
-    )
-"""
-
 _GAME_SCORE_EXPR = """
     pbs.points + 0.4 * pbs.fieldGoalsMade - 0.7 * pbs.fieldGoalsAttempted
         - 0.4 * (pbs.freeThrowsAttempted - pbs.freeThrowsMade)
@@ -101,7 +84,7 @@ def build_views(con: duckdb.DuckDBPyConnection, loaded: set[str]) -> None:
 
     con.execute(f"""
         CREATE OR REPLACE VIEW player_advanced_stats AS
-        WITH {_TEAM_TOTALS_CTE}
+        WITH {TEAM_TOTALS_CTE}
         SELECT
             pbs.event_id,
             pbs.season,
@@ -132,7 +115,7 @@ def build_views(con: duckdb.DuckDBPyConnection, loaded: set[str]) -> None:
     # are ESPN's, and a traded player there has a row per stint plus a combined one.
     con.execute(f"""
         CREATE OR REPLACE VIEW player_season_advanced_stats AS
-        WITH {_TEAM_TOTALS_CTE}
+        WITH {TEAM_TOTALS_CTE}
         SELECT
             pbs.season,
             pbs.season_type,
@@ -142,8 +125,7 @@ def build_views(con: duckdb.DuckDBPyConnection, loaded: set[str]) -> None:
             CAST(SUM(pbs.fieldGoalsAttempted) + 0.44 * SUM(pbs.freeThrowsAttempted) AS DOUBLE) AS true_shooting_attempts,
             CAST(SUM(pbs.points) / NULLIF(2.0 * (SUM(pbs.fieldGoalsAttempted) + 0.44 * SUM(pbs.freeThrowsAttempted)), 0) AS DOUBLE) AS ts_pct,
             CAST((SUM(pbs.fieldGoalsMade) + 0.5 * SUM(pbs.threePointFieldGoalsMade)) / NULLIF(SUM(pbs.fieldGoalsAttempted), 0) AS DOUBLE) AS efg_pct,
-            CAST(100.0 * SUM((pbs.fieldGoalsAttempted + 0.44 * pbs.freeThrowsAttempted + pbs.turnovers) * (tt.team_minutes / 5.0))
-                / NULLIF(SUM(pbs.minutes * (tt.team_fga + 0.44 * tt.team_fta + tt.team_tov)), 0) AS DOUBLE) AS usage_pct,
+            {USAGE_OVER_GAMES_SQL} AS usage_pct,
             CAST(AVG({_GAME_SCORE_EXPR}) AS DOUBLE) AS avg_game_score
         FROM player_box_stats pbs
         JOIN team_totals tt ON tt.event_id = pbs.event_id AND tt.team_id = pbs.team_id AND tt.season = pbs.season

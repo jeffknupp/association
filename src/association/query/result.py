@@ -645,6 +645,11 @@ class RankingFacts:
     #: qualified player.
     lines: tuple[tuple[str, str, int | float, str], ...] = ()
     pool: int | None = None
+    #: The place of the ranking the words asked for, where they name a
+    #: team's option by it ("second option": 2).
+    #:
+    #: .. versionadded:: 7.0.0
+    place: int | None = None
     #: Whether the ranking runs from the bottom ("fewest", "lowest",
     #: "worst": ISSUES.md #350), the lowest figure first.
     ascending: bool = False
@@ -872,6 +877,7 @@ RUN_CAUSES: frozenset[str] = frozenset(
         "not_a_teammate",
         "no_game_on_date",
         "box_scores_empty",
+        "team_box_scores_empty",
         "no_box_scores",
         "no_games_in_span",
         "not_teammates_then",

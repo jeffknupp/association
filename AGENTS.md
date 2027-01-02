@@ -1022,7 +1022,9 @@ by its `PointShape` key. The populations record the typed Reading
     and `point.window_under` read which rows are kept and from which end
     (a count and an end, a history's count of SEASONS `Window.of`, one game
     of a player's line, `ORDER_WORDS`, a team ranking's `rank`, a yes/no
-    ranking's `by`) into `reading.Window`. A ranking's stated qualifier is
+    ranking's `by`, and the `place` a team's option is named by: "second
+    option" is the team's second player by usage rate, the measure `option`,
+    under the floor the answer states) into `reading.Window`. A ranking's stated qualifier is
     `reading.Minimum` (`window.read_minimum`, `point.minimum_under`,
     applied where the metric qualifies by its unit,
     `metrics.qualifies_by`, refused by a cause elsewhere).
@@ -1266,7 +1268,7 @@ ollama, and it narrows a relation only through the shared steps.
   point reader refuses (a ranking by a stat nothing ranks, a shape over a
   line missing its stat, its number or its subject, a matchup without two
   players, ...), the Reading carries a `reading.Cause` - a kind from the
-  closed `CAUSES` (70 kinds) and plain facts - and the planner says it
+  closed `CAUSES` (71 kinds) and plain facts - and the planner says it
   (`compose.plan.refusal_result`): the reader builds no sentence, and a new
   cause is an entry in `CAUSES` and a phrase in the sayer. It is raised as
   `reading.PointRefused`, a kind of `Unsupported`, so a shared helper the

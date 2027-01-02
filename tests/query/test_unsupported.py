@@ -406,7 +406,6 @@ def test_a_championship_question_is_refused_before_a_ranking_answers_it(con: duc
         ("players with 78 jersey", "jersey", "jersey"),
         ("How many 10+ point leads did the Sacramento Kings have last season", "lead", "10+ point leads"),
         ("nba most 4 point plays", "four-point play", "4 point plays"),
-        ("highest scoring 2nd options in the nba this year", "role", "2nd options"),
         ("luka doncic stats against 50 win teams in the 2026 season", "wins", "50 win teams"),
         ("field goal percentage last 5 minutes of a nba game", "clutch", "last 5 minutes"),
         ("lebron clutch stats", "clutch", "clutch"),

@@ -45,6 +45,7 @@ import duckdb
 from association.nba.coverage import COVERAGE, POSTSEASON, REGULAR_SEASON
 from association.nba.franchises import season_name_sql
 from association.nba.season import current_season
+from association.nba.usage import TEAM_TOTALS_CTE, USAGE_OVER_GAMES_SQL
 from association.query import reading
 from association.query.entities import Ambiguous, Availability, Entity, NotFound, resolve_team, resolved_player
 from association.query.measure import listed, spelled
@@ -580,6 +581,12 @@ class LeaderboardResult:
     #:
     #: .. versionadded:: 6.0.0
     pool: int | None = None
+    #: The team filter's id, and the minutes a game a player needed beside
+    #: ``min_sample_applied``; each None where the ranking had none.
+    #:
+    #: .. versionadded:: 7.0.0
+    team_id: str | None = None
+    min_minutes_applied: int | None = None
 
 
 @dataclass
@@ -801,7 +808,29 @@ def _run_leaderboard_team(con: duckdb.DuckDBPyConnection, team: str) -> tuple[st
             raise LeaderboardError(f"Error: no team found matching {team!r}.")
 
 
-def _run_leaderboard_select(spec: LeaderboardMetric, fields: list[str] | None, resolved_season: int, season_type: int, *, box: bool = False) -> tuple[list[str], str, list[Any]]:
+#: One team's players over one season and season type: each one's games for
+#: that team that he played in, his minutes in them and his usage rate over
+#: them - :attr:`~association.query.metrics.LeaderboardMetric.by_team`'s
+#: source, under the season table's own column names. Keyed on the season as
+#: well as the event (1993 repeats 1994's events), and on games with minutes:
+#: a line with none is a game he sat out, whose zeros the season table's
+#: ``games_played`` counts from 2006 to 2018.
+_TEAM_USAGE_SQL = f"""(
+            WITH {TEAM_TOTALS_CTE}
+            SELECT pbs.season, pbs.season_type, pbs.athlete_id,
+                   COUNT(*) AS games_played,
+                   CAST(SUM(pbs.minutes) AS DOUBLE) / COUNT(*) AS minutes_per_game,
+                   {USAGE_OVER_GAMES_SQL} AS usage_pct
+            FROM player_box_stats pbs
+            JOIN team_totals tt ON tt.event_id = pbs.event_id AND tt.team_id = pbs.team_id AND tt.season = pbs.season
+            WHERE pbs.season = ? AND pbs.season_type = ? AND pbs.team_id = ? AND pbs.minutes > 0
+            GROUP BY pbs.season, pbs.season_type, pbs.athlete_id
+        )"""
+
+
+def _run_leaderboard_select(
+    spec: LeaderboardMetric, fields: list[str] | None, resolved_season: int, season_type: int, *, box: bool = False, team_id: str | None = None
+) -> tuple[list[str], str, list[Any]]:
     """SELECT columns and FROM clause, plus the params the optional ``fields``
     join needs.
 
@@ -810,6 +839,9 @@ def _run_leaderboard_select(spec: LeaderboardMetric, fields: list[str] | None, r
     season-total row), is needed for `fields` regardless of which table the
     ranked metric itself lives in - player_season_stats is the one table
     every metric can join to this way.
+
+    Under ``team_id`` a ``by_team`` metric is read from the player's games for
+    that team (:data:`_TEAM_USAGE_SQL`) in place of its season table.
     """
     # athlete_id rides along unconditionally - it costs nothing (it is already
     # the join key) and it is what lets a caller look up something the ranked
@@ -817,8 +849,10 @@ def _run_leaderboard_select(spec: LeaderboardMetric, fields: list[str] | None, r
     select_cols = ["p.display_name AS display_name", "p.athlete_id AS athlete_id", f"{_value_sql(spec)} AS value"]
     select_cols.extend(f"t.{col}" for col in spec.extra_columns)
     select_cols.extend(f"box.{EXTRA_FIELD_COLUMNS[f]} AS {f}" for f in fields or [])
-    from_clause = f"FROM {spec.table} t JOIN players p ON p.athlete_id = t.{spec.id_column}"
-    params: list[Any] = []
+    source, params = spec.table, list[Any]()
+    if team_id is not None and spec.by_team:
+        source, params = _TEAM_USAGE_SQL, [resolved_season, season_type, team_id]
+    from_clause = f"FROM {source} t JOIN players p ON p.athlete_id = t.{spec.id_column}"
     if fields or box:
         from_clause += (
             " LEFT JOIN (SELECT * FROM player_season_stats WHERE season = ? AND season_type = ? "
@@ -837,6 +871,7 @@ def _run_leaderboard_where(
     effective_min_sample: int | None,
     resolved_team_id: str | None,
     metric: str,
+    min_minutes: int | None = None,
 ) -> tuple[list[str], list[Any]]:
     """The WHERE clause and its params: season, season_type, the postseason-copy
     exclusion, the minimum-sample qualifier, and an optional team filter - in
@@ -853,7 +888,10 @@ def _run_leaderboard_where(
             raise LeaderboardError(f"Error: metric {metric!r} has no minimum-sample column to apply min_sample to.")
         where.append(f"t.{spec.min_sample_column} >= ?")
         params.append(effective_min_sample)
-    if resolved_team_id is not None:
+    if min_minutes is not None:
+        where.append("t.minutes_per_game >= ?")
+        params.append(min_minutes)
+    if resolved_team_id is not None and not spec.by_team:
         # A per-stint EXISTS check, not the deduped `box` join above - a traded
         # player's deduped/combined row has team_id IS NULL, which would
         # wrongly exclude them from every team's roster even though they really
@@ -914,12 +952,15 @@ def ranking_statement(
     limit: int,
     lines: tuple[Line, ...] = (),
     ascending: bool = False,
+    min_minutes: int | None = None,
 ) -> Statement:
     """A season's ranking by ``spec`` (:func:`run_leaderboard`'s statement):
     each player's name, id and figure, the metric's own extra columns and the
     box-score ``fields`` asked for, over ``season`` and ``season_type`` under
-    the qualifier ``min_sample``, a team's players only where ``team_id`` is
-    given, a traded player once, highest first, at most ``limit`` (never past
+    the qualifier ``min_sample`` (and ``min_minutes`` a game, where the metric
+    has that one), a team's players only where ``team_id`` is
+    given - their games for that team alone where the metric is ``by_team`` -
+    a traded player once, highest first, at most ``limit`` (never past
     :data:`~association.query.reading.MAX_LIMIT`).
 
     Raises:
@@ -929,8 +970,8 @@ def ranking_statement(
     .. versionadded:: 5.0.0
     """
     season_type_value: int | str = SEASON_TYPE_LABELS[season_type] if spec.season_type_is_string else season_type
-    select_cols, from_clause, select_params = _run_leaderboard_select(spec, fields, season, season_type, box=bool(lines))
-    where, where_params = _run_leaderboard_where(spec, season, season_type, season_type_value, min_sample, team_id, metric)
+    select_cols, from_clause, select_params = _run_leaderboard_select(spec, fields, season, season_type, box=bool(lines), team_id=team_id)
+    where, where_params = _run_leaderboard_where(spec, season, season_type, season_type_value, min_sample, team_id, metric, min_minutes)
     line_where, line_params = _season_line_where(lines)
     params = select_params + where_params + line_params
     qualify = "QUALIFY ROW_NUMBER() OVER (PARTITION BY t.athlete_id ORDER BY (t.team_id IS NULL) DESC) = 1" if spec.dedup_traded else ""
@@ -988,7 +1029,17 @@ def run_leaderboard(
     if team is not None:
         resolved_team_id, resolved_team_name = _run_leaderboard_team(con, team)
 
-    statement = ranking_statement(spec, metric, resolved_season, season_type, fields=fields, min_sample=effective_min_sample, team_id=resolved_team_id, limit=limit, lines=lines, ascending=ascending)
+    min_minutes = None
+    if min_sample is None and team is not None:
+        # The second qualifier beside the default first; a floor the question
+        # stated stands alone.
+        min_minutes = spec.postseason_min_minutes_per_game if season_type == POSTSEASON else spec.min_minutes_per_game
+    elif spec.min_minutes_per_game is not None and team is None:
+        raise LeaderboardError(f"Error: {metric!r} ranks one team's players; name the team.")
+
+    statement = ranking_statement(
+        spec, metric, resolved_season, season_type, fields=fields, min_sample=effective_min_sample, team_id=resolved_team_id, limit=limit, lines=lines, ascending=ascending, min_minutes=min_minutes
+    )
     try:
         row_dicts = _records(con, statement)
     except Exception as exc:  # e.g. the table needs a warehouse flag that wasn't used
@@ -1008,6 +1059,8 @@ def run_leaderboard(
         min_sample_column=spec.min_sample_column,
         team=team,
         team_name=resolved_team_name,
+        team_id=resolved_team_id,
+        min_minutes_applied=min_minutes,
         rows=row_dicts,
         athlete_ids=athlete_ids,
         pool=(pools[0] if pools else 0) if lines else None,

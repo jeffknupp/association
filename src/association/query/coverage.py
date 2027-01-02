@@ -83,9 +83,12 @@ def _pools_players(shape: PointShape) -> bool:
 def _metric_tables(scope: Filtered) -> tuple[str, ...]:
     """The table the asked-for leaderboard metric is ranked from; nothing
     for a metric the ranking's reader refuses with a better message than a
-    coverage floor could."""
+    coverage floor could. One team's players by a ``by_team`` metric are read
+    from their box scores for it, never the season's row."""
     metric = resolve_metric(scope.measure, career=scope.span.career)
     spec = LEADERBOARD_METRICS.get(metric) if metric else None
+    if spec is not None and spec.by_team and scope.who.team is not None:
+        return ("player_box_stats",)
     return (spec.table,) if spec else ()
 
 

@@ -2530,7 +2530,11 @@ def window_under(asked: PointShape | None, read: WindowCandidates) -> WindowRead
     if asked == PLAYER_RANKING and read.ranked_by is not None:
         by = read.ranked_by[0]
         claims.extend(read.ranked_by[1])
-    window = Window(order=window_end(order), count=count, of=of, rank=rank, by=by)
+    place = None
+    if asked == PLAYER_RANKING and read.place is not None:
+        place = read.place[0]
+        claims.append(read.place[1])
+    window = Window(order=window_end(order), count=count, of=of, rank=rank, by=by, place=place)
     return WindowRead(window, claimed(claims))
 
 
@@ -2665,6 +2669,9 @@ def measure_under(asked: PointShape | None, words: MeasureWords, context: Measur
     .. versionadded:: 6.0.0
     """
     asked = _ranked_as(asked)
+    option = _measure_option(asked, words)
+    if option is not None:
+        return option
     claims: list[Claim] = []
     key = context.key
     # A players' ranking reads its verb where no word names a stat ("who
@@ -2862,6 +2869,22 @@ def most_under(asked: PointShape | None, words: MeasureWords, read: MeasureRead,
     if spec is None or spec.total_metric is None or spec.metric == spec.total_metric:
         return read
     return MeasureRead(replace(measure, how="total"), (*read.claims, Claim(found.start("most"), found.end("most"), "measure")))
+
+
+def _measure_option(asked: PointShape | None, words: MeasureWords) -> MeasureRead | None:
+    """A team's option ("second option", "second option by usage"): the
+    ranking by usage rate under the option's floor, whatever the model filed.
+    None where the words name another stat ("how many points does the sixers'
+    second option average"), which the option's place answers nothing of:
+    that stat is the measure, and the option is refused by name
+    (``parse._refused_option``)."""
+    option = words.option
+    if asked != PLAYER_RANKING or option is None:
+        return None
+    stats = [(key, claim) for key, claim in words.stats if not (option.start <= claim.start and claim.end <= option.end)]
+    if any(key != "usage_pct" for key, _ in stats):
+        return None
+    return MeasureRead(Measure(key="option", as_typed="option"), (option, *(claim for _, claim in stats)))
 
 
 def _measure_whose(asked: PointShape | None, words: MeasureWords, key: str | None, whose: MeasureWhose, claims: tuple[Claim, ...]) -> tuple[MeasureWhose, tuple[Claim, ...]]:

@@ -532,7 +532,8 @@ def decision_phrase(each: Decided, **said_with: Any) -> str:
     if each.kind == "minimum":
         # A pool narrowed to an opponent or a venue says what its minimum is
         # half of (``qualifier``, the answer's: the most anyone played in it).
-        text = f" (minimum {each.chose:,} {each.facts['of']}{said_with.get('qualifier', '')})"
+        minutes = each.facts.get("minutes_per_game")
+        text = f" (minimum {each.chose:,} {each.facts['of']}{said_with.get('qualifier', '')}{f' and {minutes} minutes a game' if minutes else ''})"
     elif each.kind == "cut":
         text = f"{each.facts['total']} players qualified; the top {each.chose} are shown."
     elif each.kind == "season_default":
@@ -3092,7 +3093,7 @@ def _leaderboard_headline(answer: str) -> str:
     """The answer's first line, without the trailing "Next: ..." list - the
     same way the page's own fallback reads it (``firstLine``,
     ``web/static/index.html``)."""
-    return answer.split("\n")[0].rstrip(":").split(" Next: ")[0]
+    return answer.split("\n")[0].rstrip(":").split(" Next: ")[0].split(" In order: ")[0]
 
 
 #: How a season line's comparison is said before its number (ISSUES.md #390).
@@ -3219,10 +3220,12 @@ def say_leaderboard(result: Result) -> Answer:
             period = decision_phrase(each)
     where = f"the {facts.team}" if facts.team else "the league"
     # The remark beneath the table is written before the table's qualifier.
-    trade_note = "".join(note(each.kind, note_phrase(each), **each.facts) for each in result.notes)
+    trade_note = "".join(note(each.kind, note_phrase(each, consequence="the rates are read over the rest"), **each.facts) for each in result.notes)
     minimum, applied = _leaderboard_minimum(result)
     qualifier = _leaderboard_qualifier(result, minimum)
-    if facts.lines and not fields:
+    if facts.place is not None:
+        answer = _say_team_option(rows, facts.place, facts.team or "team", label, period, qualifier)
+    elif facts.lines and not fields:
         answer = _say_season_lines_ranking(rows, facts, label, period, qualifier, ratio)
     elif fields:
         answer = _tabulate_leaderboard(
@@ -3241,7 +3244,26 @@ def say_leaderboard(result: Result) -> Answer:
     }
     if facts.lines:
         data.update(lines=[list(line) for line in facts.lines], pool=facts.pool)
+    if facts.place is not None:
+        data["place"] = facts.place
     return Answer(data=data, text=answer + trade_note)
+
+
+def _say_team_option(rows: list[dict[str, Any]], place: int, team: str, label: str, period: str, qualifier: str) -> str:
+    """A team's option by his place, with the rule that placed him (the
+    team's players by usage rate, over their games for it) and its floor:
+    "Tyrese Maxey was the Philadelphia 76ers' second option by usage rate in
+    the 2026 regular season (minimum 20 games and 24 minutes a game), at
+    29.8%. In order: ..." - or how many players qualified, where fewer did
+    than the place asked."""
+    whose = possessive(team)
+    order = ", ".join(f"{row['display_name']} ({row['value']:.1f}%)" for row in rows)
+    option = f"{ordinal_word(place)} option"
+    if len(rows) < place:
+        found = f"{len(rows)} of the {whose} players qualified" if rows else f"None of the {whose} players qualified"
+        return f"{found} by {label} in the {period}{qualifier}, so no {option} is named.{f' In order: {order}.' if rows else ''}"
+    named = rows[place - 1]
+    return f"{named['display_name']} was the {whose} {option} by {label} in the {period}{qualifier}, at {named['value']:.1f}%. In order: {order}."
 
 
 def _say_career_leaderboard(result: Result, body: Grouped) -> Answer:
@@ -5240,6 +5262,10 @@ _RUN_PHRASES: dict[str, Callable[[Mapping[str, Any]], str | None]] = {
     "box_scores_empty": lambda facts: (
         f"{facts['player']} played {count_games(facts['games'])} {facts['during']}, but the box score is empty for all of them - ESPN served no minutes or stats for any."
     ),
+    "team_box_scores_empty": lambda facts: (
+        f"{facts['games']} of the {possessive(facts['team'])} games in the {season_phrase(facts['season'], facts['season_type'])} have an empty box score here - ESPN served no minutes or stats for "
+        f"any player - so no player's {facts['label']} can be read from them."
+    ),
     "no_box_scores": lambda facts: f"{facts['player']} has no {facts['kind']} box scores in the warehouse, which begin with the {season_label(facts['first'])} season.",
     "no_games_in_span": _say_no_games_in_span,
     "no_shots": _say_no_shots,
@@ -5360,7 +5386,6 @@ _FACT_NOT_READ: dict[str, str] = {
         "A four-point play is not read: the plays hold every shot and free throw, but nothing here pairs a made three with the foul shot after it yet, "
         "so {words!r} cannot be counted. Ask for threes or free throws made instead."
     ),
-    "role": "{words!r} names a role on a team, and nothing here says which player is a team's first or second option. Ask for a team's players ranked by a stat instead.",
     "wins": "Games are not narrowed by how many wins the opponent had, so {words!r} cannot be read. Ask against a named team, a conference or a division instead.",
     "a figure less one of its parts": (
         "A figure with one of its own parts left out ({words!r}) is not computed here - a box score's points, shots and attempts are read whole - "
@@ -5943,8 +5968,21 @@ _RANKING_PHRASES: dict[str, Callable[[Mapping[str, Any]], str | None]] = {
     "own_best_season": lambda facts: (
         f"A player's best single season across his career ({facts['words']!r}) is read by nothing here yet - ask for his seasons one by one ('{facts['player']} stats by season'), or name the season."
     ),
+    "option_unread": lambda facts: _say_option_unread(facts["words"], facts["team"]),
     "measures_combined": lambda facts: _measures_combined(facts["words"]),
 }
+
+
+def _say_option_unread(words: str, team: str | None) -> str:
+    """A player named by his place among a team's options, where nothing
+    reads the place: what it is read as, and what stands in the way."""
+    read_as = f"{words!r} is read as a place among one team's players by usage rate over one season"
+    if team is None:
+        return f'{read_as}, and no one team is named here. Name the team alone: "who is the sixers second option".'
+    return (
+        f"{read_as}, and not beside a player, another stat, a record, a narrower set of games or more seasons than one. "
+        f'Ask for the place alone: "who is the {team} second option", with or without a season.'
+    )
 
 
 def _measures_combined(words: str) -> str:

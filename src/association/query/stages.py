@@ -45,7 +45,7 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from association.query.reading import Reading, Unsupported
+from association.query.reading import Reading, Unsupported, Window
 from association.query.result import Clarify, Refusal
 
 if TYPE_CHECKING:
@@ -174,7 +174,9 @@ def _plain_record(value: Any, mask: Mapping[str, str] | None) -> dict[str, Any]:
             else:
                 record[f.name] = plain(getattr(value, f.name), mask=mask)
         return record
-    return {f.name: plain(getattr(value, f.name), mask=mask) for f in fields(value)}
+    # A place of a team's options (``Window.place``) is recorded where the
+    # window holds one, as the Reading's own optional parts are.
+    return {f.name: plain(getattr(value, f.name), mask=mask) for f in fields(value) if not (isinstance(value, Window) and f.name == "place" and value.place is None)}
 
 
 def _filters_record(filtered: Filtered, mask: Mapping[str, str] | None) -> dict[str, Any]:
