@@ -10,13 +10,16 @@ missing."""
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
 import duckdb
 import pytest
 from routed import Said, measure_of, said
 
+from association.query import lexicon
 from association.query.calendar import parse_alignment, parse_situation
 from association.query.compose.plan import refusal_result
+from association.query.compose.say import _FACT_NOT_READ
 from association.query.entities import names_of, players_of, teams_of
 from association.query.lexicon import tokens
 from association.query.parse import _reading_from_route_refused, _reading_from_route_unsupported, read_route
@@ -535,3 +538,52 @@ def test_a_figure_less_one_of_its_parts_is_refused_as_a_fact_nothing_computes(co
     assert cause is not None and cause.kind == "fact_not_read" and cause.facts == {"fact": "a figure less one of its parts", "words": words}
     assert "is not computed here" in refusal_result(cause).text
     assert _reading_from_route_refused(players_of(con), teams_of(con), "nba most fga without fgm", Reading(asked=PLAYER_RANKING, subject=Subject("everyone")), tokens("x")) is None
+
+
+#: The rows of ``DATA.md``'s absence audit that are no kind of
+#: ``lexicon.ABSENT_FACTS``: a team's option, read since 2027-01-02, and the
+#: coach, refused by its own cause.
+_AUDITED_BESIDE_THE_KINDS = {"role", "no_coach_table"}
+
+#: The audit's four verdicts ("published, not read" and "published, unreliable" both open "published").
+_AUDIT_VERDICTS = ("published", "derivable", "not published", "not a stored fact")
+
+
+def _absence_audit_rows() -> dict[str, tuple[str, str]]:
+    """Each kind the audit's first table names, with its verdict and what
+    the table says of its sentence."""
+    text = (Path(__file__).parents[2] / "DATA.md").read_text(encoding="utf-8")
+    section = text.split('### The absence audit: what "not held" means, claim by claim', 1)[1]
+    table = section.split("| kind | verdict |", 1)[1].split("\n\n", 1)[0]
+    rows: dict[str, tuple[str, str]] = {}
+    for line in table.splitlines()[2:]:
+        cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+        for kind in cells[0].split("`")[1::2]:
+            rows[kind] = (cells[1], cells[-1])
+    return rows
+
+
+def test_every_fact_refused_as_not_held_is_audited_against_the_source() -> None:
+    """``DATA.md``'s absence audit holds one row per kind of
+    ``lexicon.ABSENT_FACTS``, with one of the four verdicts and a sentence
+    not marked false: a kind added with no probe of what ESPN serves, or a
+    sentence the audit found to name a false cause and nobody reworded,
+    fails here rather than waiting to be read."""
+    rows = _absence_audit_rows()
+    kinds = {kind for kind, _ in lexicon.ABSENT_FACTS}
+    assert set(rows) == kinds | _AUDITED_BESIDE_THE_KINDS
+    assert kinds <= set(_FACT_NOT_READ)
+    for kind, (verdict, sentence) in rows.items():
+        assert verdict.startswith(_AUDIT_VERDICTS), kind
+        assert "false cause**" not in sentence, kind
+
+
+def test_the_efficiency_rating_is_refused_by_what_the_source_publishes(con: duckdb.DuckDBPyConnection) -> None:
+    """The audit's one false cause: the sentence said the rating "needs
+    league pace and team factors the warehouse does not hold", where ESPN
+    serves it ready-made from 2002-03 and nothing fetches it."""
+    cause = _reading_from_route_refused(players_of(con), teams_of(con), "jordan PER by year", Reading(asked=PLAYER_LINE, subject=Subject("everyone")), tokens("jordan PER by year"))
+    assert cause is not None
+    text = refusal_result(cause).text
+    assert "ESPN publishes one for each season from 2002-03, and it is not fetched" in text
+    assert "league pace" not in text

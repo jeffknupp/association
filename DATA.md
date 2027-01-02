@@ -1060,8 +1060,9 @@ the useful half of this entry is what is wrong with it.
 
 ### The absence audit: what "not held" means, claim by claim (2027-01-02)
 
-Phase 8, step 1. Every place that says a fact is not held - the 17 kinds of
-`lexicon.ABSENT_FACTS`, the coach refusal and this file's own entries - set
+Phase 8, step 1. Every place that says a fact is not held - the 16 kinds of
+`lexicon.ABSENT_FACTS` (17 until a team's option was read, the `role` row), the
+coach refusal and this file's own entries - set
 against what ESPN and ESPN Analytics serve, each with the date it was last
 checked. Four verdicts: **published, not read** (a fetch would hold it),
 **derivable** (the warehouse holds what it is computed from; nothing
@@ -1078,7 +1079,7 @@ marks the one whose stated REASON is false.
 | `death` | published, not read | the athlete record's `dateOfDeath` (Kobe Bryant, athlete 110: `2020-01-26T08:00Z`) | 2027-01-02 | true |
 | `height` | published, not read; today's value only | the athlete record's `height` in inches, `weight` | 2026-12-19 | true |
 | `jersey` | not published by season | the athlete record is point-in-time even under `seasons/{year}/athletes/{id}` (Jordan's 1995 record says 23) | 2026-12-19 | true |
-| `player efficiency rating` | published from 2002-03, not read | `seasons/{year}/types/2/athletes/{id}/statistics`, category `general`, stat `PER`: Luka Doncic 2024 28.164; Kobe Bryant 2003 27.071, 2004 23.666, 2006 28.107, 2010 21.945, and 0.0 for 2001 and 2002; Michael Jordan 1996 0.0. No PER column in `player_season_stats` or `player_season_advanced_stats` | 2027-01-02 | **false cause**: it says the rating "needs league pace and team factors the warehouse does not hold per season"; the rating is served ready-made and not fetched |
+| `player efficiency rating` | published from 2002-03, not read | `seasons/{year}/types/2/athletes/{id}/statistics`, category `general`, stat `PER`: Luka Doncic 2024 28.164; Kobe Bryant 2003 27.071, 2004 23.666, 2006 28.107, 2010 21.945, and 0.0 for 2001 and 2002; Michael Jordan 1996 0.0. No PER column in `player_season_stats` or `player_season_advanced_stats` | 2027-01-02 | true since 2027-01-02: it said the rating "needs league pace and team factors the warehouse does not hold per season", a false cause, and now says ESPN publishes one per season from 2002-03 that is not fetched |
 | `betting line` | published for recent games, not read; not supported (Jeff, 2026-12-19) | `events/{id}/competitions/{id}/odds`: 11 providers on a 2018 game (`400975770`, "MEM -2.5", total 210.0), 2 on a 2025 play-in game (`401766458`, "ORL -6.5", 220.5), none on the 2010 and 2003 All-Star games. The first season with odds not found | 2027-01-02 | true |
 | `clutch` | derivable (the plays hold the clock); a different figure is published | ESPN Analytics' fingerprint carries a `clutch` NetPoints category the parser drops (above) - a model's credit, not a box score over the last minutes | 2026-12-20 | true |
 | `lead` | derivable | the plays carry the running score; `leadChanges` and `largestLead` columns exist in 2026 alone ("`pointsInPaint` is -1 before 2009 ...") | 2027-01-02, by this file | true |
@@ -1086,7 +1087,7 @@ marks the one whose stated REASON is false.
 | `wins` | derivable | `standings` holds each opponent's wins; no cell narrows by them | by this file | true |
 | `a figure less one of its parts` | derivable | box-score arithmetic nothing computes | - | true |
 | `defended shots`, `double team` | not published | tracking is NBA.com's, not ESPN's (Dean Oliver, to Jeff); NBA.com is no source | 2026-12-19 | true |
-| `role` | derivable; a tier is also published for the current season | a team's Nth option is its Nth player by usage rate (`player_season_advanced_stats.usage_pct`, 1994-2026; 2025-26: Embiid 34.3, Maxey 29.8; Jokic 30.2, Murray 28.0), under a minutes floor, since a rate ranks a low-minute reserve high (Valanciunas third for Denver at 26.1) - Jeff, 2027-01-02. ESPN Analytics' `ROSTER_TYPE` tier (`api/nba-salaries`, below) is a standing, not an ordering | 2027-01-02 | true of the code, not of the data: the figure is held and nothing reads it this way |
+| `role` | derivable; a tier is also published for the current season | a team's Nth option is its Nth player by usage rate (`player_season_advanced_stats.usage_pct`, 1994-2026; 2025-26: Embiid 34.3, Maxey 29.8; Jokic 30.2, Murray 28.0), under a minutes floor, since a rate ranks a low-minute reserve high (Valanciunas third for Denver at 26.1) - Jeff, 2027-01-02. ESPN Analytics' `ROSTER_TYPE` tier (`api/nba-salaries`, below) is a standing, not an ordering | 2027-01-02 | none: read since 2027-01-02 (`lexicon.OPTION`), no longer a kind |
 | a coach (`no_coach_table`) | published, unreliable | "ESPN publishes coaches ...", above | 2026-09-17, not re-probed | true as of that date |
 
 This file's own claims, by the same four verdicts:
@@ -1104,10 +1105,12 @@ This file's own claims, by the same four verdicts:
 | salaries | the current season's only | 2026-12-20 |
 | WAR, WPA, four factors, `clutch` | published by ESPN Analytics, not read | 2026-12-20 |
 
-What the audit leaves for the code: the efficiency rating's sentence names
-a false cause; `ABSENT_FACTS`' docstring groups the kinds by "no table
-holds" without saying which the source publishes; and no test holds the
-kinds to this table.
+What the audit left for the code, done 2027-01-02: the efficiency rating's
+sentence named a false cause and now names the true one; `ABSENT_FACTS`'
+docstring says which kinds the source publishes; and
+`tests/query/test_unsupported.py` holds the kinds to the first table - a
+kind with no row, a row for no kind, a verdict outside the four or a
+sentence marked false fails the suite.
 
 ## Wrong values
 

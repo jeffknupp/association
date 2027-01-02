@@ -5368,7 +5368,7 @@ _FACT_NOT_READ: dict[str, str] = {
     "birth": "No birth date is on file here - the player records carry none - so {words!r} cannot be read. Ask for players by season, team or position instead.",
     "age": "No birth date is on file here - the player records carry none - so a player's age ({words!r}) cannot be read. Ask for his stats in a season instead.",
     "player efficiency rating": (
-        "No player efficiency rating is on file here - it needs league pace and team factors the warehouse does not hold per season - "
+        "No player efficiency rating is on file here - ESPN publishes one for each season from 2002-03, and it is not fetched - "
         "so {words!r} cannot be read. Ask for a player's line by season, or his NetPoints, instead."
     ),
     "double team": ("No double team is on file here - the warehouse records no defensive coverage or player tracking - so {words!r} cannot be read. Ask for the player's line over the games instead."),

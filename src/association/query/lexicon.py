@@ -5610,7 +5610,8 @@ ABSENT_FACTS: tuple[
     # wording either population holds); "odds" is left alone - "celtics
     # playoff odds" is the power index's projection, and answered so.
     # A player efficiency rating (the feed sample's FS323): no table stores
-    # one - it needs league pace and team factors held per season - and
+    # one - ESPN serves it per season from 2002-03 and nothing fetches it
+    # (DATA.md, "The absence audit") - and
     # "Cousins player efficiency rating by year" was told a ranking needs a
     # stat. Its abbreviation only in capitals: a lowercase "per" is a unit
     # ("per game") or ambiguous ("jaren jackson per career" is read by the
@@ -5636,16 +5637,24 @@ ABSENT_FACTS: tuple[
         re.compile(r"\bats\b|\bagainst\s+the\s+spread\b|\b(?:point\s+)?spreads?\b|\bover\s*[/-]\s*under\b|\bo/u\b|\bunderdogs?\b|\bmoney\s?lines?\b|\bbetting\b", re.IGNORECASE),
     ),
 )
-"""The facts a question can name that no table here holds (a draft
-position, an award or an All-Star selection, a birth date or an age, a height, a player
-efficiency rating, a double team), holds only as a dateless snapshot (a
-jersey number) or that nothing here reads from what it holds (a lead within
-a game, a four-point play, an opponent's win
-total, the last minutes of a game, a defender's field-goal percentage) or that
-the games hold no line for (a betting line: the spread, a total's over/under) -
-each with the words that name it, in the order tried. The parser
-reads the first into the ``fact_not_read`` cause before any point
-(:attr:`~association.query.reading.Reading.refused`).
+"""The facts a question can name that no table here holds or nothing
+here reads, each with the words that name it, in the order tried. By what
+the source serves (``DATA.md``, "The absence audit", which a test holds
+these kinds to):
+
+- published by ESPN and not fetched: a draft position, an award, a birth
+  date and so an age, a date of death, a height (today's only), a player
+  efficiency rating (from 2002-03), a betting line (recent games; not
+  supported);
+- derivable from what is held, and computed by nothing: a lead within a
+  game, a four-point play, an opponent's win total, the last minutes of a
+  game, a figure less one of its parts;
+- published by neither source: a jersey number by season (held only as a
+  dateless snapshot), a defender's field-goal percentage, a double team,
+  an All-Star selection as such.
+
+The parser reads the first into the ``fact_not_read`` cause before any
+point (:attr:`~association.query.reading.Reading.refused`).
 
 .. versionadded:: 6.0.0
 
@@ -5653,6 +5662,7 @@ reads the first into the ``fact_not_read`` cause before any point
    An age asked outright, a player efficiency rating and a double team;
    a figure less one of its parts ("most ppg without threes"). A role on a
    team ("second option") is read (:data:`OPTION`) and no longer listed.
+   The kinds grouped by what the source serves.
 """
 # A team's option by his place (Jeff's ruling, 2027-01-02: the team's Nth
 # player by usage rate): an ordinal before "option", a number ("number one

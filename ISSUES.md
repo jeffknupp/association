@@ -2886,7 +2886,7 @@ those were found.
   the attempts floor above, and the current season's generic position
   codes (DATA.md).
 
-### Awards and All-Star selections are refused by name; whether ESPN serves an honors collection anywhere is unprobed
+### Awards are refused by name; ESPN publishes them and nothing fetches them
 - **Found:** 2026-09-18, the algebra spike's attack pass over the large
   StatMuse set (`~/association-research/algebra-spike/stage1/attack_report.md`)
 - **Evidence:** no table here holds an MVP, an All-Star, All-NBA or
@@ -2896,14 +2896,16 @@ those were found.
   `award`, the `fact_not_read` cause): "nba mvps in 2010's", "1999 sixth man
   of the year", "most all star appearances for a nets player" and 19 other
   feed questions answered a points ranking, a season line or a log until
-  then. What is left is the source: nobody has checked whether ESPN's core
-  API serves an honors collection the pull does not read.
+  then. Probed 2026-12-19 and 2026-12-20 (DATA.md, "The absence audit"): the
+  core API serves `seasons/{year}/awards` and `/{id}` (20 awards in 2024, 5
+  in 1960) and the athlete `bio`'s awards; an All-Star SELECTION is not
+  published as such (the All-Star games are scoreboard events whose box
+  scores list who played).
 - **User sees:** "No award, All-Star or All-NBA selection is on file here,
   so 'mvps' cannot be read. ..." - a refusal naming the missing fact.
-- **Next step:** probe ESPN's core API for an honors or awards collection,
-  with the live check the coach entry used (DATA.md, "ESPN publishes
-  coaches"), before anyone writes "ESPN does not publish awards"; if it
-  serves one, a table and a reader would answer these 22 feed questions.
+- **Next step:** Phase 8, step 4 (`ROADMAP.md`): fetch the awards
+  collection into a table; a reader of it is a new shape, which needs Jeff's
+  lifting, and would answer these 22 feed questions.
 - **GitHub:** #146
 
 ### `_subject_named_in`'s original grammar reads a bare noun as a subject on four corpus questions
@@ -4723,6 +4725,14 @@ those were found.
 - **Source:** ours.
 - **GitHub:** #452
 
+
+### A team's Nth option is ranked among everyone over the games floor, not among its starters
+- **Found:** 2027-01-02, Jeff, on lane `p8-option`'s landing.
+- **Evidence:** the option ranking (`season_line._TEAM_USAGE_SQL`) keeps a player with 20 games and 24 minutes a game for the team (2 and 20 in a postseason) and never asks how many he STARTED; `player_box_stats.starter` holds it per game. A second or third option is almost always meant among the starters: Boston's 2026 second option reads as Anfernee Simons (23.7% usage, 24.5 minutes a game) ahead of Derrick White (22.2%).
+- **User sees:** a high-usage reserve named as a team's second or third option, under a floor the answer states.
+- **Next step:** floor the ranking on games started for the team (a share of its games, measured as the minutes floor was) and say it in the answer. Niche: not worth time now (Jeff).
+- **Priority:** P4 - a debatable answer to a rare question, its floor stated.
+- **Source:** ours.
 
 ### `check_web_ui.py`'s documented command fails on a playwright newer than the installed browser
 - **Found:** 2026-10-15, the p6-comments lane, checking the web page after `GET /api/health`'s `models` key was renamed.
