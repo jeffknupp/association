@@ -237,6 +237,9 @@ LEADERBOARD_METRICS: dict[str, LeaderboardMetric] = {
         extra_columns=("games_played",),
         min_sample_column="games_played",
         default_min_sample=20,
+        # The per-game floor a postseason takes: its longest run is 28 games,
+        # and at the season's 20 a whole bracket but the finalists is cut.
+        postseason_min_sample=PER_GAME_MIN_POSTSEASON_GAMES,
         by_team=True,
         requires="warehouse rebuilt with `association data load` after player_box_stats was fetched",
     ),

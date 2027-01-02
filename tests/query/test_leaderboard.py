@@ -143,6 +143,16 @@ def test_run_leaderboard_applies_default_minimum_sample(con: duckdb.DuckDBPyConn
     assert result["min_sample_column"] == "games_played"  # the unit: ts_pct's floor is attempts
 
 
+def test_a_postseasons_usage_ranking_takes_the_postseasons_floor(db_path: str) -> None:
+    """At the season's 20 games a first-round team has nobody to rank: "no
+    players qualified" for the Celtics' 2025 postseason of 11."""
+    with duckdb.connect(db_path) as writer:
+        writer.execute("INSERT INTO player_season_advanced_stats VALUES (2026, 3, '1', 11, 31.0), (2026, 3, '2', 4, 50.0)")
+    with connect_read_only(db_path) as con:
+        out = lb(con, metric="usage_pct", season=2026, season_type=3)
+    assert [row["display_name"] for row in out["rows"]] == ["Stephen Curry"] and out["min_sample_applied"] == 5
+
+
 def test_run_leaderboard_min_sample_override_widens_the_pool(con: duckdb.DuckDBPyConnection) -> None:
     result = lb(con, metric="usage_pct", season=2026, min_sample=1)
     names = [r["display_name"] for r in result["rows"]]
